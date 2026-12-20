@@ -40,6 +40,8 @@ export function estimate(body:unknown,target:Target,fx:FX):Estimate|null{
 export class FeedError extends Error{
  constructor(readonly kind:'UNAVAILABLE'|'RATE_LIMITED'|'ACCESS_DENIED',readonly delay:number,readonly status?:number){super(kind)}
 }
+/** S08-B: 401/403 and 429 are about the account or the provider, not one item: stop the batch and pause globally. */
+export const stopsBatch=(e:unknown):e is FeedError=>e instanceof FeedError&&(e.kind==='ACCESS_DENIED'||e.kind==='RATE_LIMITED');
 async function read(response:Response,limit:number){
  if(response.status!==200||!response.body){
   await response.body?.cancel();

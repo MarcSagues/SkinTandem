@@ -7,7 +7,7 @@ import {type Item,categories,fuzzyMatches,money,wantsText,SkinVisual,SkinInfo,Ap
 
 type Api=<T>(path:string,method?:string,body?:unknown)=>Promise<T>;
 type InventoryProps={inventory:Item[];api:Api;refresh:()=>Promise<void>;onOpenSetup?:()=>void};
-type PricingStatus={result:'OK'|'UNAVAILABLE'|'RATE_LIMITED'|null;lastSuccessAt:string|null;fresh:boolean;refreshing:boolean;quoteCount:number|null};
+type PricingStatus={provider?:'skinport'|'csfloat';result:'ACCESS_DENIED'|'OK'|'UNAVAILABLE'|'RATE_LIMITED'|null;lastSuccessAt:string|null;fresh:boolean;refreshing:boolean;quoteCount:number|null};
 type SyncStatus={pricing?:PricingStatus|null;available:boolean;detailsProviderAvailable?:boolean;reason:string|null;message:string|null;inventoryVisibility:string;lastAttemptAt:string|null;lastResult:string|null;lastSuccessAt:string|null;itemCount:number|null;nextSyncAt:string|null;inProgress:boolean;fresh:boolean};
 type SyncResult={inspectionResult?:'OK'|'UNAVAILABLE'|'RATE_LIMITED'|'COOLDOWN';result:'OK'|'PRIVATE'|'RATE_LIMITED'|'UNAVAILABLE';itemCount:number|null;removedCount:number;notTradableCount:number;notVisibleCount?:number};
 const SYNC_TEXT:Record<Exclude<SyncResult['result'],'OK'>,string>={
@@ -19,9 +19,9 @@ const when=(iso:string|null)=>iso?new Date(iso).toLocaleString('en-GB',{day:'num
 
 function PriceStatus({feed}:{feed?:PricingStatus|null}){
  if(!feed)return <small>Waiting for a price catalog. Check that the pricing worker is enabled.</small>;
- const last=feed.lastSuccessAt?' · Last catalog update '+when(feed.lastSuccessAt):'';
- const status=feed.refreshing?'Updating prices…':feed.result==='RATE_LIMITED'?'Price updates temporarily rate limited':feed.result==='UNAVAILABLE'?'Price update unavailable':!feed.fresh?'Catalog expired':!feed.quoteCount?'No current quotes':'EUR listing medians';
- return <small>Skinport · {status}{last}. Estimates exclude applied stickers.</small>;
+ const last=feed.lastSuccessAt?' · Last update '+when(feed.lastSuccessAt):'';
+ const status=feed.refreshing?'Updating prices…':feed.result==='ACCESS_DENIED'?'Access denied. Check the server’s CSFloat API access':feed.result==='RATE_LIMITED'?'Price updates temporarily rate limited':feed.result==='UNAVAILABLE'?'Price update unavailable':!feed.quoteCount?'No current quotes':!feed.fresh?'Quotes expired':feed.provider==='csfloat'?'Median of the 3 lowest buy-now prices · EUR':'EUR listing medians';
+ return <small>{feed.provider==='csfloat'?'CSFloat':'Skinport'} · {status}{last}. Estimates exclude sticker and charm premiums.</small>;
 }
 
 /** Steam inventory sync (0.10): on demand, after the Trade URL, from the Public Steam inventory. */
@@ -44,7 +44,7 @@ function SteamSync({api,refresh,onOpenSetup}:{api:Api;refresh:()=>Promise<void>;
  if(!s)return null;
  if(!s.available)return <div className="safety-notice sync-panel" role="status"><span>{s.message}</span>{s.reason==='TRADE_URL_REQUIRED'&&onOpenSetup&&<button className="btn sm primary" onClick={onOpenSetup}>Add Trade URL</button>}</div>;
  return <div className="sync-panel panel" aria-live="polite">
-  <div><strong>Steam inventory</strong><small>Last synced: {when(s.lastSuccessAt)}{s.itemCount!=null?` · ${s.itemCount} items`:''}{s.inventoryVisibility==='NOT_PUBLIC'?' · inventory not public':''}</small><small>Only tradable items are imported. Float, pattern and applied stickers appear when Steam supplies them.</small><PriceStatus feed={s.pricing}/>{s.lastSuccessAt&&!s.fresh&&<small>{s.lastResult==='REFRESH_REQUIRED'?'A trade changed. Sync with Steam before trading again.':'Cached inventory · sync again before trading.'}</small>}</div>
+  <div><strong>Steam inventory</strong><small>Last synced: {when(s.lastSuccessAt)}{s.itemCount!=null?` · ${s.itemCount} items`:''}{s.inventoryVisibility==='NOT_PUBLIC'?' · inventory not public':''}</small><small>Only tradable items are imported. Float, pattern, stickers and charms appear when Steam supplies them.</small><PriceStatus feed={s.pricing}/>{s.lastSuccessAt&&!s.fresh&&<small>{s.lastResult==='REFRESH_REQUIRED'?'A trade changed. Sync with Steam before trading again.':'Cached inventory · sync again before trading.'}</small>}</div>
   <button className="btn primary" disabled={busy} onClick={()=>void sync()}>{busy?'Syncing…':'Sync with Steam'}</button>
   {s.detailsProviderAvailable&&<div><small>Optional phase lookup sends your public SteamID to CS2.SPACE. Only use it if you agree.</small><button className="btn outline" disabled={busy} onClick={()=>void sync(true)}>Sync with Steam + phase lookup</button></div>}
   {msg&&<div className={`mi-feedback ${msg.tone}`} role={msg.tone==='red'?'alert':'status'}>{msg.text}</div>}
@@ -65,7 +65,7 @@ export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryP
  const [query,setQuery]=useState(''),[status,setStatus]=useState<'all'|'listed'|'hidden'|'locked'>('all'),[order,setOrder]=useState<'value-high'|'value-low'|'name'>('value-high');
  const [editing,setEditing]=useState<Item|null>(null),[form,setForm]=useState<ListingForm|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[feedback,setFeedback]=useState(''),[catalog,setCatalog]=useState<string[]>([]);
  const listed=inventory.filter(x=>x.listed),tradable=inventory.filter(x=>x.tradable&&!x.reserved),locked=inventory.filter(x=>!x.tradable||x.reserved);
- const filtered=useMemo(()=>inventory.filter(i=>fuzzyMatches(`${i.title} ${i.category} ${i.wear} ${i.phase??''} ${i.stickers?.join(' ')??''}`,query)&&(status==='all'||(status==='listed'?i.listed:status==='hidden'?!i.listed:!i.tradable||i.reserved))).sort((a,b)=>order==='name'?a.title.localeCompare(b.title):order==='value-low'?compareEstimate(a,b):compareEstimate(a,b,true)),[inventory,query,status,order]);
+ const filtered=useMemo(()=>inventory.filter(i=>fuzzyMatches(`${i.title} ${i.category} ${i.wear} ${i.phase??''} ${(i.stickers??[]).concat(i.attachments?.charms.map(c=>c.name)??[]).join(' ')}`,query)&&(status==='all'||(status==='listed'?i.listed:status==='hidden'?!i.listed:!i.tradable||i.reserved))).sort((a,b)=>order==='name'?a.title.localeCompare(b.title):order==='value-low'?compareEstimate(a,b):compareEstimate(a,b,true)),[inventory,query,status,order]);
 
  // Catalog is public demo data, not a third-party lookup. Only suggestions; titles remain explicit.
  useEffect(()=>{

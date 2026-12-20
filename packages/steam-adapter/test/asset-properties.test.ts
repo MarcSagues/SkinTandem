@@ -28,6 +28,7 @@ test('rejects invalid properties, duplicate values, inconsistent exterior and un
  for(const v of [true,'',' 0.1','0xff',NaN,Infinity,-.1,1.1])assert.equal(normalizeFloat(v),null);
  assert.deepEqual(readAssetDetails([{propertyid:2,float_value:.4},{propertyid:1,int_value:1001},{propertyid:6,string_value:'javascript:abc'}],'FN',actions),{float:null,paintSeed:null,inspectLink:null});
  assert.equal(readAssetDetails([{propertyid:2,float_value:.1},{propertyid:2,float_value:.2}],'MW',[]).float,null);
+ assert.equal(readAssetDetails(props('101',.01,12).asset_properties,'FN',[{link:'steam://rungame/730/76561202255233023/+csgo_econ_action_preview%20%propid:6%'}]).inspectLink,'steam://run/730//+csgo_econ_action_preview%20'+cert);
  assert.equal(readAssetDetails(props('101',.01,12).asset_properties,'FN',[{link:'https://example.com/%propid:6%'}]).inspectLink,null);
 });
 test('phase must be a known paint kit on that weapon, never a seed',()=>{
@@ -60,4 +61,21 @@ test('provider client uses fixed host, no redirects and bounded retry response',
  assert.equal((await provider.fetchDetails(id+'/bad',assets)).kind,'UNAVAILABLE');assert.equal(calls,1);
  const limited=new Cs2SpaceInspectionClient('test',async()=>new Response(null,{status:429,headers:{'retry-after':'1200'}}));
  assert.deepEqual(await limited.fetchDetails(id,assets),{kind:'RATE_LIMITED',retryAfterSeconds:1200});
+});
+
+test('all Doppler and Gamma finish exceptions and index-only enrichment',()=>{
+ const numbered=['Phase 1','Phase 2','Phase 3','Phase 4'];
+ const phases=['Ruby','Sapphire','Black Pearl',...numbered];
+ for(const [weapon,indices] of [
+  ['M9 Bayonet',[415,416,417,418,419,420,421]],
+  ['Butterfly Knife',[415,619,617,418,618,420,421]],
+  ['Shadow Daggers',[415,619,617,418,618,420,421]],
+  ['Talon Knife',[415,416,417,852,853,854,855]]
+ ] as const){
+  assert.deepEqual(indices.map(i=>phaseForFinish('★ StatTrak™ '+weapon+' | Doppler (Factory New)',i)),phases);
+ }
+ for(const [weapon,first] of [['Glock-18',1119],['★ Karambit',568]] as const){
+  assert.deepEqual([0,1,2,3,4].map(n=>phaseForFinish(weapon+' | Gamma Doppler (Minimal Wear)',first+n)),['Emerald',...numbered]);
+ }
+ assert.equal(parseInspection(envelope([{...row,phase:undefined}]),id,assets,now)?.get('101')?.phase,'Phase 2');
 });

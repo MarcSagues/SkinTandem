@@ -1,4 +1,5 @@
-import {appliedStickers} from './stickers.ts';
+import {phaseForFinish} from './finish-catalog.ts';
+import {accessories,type Accessories} from './stickers.ts';
 import {indexAssetProperties,readAssetDetails,type AssetDetails} from './asset-properties.ts';
 /**
  * CS2 inventory reader (MVP 0.10, approved by Marc on 2026-12-19: option A).
@@ -39,6 +40,8 @@ export interface SteamInventoryItem {
   /** Steam economy image path (appended to the Steam CDN image URL), or null. */
   readonly iconPath: string | null;
   readonly details?: AssetDetails;
+  readonly attachments?: Accessories;
+  readonly paintIndex?: number;
   readonly stickers?: readonly string[];
 }
 
@@ -103,7 +106,9 @@ export function parseInventoryPage(body: unknown): Page | null {
     if (!d) return null;
     const item = toItem(assetId, d);
     if (!item) return null;
-    items.push(item);actionByAsset.set(assetId,d.actions);
+    const index=str(a.paint_index??a.paintindex);
+    const exact=index&&/^[1-9][0-9]{0,8}$/.test(index)&&phaseForFinish(item.marketHashName,Number(index));
+    items.push(exact?Object.freeze({...item,paintIndex:Number(index)}):item);actionByAsset.set(assetId,d.actions);
   }
   const properties=indexAssetProperties(body.asset_properties,pageIds,PAGE_SIZE);
   const enriched=items.map(item=>{const details=readAssetDetails(properties.get(item.assetId),item.wear,actionByAsset.get(item.assetId));return details.float!==null||details.paintSeed!==null||details.inspectLink!==null?Object.freeze({...item,details:Object.freeze(details)}):item});
@@ -123,10 +128,12 @@ function toItem(assetId: string, d: Record<string, unknown>): SteamInventoryItem
   const wear = WEARS[str(tag('Exterior')?.internal_name) ?? ''] ?? 'No wear';
   const title = marketHashName.replace(/ \((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)$/, '');
   const icon = typeof d.icon_url === 'string' && ICON_PATH.test(d.icon_url) ? d.icon_url : null;
-  const stickers = wear!=='No wear' && !['CSGO_Type_Knife','Type_Hands'].includes(typeTag)
-    ? appliedStickers(d.descriptions) : undefined;
+  const attachments = wear!=='No wear' && !['CSGO_Type_Knife','Type_Hands'].includes(typeTag)
+    ? accessories(d.descriptions) : undefined;
+  const stickers=attachments?.stickers.map(x=>x.name);
   return Object.freeze({
-    ...(stickers ? {stickers} : {}),
+    ...(stickers?.length ? {stickers} : {}),
+    ...(attachments && (attachments.charms.length||attachments.stickers.some(x=>x.icon))?{attachments}:{}),
     assetId, marketHashName, title, category: TYPES[typeTag] ?? 'other', wear,
     tradable: d.tradable === 1 || d.tradable === true, iconPath: icon,
   });

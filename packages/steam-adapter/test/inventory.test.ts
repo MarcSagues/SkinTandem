@@ -175,3 +175,15 @@ test('unusable sticker data is ignored without discarding the skin or interpreti
  assert.deepEqual(read('Stickers: One, Two, Three, Four, Five'),['One','Two','Three','Four','Five']);
  for(const v of [null,5,'Sticker: One, Two, Three, Four, Five, Six','Sticker: &lt;img src=x&gt;','Sticker: https://example.com','Sticker: '+ 'a'.repeat(220),'Name Tag: Sticker: Example','Charm: X','Sticker: &#0;'])assert.equal(read(v),undefined);
 });
+
+test('Steam card artwork preserves duplicate stickers and charm, ignores spoofed images',()=>{
+ const gun=desc('1','AK-47 | Redline (Field-Tested)','CSGO_Type_Rifle','WearCategory2');
+ const root='https://cdn.cloudflare.steamstatic.com/apps/730/icons/econ/';
+ const icon=root+'stickers/nip_holo.abc.png',charm=root+'keychains/cat.abc.png';
+ const read=(src:string)=>parseInventoryPage(page([asset('10','1')],[{...gun,descriptions:[
+  {name:'sticker_info',value:'<img src="'+src+'"><img src="'+icon+'"><br>Sticker: NiP, NiP'},
+  {name:'keychain_info',value:'<img src="'+charm+'"><br>Charm: Cat'}
+ ]}]))!.items[0]!.attachments;
+ assert.deepEqual(read(icon),{stickers:[{name:'NiP',icon},{name:'NiP',icon}],charms:[{name:'Cat',icon:charm}]});
+ assert.deepEqual(read(icon.replace('.com/','.com.evil.test/'))?.stickers.map(x=>x.icon),[null,null]);
+});

@@ -31,6 +31,7 @@ before(async () => {
   await db.exec(await readFile(seeds, 'utf8'));
   const beforeUpgrade = await db.query('SELECT id,price_minor,price_known,listed FROM valued_inventory_items ORDER BY id');
   await db.exec(await readFile(new URL('./migrations/013_applied_stickers.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('./migrations/014_csfloat_accessories.sql', import.meta.url), 'utf8'));
   const afterUpgrade = await db.query('SELECT id,price_minor,price_known,listed FROM valued_inventory_items ORDER BY id');
   assert.deepEqual(afterUpgrade.rows, beforeUpgrade.rows);
 });

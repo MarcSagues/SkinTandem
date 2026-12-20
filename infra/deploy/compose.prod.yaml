@@ -46,6 +46,7 @@ services:
     restart: unless-stopped
     depends_on: {api: {condition: service_healthy}}
     environment:
+      CSFLOAT_API_KEY: ${CSFLOAT_API_KEY:-}
       PRICE_SOURCE: ${PRICE_SOURCE:-disabled}
       DATABASE_URL: postgresql://skintandem:${POSTGRES_PASSWORD}@postgres:5432/skintandem
     command: ['node', '--import', 'tsx', 'apps/api/src/pricing/worker.ts']
@@ -54,6 +55,7 @@ services:
       context: ../..
       dockerfile: infra/deploy/web.Dockerfile
       args:
+        NEXT_PUBLIC_INSPEKT_KEY: ${NEXT_PUBLIC_INSPEKT_KEY:-}
         # Baked into the browser bundle at build time.
         NEXT_PUBLIC_API_BASE_URL: https://${DOMAIN}/api/v1
     restart: unless-stopped

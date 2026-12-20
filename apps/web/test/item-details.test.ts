@@ -21,3 +21,16 @@ test('sticker summaries preserve multiplicity and distinguish the unpriced craft
  assert.equal(itemDetailText({wear:'FT',stickers:['Holo','Holo']}),'FT · Stickers: 2× Holo');
  assert.match(estimateTooltip({price_minor:1400,price_source:'Skinport (listing median)'}),/stickers are excluded/i);
 });
+
+test('inspection views accept certificate links and public render keys only',async()=>{
+ const {inspectURL,renderURL}=await import('../app/preview');
+ const link='steam://run/730//+csgo_econ_action_preview%200123456789ABCDEF';
+ assert.equal(inspectURL('https://invalid.test'),null);
+ assert.equal(renderURL(link,'back'),null);
+ assert.equal(renderURL(link,'back','private-key'),null);
+ const url=new URL(renderURL(link,'back','cs2pk_test')!);
+ assert.equal(url.origin,'https://inspekt.gg');
+ assert.equal(url.searchParams.get('view'),'back');
+ assert.equal(url.searchParams.get('inspect'),'steam://rungame/730/76561202255233023/+csgo_econ_action_preview 0123456789ABCDEF');
+ assert.equal(itemDetailText({paint_index:618,attachments:{stickers:[],charms:[{name:'Cat',icon:null}]}}),'Finish #618 · Charm: Cat');
+});

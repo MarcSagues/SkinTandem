@@ -57,6 +57,6 @@ export function readAssetDetails(properties:unknown,wear:string,actions:unknown)
  const cert=known.get(6)?.string_value;
  // Only build the exact Steam CS2 preview action if Steam's description included that template.
  // No arbitrary URL, navigation or command execution; the visitor must click the link themselves.
- if(validInspectCertificate(cert)&&Array.isArray(actions)&&actions.length<=32&&actions.some(a=>record(a)&&a.link==='steam://run/730//+csgo_econ_action_preview%20%propid:6%'))details.inspectLink=inspectLinkFor(cert);
+ if(validInspectCertificate(cert)&&Array.isArray(actions)&&actions.length<=32&&actions.some(a=>record(a)&&(a.link==='steam://run/730//+csgo_econ_action_preview%20%propid:6%'||a.link==='steam://rungame/730/76561202255233023/+csgo_econ_action_preview%20%propid:6%')))details.inspectLink=inspectLinkFor(cert);
  return details;
 }

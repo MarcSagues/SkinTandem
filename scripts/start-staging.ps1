@@ -1,6 +1,6 @@
 # Windows PowerShell 5.1 / PowerShell 7. Local Docker Desktop only.
 [CmdletBinding()]
-param([switch]$RunPgTests, [switch]$Stop, [switch]$WithPrices, [switch]$WithoutPrices)
+param([switch]$RunPgTests, [switch]$Stop, [switch]$WithPrices, [switch]$WithCSFloat, [switch]$WithoutPrices)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -9,6 +9,7 @@ $envFile = Join-Path $deploy '.env.staging'
 $certDir = Join-Path $deploy '.staging'
 $cert = Join-Path $certDir 'root.crt'
 $pricingFlag = Join-Path $certDir 'skinport.enabled'
+$floatFlag = Join-Path $certDir 'csfloat.enabled'
 $domain = 'skintandem-staging.lvh.me'
 $dockerArgs = @('compose','--project-name','skintandem-staging','--env-file',$envFile,'-f',(Join-Path $deploy 'compose.staging.yaml'))
 
@@ -37,7 +38,7 @@ try {
   foreach ($name in @('STAGING_DB_PASSWORD','STAGING_TRADE_LINK_KEY','STAGING_QA_PASSWORD')) {
     if (Test-Path "Env:$name") { throw "Unset the shell variable $name before starting staging." }
   }
-  if ($WithPrices -and $WithoutPrices) { throw 'Choose only one pricing option.' }
+  if (($WithPrices -and $WithCSFloat) -or ($WithoutPrices -and ($WithPrices -or $WithCSFloat))) { throw 'Choose only one pricing option.' }
   if ($Stop) {
     if (-not (Test-Path -LiteralPath $envFile -PathType Leaf)) { throw 'No staging configuration found.' }
     Invoke-Docker ($dockerArgs + @('--profile','qa','--profile','pricing','stop'))
@@ -66,6 +67,8 @@ try {
       $stream.Write($bytes,0,$bytes.Length)
     } finally { $stream.Dispose() }
   }
+  $useFloat = $WithCSFloat -or (-not $WithPrices -and (Test-Path -LiteralPath $floatFlag -PathType Leaf))
+  $env:STAGING_PRICE_SOURCE = if ($useFloat) { 'csfloat' } else { 'skinport' }
   Invoke-Docker ($dockerArgs + @('config','--quiet'))
   Write-Host 'Starting isolated staging (HTTPS loopback port 443). Existing projects are not stopped.'
   New-Item -ItemType Directory -Force -Path $certDir | Out-Null
@@ -73,7 +76,8 @@ try {
     Invoke-Docker ($dockerArgs + @('--profile','pricing','stop','pricing'))
     if (Test-Path -LiteralPath $pricingFlag -PathType Leaf) { Remove-Item -LiteralPath $pricingFlag }
   }
-  $enablePrices = $WithPrices -or (Test-Path -LiteralPath $pricingFlag -PathType Leaf)
+  if ($WithoutPrices -and (Test-Path -LiteralPath $floatFlag -PathType Leaf)) { Remove-Item -LiteralPath $floatFlag }
+  $enablePrices = (-not $WithoutPrices) -and ($useFloat -or $WithPrices -or (Test-Path -LiteralPath $pricingFlag -PathType Leaf))
   $services = @('postgres','api','web','caddy')
   if ($enablePrices) {
     $dockerArgs += @('--profile','pricing')
@@ -81,10 +85,16 @@ try {
   }
   Invoke-Docker ($dockerArgs + @('up','-d','--build','--wait','--wait-timeout','180') + $services)
   if ($enablePrices) {
-    if ($WithPrices) { [System.IO.File]::WriteAllText($pricingFlag, 'skinport') }
-    Write-Host 'Skinport EUR worker started. Check Inventory for catalog status. To stop refreshes use -WithoutPrices.'
+    if ($useFloat) {
+      [System.IO.File]::WriteAllText($floatFlag, 'csfloat')
+      if (Test-Path -LiteralPath $pricingFlag -PathType Leaf) { Remove-Item -LiteralPath $pricingFlag }
+    } else {
+      [System.IO.File]::WriteAllText($pricingFlag, 'skinport')
+      if (Test-Path -LiteralPath $floatFlag -PathType Leaf) { Remove-Item -LiteralPath $floatFlag }
+    }
+    Write-Host "EUR estimates via $env:STAGING_PRICE_SOURCE. Check Inventory for status. To stop use -WithoutPrices."
   } else {
-    Write-Host 'Prices disabled. For optional Skinport EUR estimates see docs/staging.md (-WithPrices).'
+    Write-Host 'Prices disabled. Use -WithCSFloat to enable CSFloat estimates. See docs/staging.md.'
   }
   $rootReady = $false
   for ($i=0; $i -lt 30; $i++) {

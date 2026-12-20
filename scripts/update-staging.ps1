@@ -1,6 +1,6 @@
 # Update an existing Git clone of SkinTandem and restart the local staging stack.
 [CmdletBinding()]
-param([switch]$RunPgTests, [switch]$WithPrices, [switch]$WithoutPrices)
+param([switch]$RunPgTests, [switch]$WithPrices, [switch]$WithCSFloat, [switch]$WithoutPrices)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -22,7 +22,7 @@ try {
   if ($changes) { throw 'Local changes detected. Save or commit them before updating; nothing was overwritten.' }
   Write-Host 'Updating SkinTandem from GitHub (fast-forward only)...'
   Invoke-Git @('pull','--ff-only','origin','main')
-  & (Join-Path $PSScriptRoot 'start-staging.ps1') -RunPgTests:$RunPgTests -WithPrices:$WithPrices -WithoutPrices:$WithoutPrices
+  & (Join-Path $PSScriptRoot 'start-staging.ps1') -RunPgTests:$RunPgTests -WithCSFloat:$WithCSFloat -WithPrices:$WithPrices -WithoutPrices:$WithoutPrices
   if ($LASTEXITCODE -ne 0) { throw 'Staging startup failed; no data was deleted. See output above.' }
 } catch {
   Write-Host $_.Exception.Message -ForegroundColor Red

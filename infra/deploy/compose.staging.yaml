@@ -28,21 +28,23 @@ services:
       STEAM_REALM: https://skintandem-staging.lvh.me
       STEAM_CALLBACK_URL: https://skintandem-staging.lvh.me/api/v1/auth/steam/callback
       TRUST_PROXY: '1'
-      INSPECTION_SOURCE: disabled
+      INSPECTION_SOURCE: ${STAGING_INSPECTION_SOURCE:-disabled}
+      CS2_SPACE_API_KEY: ${STAGING_CS2_SPACE_API_KEY:-}
       LOG_FORMAT: json
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4000/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 5s
       timeout: 5s
       retries: 30
-  # Explicit local opt-in. The worker downloads the public EUR catalog only.
+  # Explicit local opt-in. Select one pricing worker. Only this container sees the pricing key.
   pricing:
     profiles: ['pricing']
     build: {context: ../.., dockerfile: infra/deploy/api.Dockerfile}
     restart: unless-stopped
     depends_on: {api: {condition: service_healthy}}
     environment:
-      PRICE_SOURCE: skinport
+      PRICE_SOURCE: ${STAGING_PRICE_SOURCE:-skinport}
+      CSFLOAT_API_KEY: ${STAGING_CSFLOAT_API_KEY:-}
       DATABASE_URL: postgresql://skintandem:${STAGING_DB_PASSWORD}@postgres:5432/skintandem
     command: ['node', '--import', 'tsx', 'apps/api/src/pricing/worker.ts']
   web:
@@ -50,6 +52,7 @@ services:
       context: ../..
       dockerfile: infra/deploy/web.Dockerfile
       args:
+        NEXT_PUBLIC_INSPEKT_KEY: ${STAGING_INSPEKT_PUBLIC_KEY:-}
         NEXT_PUBLIC_API_BASE_URL: https://skintandem-staging.lvh.me/api/v1
     restart: unless-stopped
     depends_on: {api: {condition: service_healthy}}

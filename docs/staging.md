@@ -64,7 +64,26 @@ data or automatically deploy to any public environment. Running the local update
 requires Git for Windows, your authenticated access to the private repository, and Docker
 Desktop already running. Optionally add `-RunPgTests`.
 
-## Inventory stickers and optional EUR prices (0.18)
+## CSFloat and item previews (0.19)
+
+From the existing Windows clone, with Docker Desktop running, use these commands.
+
+```powershell
+git pull --ff-only origin main
+.\start-staging.cmd -WithCSFloat
+```
+
+Open **Inventory → Sync with Steam** once to refresh existing items. The worker prices up to ten distinct variants per cycle, starting with uncached items. Allow several minutes for a large inventory. The app reloads prices automatically. The local selection is saved in the ignored `infra/deploy/.staging/csfloat.enabled` marker. Later runs of `update-staging.cmd` remember it. `-WithPrices` explicitly switches back to Skinport and `-WithoutPrices` stops refreshes. Run only one pricing provider per database. Existing quotes expire normally when refreshes stop.
+
+- The [CSFloat listings API](https://docs.csfloat.com/) receives the English market hash name and, for Doppler variants, the verified finish index. No Steam account, trade link, certificate or asset IDs are sent to the pricing service. No purchases, listings or sales are submitted.
+- Estimates use the middle price of the three cheapest distinct active buy-now items returned for the exact wear, edition and phase. A current [ECB euro reference rate](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) converts USD cents to EUR cents. These are asking prices. There is no separate premium for a rare pattern, float, stickers or charms. Fewer than three valid comparables leave the price unknown.
+- The refresh lease is shared across workers. Quotes expire after 15 minutes. A throttled or unavailable provider cannot silently substitute a Skinport median. Inspect Inventory status or run `docker logs --tail 10 skintandem-staging-pricing-1`. A 401/403 delays retries for 30 minutes. Review API access and redistribution rights before making the site public.
+- The listings request supports an optional operator-only `STAGING_CSFLOAT_API_KEY` in the existing ignored `infra/deploy/.env.staging`. If access is denied, check the operator's permissions and restart with the same command after updating the setting. Keep all existing database and trade-link secrets intact. Never ask a player for a key or paste keys in chat.
+- Phase detection requires a known paint index for that weapon. The importer can use an explicit per-asset index where available. If absent, the optional [CS2.SPACE inventory provider](https://cs2.space/docs/cs2-inventory) requires `STAGING_INSPECTION_SOURCE=cs2-space` and `STAGING_CS2_SPACE_API_KEY` in the same file. Only **Sync with Steam + phase lookup** shares the public SteamID. A pattern seed cannot determine a phase.
+- The magnifier opens a zoomable catalog image. Sticker and charm thumbnails are a separate inventory strip. Missing artwork uses initials. When a supported inspect certificate is available, **Inspect in CS2** launches the local game and **3D** opens [Inspekt](https://inspekt.gg/tools/cs2-inspect-link-viewer) in a new tab. This viewer requires WebGPU.
+- Optional **Front side** and **Back side** stills require [Inspekt Render API](https://inspekt.gg/docs/render-api) access on a plan or trial. Use only a publishable `cs2pk_` key restricted to `https://skintandem-staging.lvh.me` as `STAGING_INSPEKT_PUBLIC_KEY` and rebuild via the startup command. It goes into browser code. Never use a secret key here. Each side is requested only on demand and can consume quota. Selecting a side or 3D shares the item's inspect link with Inspekt. No subscription is created by SkinTandem.
+
+## Legacy Skinport mode
 
 Run **Inventory → Sync with Steam** once after upgrading. The importer keeps
 the English sticker names Steam includes on a weapon. Expand the applied

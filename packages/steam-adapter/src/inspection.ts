@@ -32,7 +32,7 @@ export function parseInspection(body:unknown,steamId:string,assets:readonly Stea
   if((asset.details?.float!=null&&float!==null&&Math.fround(asset.details.float)!==Math.fround(float))||
     (asset.details?.paintSeed!=null&&paintSeed!==null&&asset.details.paintSeed!==paintSeed))continue;
   const mapped=paintIndex===null?null:phaseForFinish(asset.marketHashName,paintIndex);
-  const phase=mapped!==null&&row.phase===mapped?mapped:null;
+  const phase=mapped!==null&&(row.phase==null||row.phase===mapped)?mapped:null;
   // For a Doppler, the phase and finish must agree with the catalog or neither is accepted.
   const verifiedIndex=/\| (?:Gamma )?Doppler \(/.test(asset.marketHashName)&&phase===null?null:paintIndex;
   if(float!==null||paintSeed!==null||verifiedIndex!==null)out.set(asset.assetId,{float,paintSeed,paintIndex:verifiedIndex,phase,observedAt:new Date(observed).toISOString()});

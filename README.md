@@ -1,4 +1,4 @@
-# SkinTandem — MVP 0.18
+# SkinTandem — MVP 0.19
 
 P2P CS2 skin-for-skin marketplace. Negotiate on SkinTandem, then complete the trade manually on Steam. No custody, legal tender, wallet, deposits, or automatic Steam actions. This repository is a local development checkpoint, not a production-ready public platform.
 
@@ -36,12 +36,12 @@ This reservation is **not** a Steam lock. Nobody can move your skin without your
 
 - Manual sync requires a verified Steam identity and a Trade URL bound to it. Migration 009 prevents concurrent refreshes for one user and fences late responses.
 - Only a successful validated public inventory observation within the last 24 hours can participate in new listing, matching, or acceptance operations. Unavailable/private/incomplete responses retain the prior data but stop new trading with it until another successful sync. This is a marketplace availability policy, not a guarantee of current Steam ownership or trade completion.
-- Float and pattern are imported when per-asset Steam properties are present; unknown phase stays unknown unless optional validated enrichment is available. Optional pricing resolves exact Steam market hash names against a shared Skinport catalog. Negotiation still works without prices; numeric estimates and value matching are unavailable when values are missing.
+- Float and pattern are imported when per-asset Steam properties are present; unknown phase stays unknown unless optional validated enrichment is available. Optional pricing uses exact Steam market hash names with CSFloat or the legacy Skinport feed. Negotiation still works without prices; numeric estimates and value matching are unavailable when values are missing.
 - Do not use the example environment file as production secrets. Generate new secrets privately and follow the runbook. No production deployment is part of this checkpoint.
 
 ## Reference prices (0.12, optional)
 
-The separate worker reads the documented Skinport listing median in EUR. It is not enabled by default and has not been live-tested in this checkpoint. Complete the source-use approval and controlled response check in [ADR-008](docs/adr/008-skinport-pricing.md) before enabling it. An existing Steam user needs to sync once after migration 010 so the exact market hash name is stored.
+For CSFloat setup and estimation rules, see the [staging guide](docs/staging.md#csfloat-and-item-previews-019). The older Skinport mode reads the documented listing median in EUR. It is not enabled by default and has not been live-tested in this checkpoint. Complete the source-use approval and controlled response check in [ADR-008](docs/adr/008-skinport-pricing.md) before enabling it. An existing Steam user needs to sync once after migration 010 so the exact market hash name is stored.
 
 Deployment and rollback: see [Pricing worker](docs/runbook.md#pricing-worker-012). No Steam or marketplace credentials, no purchase, no trade automation.
 
@@ -82,7 +82,9 @@ with Older / Newer navigation for long conversations. Alerts contain no chat
 text, do not change the agreement revision, and use existing authenticated polling.
 No push notification service or external Steam activity is introduced.
 
-## Applied stickers and optional staging estimates (0.18)
+## Item previews and optional staging estimates (0.19)
+
+Run `git pull --ff-only origin main` and then `.\start-staging.cmd -WithCSFloat` from an existing Windows staging checkout. This replaces the previous pricing selection. After syncing, inspect cards in Inventory and Market. Sticker and charm icons depend on Steam artwork. External item renders require the optional configuration in [staging](docs/staging.md#csfloat-and-item-previews-019).
 
 After updating, sync the inventory again to import applied sticker names supplied
 by Steam. Search Inventory or Market by sticker name, expand the sticker count on

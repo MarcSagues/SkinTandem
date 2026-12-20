@@ -3,6 +3,7 @@
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {stickerLabel,estimateTooltip,formatItemFloat,metadataTooltip,safeInspectLink,type ItemDetails} from '../api-types';
 import {compareEstimate} from '../trade-view';
+import {Artwork,PreviewButton} from './ItemPreview';
 import './market-inventory.css';
 
 /** Asset fields shared by the read-only market and the owner's inventory. Prices are integer euro cents. */
@@ -82,14 +83,22 @@ export function Availability({item}:{item:Item}){
  return <span className={`available${!item.tradable||item.reserved?' lock':''}`}>{icon(!item.tradable||item.reserved?'lock':'check')}{item.reserved?'Reserved':item.sync_required?'Sync required':item.tradable?'Tradable':'Trade locked'}</span>;
 }
 export function SkinVisual({item,onClick}:{item:Item;onClick?:()=>void}){
+ const url=steamImage(item)?.replace('/256fx256f','/1024fx768f');
+ const demo=url?null:imageFor(item);
  const content=<><span className="visual-meta"><span className="wear">{item.wear}</span></span><SkinImage item={item}/></>;
- return onClick?<button type="button" className="itemvisual skin-visual-button" onClick={onClick}><span className="sr-only">View </span>{content}</button>:<div className="itemvisual">{content}</div>;
+ return <div className="itemvisual">
+  {onClick?<button type="button" className="skin-visual-button" onClick={onClick}><span className="sr-only">View </span>{content}</button>:content}
+  <Artwork item={item}/>
+  <PreviewButton item={item} image={url??(demo?'/assets/'+demo:null)}/>
+ </div>;
 }
 export function AppliedStickers({item,expanded=false}:{item:ItemDetails;expanded?:boolean}){
- if(!item.stickers?.length)return null;
- const n=item.stickers.length,label=stickerLabel(item.stickers);
- if(expanded)return <div className="applied-stickers"><strong>Applied stickers ({n})</strong><p>{label}</p></div>;
- return <details className="applied-stickers"><summary title={label}>{n} applied {n===1?'sticker':'stickers'}</summary><p>{label}</p></details>;
+ const n=item.stickers?.length??0,charm=item.attachments?.charms[0]?.name;
+ if(!n&&!charm)return null;
+ const label=[stickerLabel(item.stickers),charm&&'Charm · '+charm].filter(Boolean).join(' · ');
+ const title=[n?n+' applied '+(n===1?'sticker':'stickers'):null,charm&&'1 charm'].filter(Boolean).join(' + ');
+ if(expanded)return <div className="applied-stickers"><strong>{title}</strong><p>{label}</p></div>;
+ return <details className="applied-stickers"><summary title={label}>{title}</summary><p>{label}</p></details>;
 }
 export function SkinInfo({item,onClick,children}:{item:Item;onClick?:()=>void;children?:ReactNode}){
  const parts=item.title.split(' | '),display=parts.length>1?parts.slice(1).join(' | '):item.title;
@@ -100,7 +109,7 @@ export function SkinInfo({item,onClick,children}:{item:Item;onClick?:()=>void;ch
   <div className="pricebar"><span className="price" title={estimateTitle(item)}><PriceTag item={item}/></span><Availability item={item}/></div>
   <div className="itemdata"><span title={metadataTooltip(item)}>{valid?formatItemFloat(item.float):'Float unavailable'}</span><span>{item.phase??(/\| (Gamma )?Doppler$/i.test(item.title)?'Phase unknown':wearNames[item.wear]??item.wear)}</span></div>
   {valid&&<div className="floatline" title={`Float ${formatItemFloat(item.float)}`}><i style={{left:`${Math.min(100,Math.max(0,float!*100))}%`}}/></div>}
-  {item.paint_seed!=null&&<div className="itemdata" title={metadataTooltip(item)}><span>Pattern #{item.paint_seed}</span></div>}
+  {(item.paint_seed!=null||item.paint_index!=null)&&<div className="itemdata" title={metadataTooltip(item)}><span>{item.paint_seed!=null?'Pattern #'+item.paint_seed:''}</span>{item.paint_index!=null&&<span>Finish #{item.paint_index}</span>}</div>}
   <AppliedStickers item={item}/>
   {children}
  </div>;
@@ -112,6 +121,7 @@ export function LocalModal({title,onClose,children,footer}:{title:string;onClose
   const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;
   dialog.current?.focus();
   function handler(event:KeyboardEvent){
+   if(document.querySelector('dialog.st-inspector[open]'))return;
    if(event.key==='Escape'){event.preventDefault();closeRef.current();return;}
    if(event.key!=='Tab')return;
    const elements=dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled),[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]');
@@ -149,7 +159,7 @@ export default function Market({market,onMakeOffer,onProfile,onNewRequest}:Marke
  const filtered=useMemo(()=>{
   const list=market.filter(l=>(category==='all'||category===l.category)&&(!ownOnly||l.accepts_items_i_own)&&
    (accepted==='all'||l.wanted_kind==='category'&&l.wanted_category===accepted)&&(!conditions.length||conditions.includes(l.wear))&&
-   fuzzyMatches([l.title,l.phase,l.category,l.wear,wearNames[l.wear],l.owner_name,...(l.stickers??[])].filter(Boolean).join(' '),query));
+   fuzzyMatches([l.title,l.phase,l.category,l.wear,wearNames[l.wear],l.owner_name,...(l.stickers??[]),l.attachments?.charms[0]?.name].filter(Boolean).join(' '),query));
   return list.sort((a,b)=>sort==='value-high'?compareEstimate(a,b,true):sort==='float'?(a.float==null?Infinity:Number(a.float))-(b.float==null?Infinity:Number(b.float)):sort==='name'?a.title.localeCompare(b.title):compareEstimate(a,b));
  },[market,category,ownOnly,accepted,conditions,query,sort]);
  const groups=useMemo(()=>{const map=new Map<string,Listing[]>();for(const item of filtered){const existing=map.get(item.owner_id);if(existing)existing.push(item);else map.set(item.owner_id,[item])}return [...map.values()]},[filtered]);
@@ -179,7 +189,7 @@ export default function Market({market,onMakeOffer,onProfile,onNewRequest}:Marke
    </div>
   </div>
   {detail&&<LocalModal title={detail.title} onClose={()=>setDetail(null)} footer={detail.mine?<span className="listing-state listed">Your listing</span>:<button className="btn primary" onClick={()=>makeOffer(detail)}>Make offer</button>}>
-   <div className="item-detail"><div className="detail-visual"><SkinImage item={detail}/></div><div className="detail-price"><h3>{detail.title}</h3><span className="price" title={estimateTitle(detail)}><PriceTag item={detail}/></span><p>{wearNames[detail.wear]??detail.wear}{detail.phase?` · ${detail.phase}`:''}</p><p title={metadataTooltip(detail)}>Float: {formatItemFloat(detail.float)||'Unavailable'} · Pattern: {detail.paint_seed??'Unavailable'}</p>{detail.paint_index!=null&&<p title={metadataTooltip(detail)}>Finish index: {detail.paint_index}</p>}{safeInspectLink(detail.inspect_link)&&<p><a className="btn outline" href={safeInspectLink(detail.inspect_link)!}>Inspect in CS2</a></p>}<AppliedStickers item={detail} expanded/><Availability item={detail}/><p>{estimateTitle(detail)}</p></div></div>
+   <div className="item-detail"><div className="detail-visual"><SkinVisual item={detail}/></div><div className="detail-price"><h3>{detail.title}</h3><span className="price" title={estimateTitle(detail)}><PriceTag item={detail}/></span><p>{wearNames[detail.wear]??detail.wear}{detail.phase?` · ${detail.phase}`:''}</p><p title={metadataTooltip(detail)}>Float: {formatItemFloat(detail.float)||'Unavailable'} · Pattern: {detail.paint_seed??'Unavailable'}</p>{detail.paint_index!=null&&<p title={metadataTooltip(detail)}>Finish index: {detail.paint_index}</p>}{safeInspectLink(detail.inspect_link)&&<p><a className="btn outline" href={safeInspectLink(detail.inspect_link)!}>Inspect in CS2</a></p>}<AppliedStickers item={detail} expanded/><Availability item={detail}/><p>{estimateTitle(detail)}</p></div></div>
    <div className="detail-wants"><h3>Accepts in exchange</h3><p>{wantsText(detail)}</p>{detail.accepts_items_i_own&&<p className="green">{icon('check')} Accepts items you own</p>}</div>
    <div className="detail-owner"><div className="trade-party"><span className="avatar">{detail.owner_name.slice(0,2).toUpperCase()}</span><strong>{detail.owner_name}</strong></div><button className="btn sm" onClick={()=>{const owner=detail.owner_id;setDetail(null);onProfile(owner)}}>View profile</button></div>
   </LocalModal>}

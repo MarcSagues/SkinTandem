@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
+import {ITEM_CATEGORIES,categorySingular,railCategories} from '../categories';
 import {stickerLabel,estimateTooltip,formatItemFloat,metadataTooltip,safeInspectLink,type ItemDetails} from '../api-types';
 import {compareEstimate} from '../trade-view';
 import {Artwork,PreviewButton} from './ItemPreview';
@@ -26,15 +27,7 @@ export const hasPrice=(item:Pick<Item,'price_known'|'price_minor'>)=>item.price_
 export function PriceTag({item}:{item:Item}){return hasPrice(item)?<>{money(item.price_minor)}<span className="est">est.</span></>:<span className="no-price">{!item.phase&&/\| (Gamma )?Doppler$/i.test(item.title)?'Phase needed':'No price yet'}</span>}
 const STEAM_ICON=/^[A-Za-z0-9_-]{1,2048}$/;
 export const steamImage=(item:Pick<Item,'icon_path'>)=>item.icon_path&&STEAM_ICON.test(item.icon_path)?`https://community.cloudflare.steamstatic.com/economy/image/${item.icon_path}/256fx256f`:null;
-export const categories:ReadonlyArray<{id:string;name:string;image?:string;singular?:string}>=[
- {id:'all',name:'All skins'},
- {id:'knife',name:'Knives',image:'butterfly.png',singular:'knife'},
- {id:'glove',name:'Gloves',image:'vice.png',singular:'glove'},
- {id:'rifle',name:'Rifles',image:'vulcan.png',singular:'rifle'},
- {id:'pistol',name:'Pistols',image:'fade.png',singular:'pistol'},
- {id:'sniper',name:'Snipers',image:'gungnir.png',singular:'sniper'},
- {id:'other',name:'Other',singular:'other weapon'}
-];
+export const categories:ReadonlyArray<{id:string;name:string;image?:string;singular?:string}>=[{id:'all',name:'All items'},...ITEM_CATEGORIES];
 export const wearNames:Record<string,string>={FN:'Factory New',MW:'Minimal Wear',FT:'Field-Tested',WW:'Well-Worn',BS:'Battle-Scarred'};
 const assetImages:Record<string,string>={
  'karambit-tiger-tooth':'tigertooth.png','ak47-vulcan':'vulcan.png','sport-gloves-vice':'vice.png',
@@ -48,7 +41,7 @@ export function imageFor(item:Item):string|null{
 }
 export function wantsText(item:Item):string {
  switch(item.wanted_kind){
-  case 'category':return `Any ${categories.find(c=>c.id===item.wanted_category && 'singular' in c)?.singular??item.wanted_category??'skin'}`;
+  case 'category':return `Any ${categorySingular(item.wanted_category)}`;
   case 'item':return item.wanted_title??'Specific skin';
   case 'range':return item.wanted_min_minor!=null&&item.wanted_max_minor!=null?`${money(item.wanted_min_minor)}–${money(item.wanted_max_minor)}`:'Value range';
   default:return 'Open to offers';
@@ -177,7 +170,7 @@ export default function Market({market,onMakeOffer,onProfile,onNewRequest}:Marke
     <div className="mobile-filter-footer"><button className="btn primary full" onClick={()=>setMobileFilters(false)}>Show {filtered.length} {filtered.length===1?'listing':'listings'}</button></div>
    </aside>
    <div className="market-content">
-    <div className="category-rail" aria-label="Categories">{categories.map(c=><button type="button" aria-pressed={category===c.id} className={`category${category===c.id?' active':''}`} key={c.id} onClick={()=>setCategory(c.id)}>{c.image?<img src={`/assets/${c.image}`} alt=""/>:c.id==='all'?<span className="category-all">{icon('grid')}</span>:null}<span>{c.name}</span></button>)}</div>
+    <div className="category-rail" aria-label="Categories">{[categories[0]!,...railCategories(Object.fromEntries(ITEM_CATEGORIES.map(c=>[c.id,market.filter(l=>l.category===c.id).length])),category)].map(c=><button type="button" aria-pressed={category===c.id} className={`category${category===c.id?' active':''}`} key={c.id} onClick={()=>setCategory(c.id)}>{c.image?<img src={`/assets/${c.image}`} alt=""/>:c.id==='all'?<span className="category-all">{icon('grid')}</span>:null}<span>{c.name}</span></button>)}</div>
     <div className="toolbar market-toolbar"><label className="search">{icon('search')}<input type="search" aria-label="Search skins or traders" placeholder="Search skins or traders" value={query} onChange={e=>setQuery(e.target.value)}/></label>
      <button className="btn mobile-filter" onClick={()=>setMobileFilters(true)}>{icon('filter')} Filters</button>
      <div className="segment" aria-label="Browse market by"><button aria-pressed={view==='skins'} className={view==='skins'?'active':''} onClick={()=>setView('skins')}>Skins</button><button aria-pressed={view==='inventories'} className={view==='inventories'?'active':''} onClick={()=>setView('inventories')}>Inventories</button></div>

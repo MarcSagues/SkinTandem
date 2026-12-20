@@ -3,7 +3,8 @@ import { z } from 'zod';
 // All monetary values are integer EUR cents. String identifiers preserve Steam uint64 IDs.
 export const Id = z.string().min(1).max(100).regex(/^[A-Za-z0-9_-]+$/);
 export const AssetIds = z.array(Id).min(1).max(20).refine(ids => new Set(ids).size === ids.length, 'Duplicate asset ID');
-export const Category = z.enum(['knife','glove','rifle','pistol','sniper','other']);
+// S07-F: same list as inventory_items.category (migration 017) and the Steam adapter.
+export const Category = z.enum(['knife','glove','rifle','pistol','sniper','smg','shotgun','machinegun','equipment','sticker','agent','charm','container','graffiti','musickit','patch','collectible','tool','other']);
 export const RevisionInput = z.object({ offeredAssetIds:AssetIds, requestedAssetIds:AssetIds }).strict();
 export const CreateTradeInput = RevisionInput.extend({ recipientId:Id }).strict();
 export const ExpectedVersion = z.object({ expectedVersion:z.number().int().positive() }).strict();

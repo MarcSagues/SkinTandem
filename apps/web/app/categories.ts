@@ -1,0 +1,32 @@
+// S07-F: one list for the market rail, filters, listing wants and requests. Must match the API
+// (packages/contracts Category); apps/web/test/categories.test.ts checks it.
+export type ItemCategory='knife'|'glove'|'rifle'|'pistol'|'sniper'|'smg'|'shotgun'|'machinegun'|'equipment'
+ |'sticker'|'agent'|'charm'|'container'|'graffiti'|'musickit'|'patch'|'collectible'|'tool'|'other';
+type Entry={id:ItemCategory;name:string;singular:string;image?:string;group:'weapons'|'items'};
+export const ITEM_CATEGORIES:readonly Entry[]=[
+ {id:'knife',name:'Knives',singular:'knife',image:'butterfly.png',group:'weapons'},
+ {id:'glove',name:'Gloves',singular:'glove',image:'vice.png',group:'weapons'},
+ {id:'rifle',name:'Rifles',singular:'rifle',image:'vulcan.png',group:'weapons'},
+ {id:'pistol',name:'Pistols',singular:'pistol',image:'fade.png',group:'weapons'},
+ {id:'sniper',name:'Snipers',singular:'sniper',image:'gungnir.png',group:'weapons'},
+ {id:'smg',name:'SMGs',singular:'SMG',group:'weapons'},
+ {id:'shotgun',name:'Shotguns',singular:'shotgun',group:'weapons'},
+ {id:'machinegun',name:'Machine guns',singular:'machine gun',group:'weapons'},
+ {id:'equipment',name:'Zeus x27',singular:'Zeus x27',group:'weapons'},
+ {id:'sticker',name:'Stickers',singular:'sticker',group:'items'},
+ {id:'agent',name:'Agents',singular:'agent',group:'items'},
+ {id:'charm',name:'Charms',singular:'charm',group:'items'},
+ {id:'container',name:'Cases & capsules',singular:'case or capsule',group:'items'},
+ {id:'graffiti',name:'Graffiti',singular:'graffiti',group:'items'},
+ {id:'musickit',name:'Music kits',singular:'music kit',group:'items'},
+ {id:'patch',name:'Patches',singular:'patch',group:'items'},
+ {id:'collectible',name:'Collectibles',singular:'collectible',group:'items'},
+ {id:'tool',name:'Keys, tags & tools',singular:'key, tag or tool',group:'items'},
+ {id:'other',name:'Other items',singular:'other item',group:'items'},
+];
+export const CATEGORY_IDS:readonly ItemCategory[]=ITEM_CATEGORIES.map(c=>c.id);
+export const categorySingular=(id:string|null|undefined)=>ITEM_CATEGORIES.find(c=>c.id===id)?.singular??id??'item';
+/** Market rail: weapons always; other item types only when something is listed or it is the active filter. */
+export const railCategories=(counts:Readonly<Record<string,number>>,active:string)=>ITEM_CATEGORIES.filter(c=>c.group==='weapons'||(counts[c.id]??0)>0||c.id===active);
+/** Skins have exterior, float and pattern; other item types do not. */
+export const isSkinCategory=(id:string|null|undefined)=>ITEM_CATEGORIES.some(c=>c.id===id&&c.group==='weapons');

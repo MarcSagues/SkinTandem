@@ -31,7 +31,7 @@ test('parses a real-shaped CS2 page: title without exterior, category from Type,
     ['★ Karambit | Doppler', 'knife', 'FN', true],
     ['★ Sport Gloves | Vice', 'glove', 'FT', true],
     ['StatTrak™ AK-47 | Redline', 'rifle', 'MW', false],
-    ['Kilowatt Case', 'other', 'No wear', true],
+    ['Kilowatt Case', 'container', 'No wear', true], // S07-F: was 'other'
     ['AWP | Asiimov', 'sniper', 'BS', true],
   ]);
   assert.equal(p.items[0]!.marketHashName, '★ Karambit | Doppler (Factory New)');
@@ -218,4 +218,16 @@ test('Sticker Slab charms import with their sticker artwork, named as slabs and 
  assert.deepEqual(read({type:'html',name:'keychain_info',value:block(charm,"Charm: Lil&#39; Cat")}).attachments?.charms,[{name:"Lil' Cat",icon:charm}]);
  // Sticker artwork outside keychain_info never becomes a charm.
  assert.equal(read({type:'html',name:'sticker_info',value:'<img src="'+slab+'"><br>Sticker Slab: KOI'}).attachments,undefined);
+});
+
+test('S07-F: every Steam item type gets its own category; unknown types stay other',()=>{
+ const types:[string,string,string|null][]=[
+  ['Sticker | Example (Holo)','CSGO_Tool_Sticker','sticker'],['Agent | Example','Type_CustomPlayer','agent'],['Charm | Example','CSGO_Tool_Keychain','charm'],
+  ['Example Case','CSGO_Type_WeaponCase','container'],['Sealed Graffiti | Example','CSGO_Type_Spray','graffiti'],['Music Kit | Example','CSGO_Type_MusicKit','musickit'],
+  ['Patch | Example','CSGO_Tool_Patch','patch'],['Zeus x27 | Example (Minimal Wear)','CSGO_Type_Equipment','equipment'],['Example Pin','CSGO_Type_Collectible','collectible'],
+  ['Name Tag','CSGO_Tool_Name_TagTag','tool'],['Example Case Key','CSGO_Tool_WeaponCase_KeyTag','tool'],['StatTrak™ Swap Tool','CSGO_Type_Tool','tool'],
+  ['MP7 | Example (Field-Tested)','CSGO_Type_SMG','smg'],['Nova | Example (Field-Tested)','CSGO_Type_Shotgun','shotgun'],['Negev | Example (Field-Tested)','CSGO_Type_Machinegun','machinegun'],
+  ['C4 Explosive','CSGO_Type_C4','other'],['Something new','CSGO_Type_FutureThing','other']];
+ const p=parseInventoryPage(page(types.map((_,i)=>asset(String(10+i),String(1+i))),types.map(([name,type],i)=>desc(String(1+i),name,type,/\(/.test(name)?'WearCategory2':null))))!;
+ assert.deepEqual(p.items.map(i=>[i.marketHashName,i.category]),types.map(([name,,category])=>[name,category]));
 });

@@ -2,16 +2,17 @@
 // component so it can be tested without a DOM or CSS loader.
 import {sum,hasEstimate} from './trade-view';
 
+import {CATEGORY_IDS,categorySingular,type ItemCategory} from './categories';
 /** Same categories the API accepts (packages/contracts Category). */
-export type RequestCategory='knife'|'glove'|'rifle'|'pistol'|'sniper'|'other';
-const CATEGORIES:readonly RequestCategory[]=['knife','glove','rifle','pistol','sniper','other'];
+export type RequestCategory=ItemCategory;
+const CATEGORIES:readonly RequestCategory[]=CATEGORY_IDS;
 export type Target={kind:'any'}|{kind:'category';category:RequestCategory}|{kind:'skin';title:string};
 type TargetRow={target_kind:string;target_category:string|null;target_title:string|null};
 
 /** Chips shown in the form. Other categories stay editable without being converted. */
-export const broadTargets:readonly {target:Target;label:string}[]=[{target:{kind:'any'},label:'Any'},{target:{kind:'category',category:'knife'},label:'Any knife'},{target:{kind:'category',category:'glove'},label:'Any glove'}];
+export const broadTargets:readonly {target:Target;label:string}[]=[{target:{kind:'any'},label:'Any'},...(['knife','glove','sticker','agent','container'] as const).map(category=>({target:{kind:'category' as const,category},label:'Any '+categorySingular(category)}))];
 
-export const targetName=(r:TargetRow)=>r.target_kind==='any'?'Any skin':r.target_kind==='category'?'Any '+r.target_category:r.target_title||'Specific skin';
+export const targetName=(r:TargetRow)=>r.target_kind==='any'?'Any item':r.target_kind==='category'?'Any '+categorySingular(r.target_category):r.target_title||'Specific item';
 
 /** Inverse of what the API stores. Never turns an unexpected category into another one (an "Any rifle" stays a rifle request). */
 export function targetOf(r:TargetRow):Target{

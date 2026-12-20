@@ -6,18 +6,19 @@ import {targetOf,targetName,sameTarget,broadTargets,ownMatchPrefill,communityPre
 const row=(target_kind:string,target_category:string|null=null,target_title:string|null=null)=>({target_kind,target_category,target_title});
 const item=(id:string,title:string,price_minor:number,extra:Partial<{tradable:boolean;reserved:boolean;price_known:boolean}>={})=>({id,title,price_minor,tradable:true,...extra});
 
-test('the three broad targets round-trip through what the API stores',()=>{
- assert.deepEqual(broadTargets.map(x=>x.label),['Any','Any knife','Any glove']);
- const stored:Record<string,ReturnType<typeof row>>={'Any':row('any'),'Any knife':row('category','knife'),'Any glove':row('category','glove')};
+test('the broad targets round-trip through what the API stores',()=>{
+ // S07-F added stickers, agents and cases to the original Any / Any knife / Any glove.
+ assert.deepEqual(broadTargets.map(x=>x.label),['Any','Any knife','Any glove','Any sticker','Any agent','Any case or capsule']);
  for(const {target,label} of broadTargets){
-  assert.deepEqual(targetOf(stored[label]!),target,label);
-  assert.ok(sameTarget(targetOf(stored[label]!),target),'its chip shows as selected when editing: '+label);
+  const stored=target.kind==='category'?row('category',target.category):row('any');
+  assert.deepEqual(targetOf(stored),target,label);
+  assert.ok(sameTarget(targetOf(stored),target),'its chip shows as selected when editing: '+label);
  }
- assert.deepEqual([targetName(row('any')),targetName(row('category','knife')),targetName(row('category','glove'))],['Any skin','Any knife','Any glove']);
+ assert.deepEqual([targetName(row('any')),targetName(row('category','knife')),targetName(row('category','smg')),targetName(row('category','musickit'))],['Any item','Any knife','Any SMG','Any music kit']);
 });
 
 test('editing a request never changes its category (an "Any rifle" stays a rifle request)',()=>{
- for(const category of ['rifle','pistol','sniper','other'] as const){
+ for(const category of ['rifle','pistol','sniper','smg','shotgun','machinegun','equipment','graffiti','other'] as const){
   const t=targetOf(row('category',category));
   assert.deepEqual(t,{kind:'category',category});
   assert.ok(!broadTargets.some(x=>sameTarget(x.target,t)),'no chip is falsely selected for '+category);

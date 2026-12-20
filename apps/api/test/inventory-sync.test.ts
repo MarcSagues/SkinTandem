@@ -93,7 +93,7 @@ test('steam mode: Trade URL first, then sync the real inventory; gone items leav
     assert.deepEqual(inv.map(i => [i.title, i.category, i.wear, i.tradable, i.price_known, i.float, i.source]), [
       ['AK-47 | Redline', 'rifle', 'FT', true, false, null, 'steam'],
       ['★ Karambit | Doppler', 'knife', 'FN', true, false, null, 'steam'],
-      ['Kilowatt Case', 'other', 'No wear', true, false, null, 'steam'],
+      ['Kilowatt Case', 'container', 'No wear', true, false, null, 'steam'],
     ]);
     assert.equal(inv[1].icon_path, 'icon2');
     assert.deepEqual(inv[0].stickers, ['Team Alpha (Holo)','Team Alpha (Holo)']);

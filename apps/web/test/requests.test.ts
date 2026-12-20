@@ -1,0 +1,62 @@
+// S24-A: Any / Any knife / Any glove requests and the Make offer prefill. Fictional demo data.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {targetOf,targetName,sameTarget,broadTargets,ownMatchPrefill,communityPrefill,fulfilCandidates,type Target} from '../app/request-target';
+
+const row=(target_kind:string,target_category:string|null=null,target_title:string|null=null)=>({target_kind,target_category,target_title});
+const item=(id:string,title:string,price_minor:number,extra:Partial<{tradable:boolean;reserved:boolean;price_known:boolean}>={})=>({id,title,price_minor,tradable:true,...extra});
+
+test('the three broad targets round-trip through what the API stores',()=>{
+ assert.deepEqual(broadTargets.map(x=>x.label),['Any','Any knife','Any glove']);
+ const stored:Record<string,ReturnType<typeof row>>={'Any':row('any'),'Any knife':row('category','knife'),'Any glove':row('category','glove')};
+ for(const {target,label} of broadTargets){
+  assert.deepEqual(targetOf(stored[label]!),target,label);
+  assert.ok(sameTarget(targetOf(stored[label]!),target),'its chip shows as selected when editing: '+label);
+ }
+ assert.deepEqual([targetName(row('any')),targetName(row('category','knife')),targetName(row('category','glove'))],['Any skin','Any knife','Any glove']);
+});
+
+test('editing a request never changes its category (an "Any rifle" stays a rifle request)',()=>{
+ for(const category of ['rifle','pistol','sniper','other'] as const){
+  const t=targetOf(row('category',category));
+  assert.deepEqual(t,{kind:'category',category});
+  assert.ok(!broadTargets.some(x=>sameTarget(x.target,t)),'no chip is falsely selected for '+category);
+ }
+ // Before S24-A every non-glove category was silently saved back as knife.
+ assert.notDeepEqual(targetOf(row('category','rifle')),{kind:'category',category:'knife'});
+ assert.deepEqual(targetOf(row('skin',null,'AK-47 | Redline')),{kind:'skin',title:'AK-47 | Redline'});
+ assert.deepEqual(targetOf(row('category','sword')),{kind:'any'},'an unknown category is not mapped to knife or glove');
+});
+
+test('sameTarget compares meaning, not object shape',()=>{
+ const k:Target={kind:'category',category:'knife'},g:Target={kind:'category',category:'glove'};
+ assert.ok(sameTarget(k,{category:'knife',kind:'category'} as Target));
+ assert.ok(!sameTarget(k,g));
+ assert.ok(!sameTarget({kind:'any'},k));
+ assert.ok(sameTarget({kind:'skin',title:'A'},{kind:'skin',title:'A'})&&!sameTarget({kind:'skin',title:'A'},{kind:'skin',title:'B'}));
+});
+
+test('my request → a match: I offer the request items that are still available and receive only that listing',()=>{
+ const inventory=[item('a-knife','Karambit | Tiger Tooth',121400),item('a-gloves','Sport Gloves | Vice',118800,{tradable:false}),item('a-vulcan','AK-47 | Vulcan',18650,{reserved:true})];
+ const p=ownMatchPrefill({id:'b-gloves',owner_id:'bob',owner_name:'Bob'},['a-knife','a-gloves','a-vulcan'],inventory);
+ assert.deepEqual(p,{recipientId:'bob',recipientName:'Bob',offeredAssetIds:['a-knife'],requestedAssetIds:['b-gloves']});
+});
+
+test('their "Any knife" request → my inventory: the fulfilling item closest in value is preloaded, and I receive all they offered',()=>{
+ const inventory=[item('a-knife','Karambit | Tiger Tooth',121400),item('a-knife-2','Bowie Knife | Fade',40000),item('a-knife-3','Talon Knife | Fade',300000,{reserved:true}),item('a-vulcan','AK-47 | Vulcan',18650)];
+ const r={owner_id:'bob',owner_name:'Bob',canFulfill:true,fulfillAssetIds:['a-knife','a-knife-2','a-knife-3'],offeredAssets:[item('b-gloves','Sport Gloves | Vice',118800)]};
+ const {canFulfill,prefill}=communityPrefill(r,inventory);
+ assert.equal(canFulfill,true);
+ assert.deepEqual(prefill,{recipientId:'bob',recipientName:'Bob',offeredAssetIds:['a-knife'],requestedAssetIds:['b-gloves']});
+ assert.deepEqual(fulfilCandidates(inventory,r.fulfillAssetIds,r.offeredAssets).map(x=>x.id),['a-knife','a-knife-2'],'reserved items and items the API did not match are never preloaded');
+});
+
+test('community prefill without prices, without a fulfilling item, or with unavailable offered items',()=>{
+ const inventory=[item('a-z','Zeus | Olympus',0,{price_known:false}),item('a-b','Bayonet | Night',50000)];
+ const unpriced={owner_id:'bob',owner_name:'Bob',canFulfill:true,fulfillAssetIds:['a-z','a-b'],offeredAssets:[item('b-x','Unpriced Gloves',0,{price_known:false})]};
+ assert.deepEqual(communityPrefill(unpriced,inventory).prefill.offeredAssetIds,['a-b'],'without a total, candidates are ordered by title');
+ const none=communityPrefill({...unpriced,fulfillAssetIds:[]},inventory);
+ assert.deepEqual([none.canFulfill,none.prefill.offeredAssetIds,none.prefill.requestedAssetIds],[false,[],['b-x']],'I can still open a draft asking for their items');
+ assert.equal(communityPrefill({...unpriced,offerUnavailable:true},inventory).canFulfill,false);
+ assert.equal(communityPrefill({...unpriced,canFulfill:false},inventory).prefill.offeredAssetIds.length,0,'the API verdict wins');
+});

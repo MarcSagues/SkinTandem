@@ -1,3 +1,4 @@
+import {fadeLabel} from './fade';
 export type Api = <T>(path:string,method?:string,body?:unknown)=>Promise<T>;
 export type Decoration={name:string;icon:string|null};
 export type Attachments={stickers:Decoration[];charms:Decoration[]};
@@ -11,7 +12,7 @@ export function stickerLabel(stickers?:readonly string[]|null){
  for(const name of stickers??[])counts.set(name,(counts.get(name)??0)+1);
  return [...counts].map(([name,n])=>n===1?name:n+'× '+name).join(' · ');
 }
-export const itemDetailText=(item:ItemDetails & {wear?:string|null})=>[item.wear,item.phase,item.paint_index!=null?'Finish #'+item.paint_index:null,formatItemFloat(item.float)?'Float '+formatItemFloat(item.float):null,item.paint_seed!=null?'Pattern #'+item.paint_seed:null,item.stickers?.length?'Stickers: '+stickerLabel(item.stickers):null,item.attachments?.charms[0]?'Charm: '+item.attachments.charms[0].name:null].filter(Boolean).join(' · ');
+export const itemDetailText=(item:ItemDetails & {wear?:string|null;title?:string})=>[item.wear,item.phase,item.paint_index!=null?'Finish #'+item.paint_index:null,formatItemFloat(item.float)?'Float '+formatItemFloat(item.float):null,item.paint_seed!=null?'Pattern #'+item.paint_seed:null,fadeLabel(item.title,item.paint_seed),item.stickers?.length?'Stickers: '+stickerLabel(item.stickers):null,item.attachments?.charms[0]?'Charm: '+item.attachments.charms[0].name:null].filter(Boolean).join(' · ');
 export const safeInspectLink=(value:ItemDetails['inspect_link'])=>typeof value==='string'&&value.length<=4200&&/^steam:\/\/run\/730\/\/\+csgo_econ_action_preview%20(?:[0-9A-F]{2}){8,2048}$/.test(value)?value:null;
 export const metadataTooltip=(item:ItemDetails)=>[item.float_source?'Float: '+item.float_source:null,item.seed_source?'Pattern: '+item.seed_source:null,item.finish_source?'Finish: '+item.finish_source:null].filter(Boolean).join(' · ')||'Item details';
 export interface Item extends ItemDetails {

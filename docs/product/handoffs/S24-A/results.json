@@ -1,0 +1,281 @@
+{
+ "setup": {
+  "Any skin": 201,
+  "Any knife": 201,
+  "Any glove": 201
+ },
+ "api_alice_matches": {
+  "Any glove": {
+   "matches": [
+    [
+     "b-gloves",
+     "glove",
+     true
+    ]
+   ],
+   "near": []
+  },
+  "Any knife": {
+   "matches": [
+    [
+     "b-knife",
+     "knife",
+     true
+    ]
+   ],
+   "near": [
+    [
+     "c-knife",
+     35.3
+    ]
+   ]
+  },
+  "Any skin": {
+   "matches": [
+    [
+     "b-gloves",
+     "glove",
+     true
+    ],
+    [
+     "b-knife",
+     "knife",
+     true
+    ]
+   ],
+   "near": [
+    [
+     "c-knife",
+     35.3
+    ]
+   ]
+  }
+ },
+ "api_alice_community": [
+  [
+   "bob",
+   "category",
+   "knife",
+   true,
+   [
+    "a-knife"
+   ],
+   [
+    "b-gloves"
+   ]
+  ]
+ ],
+ "api_bob_community": [
+  [
+   "alice",
+   "Any glove",
+   true,
+   [
+    "b-gloves"
+   ]
+  ],
+  [
+   "alice",
+   "Any knife",
+   true,
+   [
+    "b-knife"
+   ]
+  ],
+  [
+   "alice",
+   "Any skin",
+   true,
+   [
+    "b-gloves",
+    "b-knife",
+    "b-redline"
+   ]
+  ]
+ ],
+ "api_bob_matches": {
+  "matches": [
+   [
+    "a-knife",
+    true
+   ]
+  ],
+  "near": [
+   "c-knife"
+  ]
+ },
+ "1440": {
+  "Any skin": {
+   "rows": [
+    {
+     "title": "Sport Gloves | Vice",
+     "twoWay": true,
+     "outside": false
+    },
+    {
+     "title": "M9 Bayonet | Doppler",
+     "twoWay": true,
+     "outside": false
+    },
+    {
+     "title": "Butterfly Knife | Doppler",
+     "twoWay": false,
+     "outside": true
+    }
+   ],
+   "button_in_viewport": true,
+   "expected_receive": "Sport Gloves | Vice",
+   "room": {
+    "You offer": [
+     "Karambit | Tiger Tooth"
+    ],
+    "You receive": [
+     "Sport Gloves | Vice"
+    ]
+   }
+  },
+  "Any knife": {
+   "rows": [
+    {
+     "title": "M9 Bayonet | Doppler",
+     "twoWay": true,
+     "outside": false
+    },
+    {
+     "title": "Butterfly Knife | Doppler",
+     "twoWay": false,
+     "outside": true
+    }
+   ],
+   "button_in_viewport": true,
+   "expected_receive": "M9 Bayonet | Doppler",
+   "room": {
+    "You offer": [
+     "Karambit | Tiger Tooth"
+    ],
+    "You receive": [
+     "M9 Bayonet | Doppler"
+    ]
+   }
+  },
+  "Any glove": {
+   "rows": [
+    {
+     "title": "Sport Gloves | Vice",
+     "twoWay": true,
+     "outside": false
+    }
+   ],
+   "button_in_viewport": true,
+   "expected_receive": "Sport Gloves | Vice",
+   "room": {
+    "You offer": [
+     "Karambit | Tiger Tooth"
+    ],
+    "You receive": [
+     "Sport Gloves | Vice"
+    ]
+   }
+  },
+  "community": {
+   "text": "KNIFE | Any knife | Wanted by Bob · Any condition · ±15% | Offering Sport Gloves | Vice · €1,188.00 est. | You can fulfill this | Make offer",
+   "fulfill_badge": true,
+   "room": {
+    "You offer": [
+     "Karambit | Tiger Tooth"
+    ],
+    "You receive": [
+     "Sport Gloves | Vice"
+    ]
+   }
+  },
+  "errors": []
+ },
+ "375": {
+  "Any skin": {
+   "rows": [
+    {
+     "title": "Sport Gloves | Vice",
+     "twoWay": true,
+     "outside": false
+    },
+    {
+     "title": "M9 Bayonet | Doppler",
+     "twoWay": true,
+     "outside": false
+    },
+    {
+     "title": "Butterfly Knife | Doppler",
+     "twoWay": false,
+     "outside": true
+    }
+   ],
+   "button_in_viewport": true,
+   "expected_receive": "Sport Gloves | Vice",
+   "room": {
+    "You offer": [
+     "Karambit | Tiger Tooth"
+    ],
+    "You receive": [
+     "Sport Gloves | Vice"
+    ]
+   }
+  },
+  "Any knife": {
+   "rows": [
+    {
+     "title": "M9 Bayonet | Doppler",
+     "twoWay": true,
+     "outside": false
+    },
+    {
+     "title": "Butterfly Knife | Doppler",
+     "twoWay": false,
+     "outside": true
+    }
+   ],
+   "button_in_viewport": true,
+   "expected_receive": "M9 Bayonet | Doppler",
+   "room": {
+    "You offer": [
+     "Karambit | Tiger Tooth"
+    ],
+    "You receive": [
+     "M9 Bayonet | Doppler"
+    ]
+   }
+  },
+  "Any glove": {
+   "rows": [
+    {
+     "title": "Sport Gloves | Vice",
+     "twoWay": true,
+     "outside": false
+    }
+   ],
+   "button_in_viewport": true,
+   "expected_receive": "Sport Gloves | Vice",
+   "room": {
+    "You offer": [
+     "Karambit | Tiger Tooth"
+    ],
+    "You receive": [
+     "Sport Gloves | Vice"
+    ]
+   }
+  },
+  "community": {
+   "text": "KNIFE | Any knife | Wanted by Bob · Any condition · ±15% | Offering Sport Gloves | Vice · €1,188.00 est. | You can fulfill this | Make offer",
+   "fulfill_badge": true,
+   "room": {
+    "You offer": [
+     "Karambit | Tiger Tooth"
+    ],
+    "You receive": [
+     "Sport Gloves | Vice"
+    ]
+   }
+  },
+  "errors": []
+ }
+}

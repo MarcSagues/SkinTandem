@@ -77,12 +77,13 @@
 .st-preview:hover,.st-stage button:hover{background:var(--surface-3);border-color:var(--muted)}
 .st-artwork{position:absolute;bottom:5px;left:6px;max-width:calc(100% - 50px);display:grid;justify-items:start;gap:1px;z-index:1}
 .st-artwork>div{display:flex;min-width:0}
-.st-decal{display:grid;place-items:center;width:clamp(16px,16cqw,31px);aspect-ratio:1;filter:drop-shadow(0 1px 2px #1119)}
+/* Each decal shares the strip left of the 34px inspect button (7px inset + 11px gap): 52px reserved. */
+.st-decal{display:grid;place-items:center;flex:none;width:min(clamp(16px,16cqw,31px),calc((100cqw - 52px) / var(--decals,1)));aspect-ratio:1;filter:drop-shadow(0 1px 2px #1119)}
 .st-decal>span{display:grid;place-items:center;font-size:10px;font-weight:600;background:#252621e6;border:1px solid #ffffff23;border-radius:5px;color:var(--muted);width:93%;height:93%}
 .st-artwork .st-decal img,.item .itemvisual .st-artwork .st-decal img{width:100%;height:100%;object-fit:contain;filter:none}
 .detail-visual .itemvisual{width:100%;height:100%;min-height:180px;border:0;background:transparent}
 .mi-preview-visual .st-artwork{display:none}
-@container(max-width:130px){.st-preview{top:4px;right:4px;width:28px;height:28px}.st-decal{width:17cqw}.st-artwork{max-width:97%}}
+@container(max-width:130px){.st-preview{top:4px;right:4px;width:28px;height:28px}.st-decal{width:min(17cqw,calc((100cqw - 12px) / var(--decals,1)))}.st-artwork{max-width:97%}}
 .st-inspector{width:min(1120px,96vw);max-width:96vw;max-height:94dvh;padding:0;margin:auto;background:var(--surface);color:var(--text);border:1px solid var(--border-light);border-radius:10px;overflow:auto;overscroll-behavior:contain}
 .st-inspector::backdrop{background:#090908dc}
 .st-inspector header,.st-inspector nav{display:flex;align-items:center;gap:6px;padding:10px 14px}
@@ -100,7 +101,8 @@
 .st-stage.is-zoomed button{position:sticky;bottom:8px;left:calc(100% - 44px);display:block;margin-top:-44px}
 .st-stage>span{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);padding:16px}
 .st-stage .st-artwork{left:12px;bottom:12px}
-.st-stage .st-decal{width:clamp(28px,10cqw,54px)}
+/* Stage: 12px inset + 34px zoom button at 7px + 6px gap. */
+.st-stage .st-decal{width:min(clamp(28px,10cqw,54px),calc((100cqw - 60px) / var(--decals,1)))}
 .st-inspector footer{padding:14px 18px;font-size:13px;overflow-wrap:anywhere;line-height:1.55}
 .st-inspector footer p,.st-inspector footer small{color:var(--muted);margin:4px 0 8px}
 .st-inspector footer small{display:block}

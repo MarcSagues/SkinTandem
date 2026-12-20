@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
 import {safeInspectLink,itemDetailText,type ItemDetails,type Decoration} from '../api-types';
 import {inspectURL,renderURL} from '../preview';
@@ -17,7 +17,8 @@ export function Artwork({item}:{item:ItemDetails}){
  if(!charms.length&&!stickers.length)return null;
  return <div className="st-artwork">
   {charms.map(c=><Decal key={c.name+c.icon} part={c} kind="Charm"/>)}
-  <div>{stickers.map((name,i)=>{
+  {/* --decals lets CSS shrink the row so up to five stickers never run under the inspect/zoom button. */}
+  <div style={{'--decals':Math.max(stickers.length,1)} as CSSProperties}>{stickers.map((name,i)=>{
    const part=item.attachments?.stickers[i];
    const icon=part?.name===name?part.icon:null;
    return <Decal key={i+name+icon} part={{name,icon}} kind="Sticker"/>;
@@ -27,9 +28,12 @@ export function Artwork({item}:{item:ItemDetails}){
 type Props={item:PreviewItem;image:string|null};
 export function PreviewButton({item,image}:Props){
  const [open,setOpen]=useState(false);
+ const opener=useRef<HTMLButtonElement>(null),wasOpen=useRef(false);
+ // The dialog is unmounted on close, so the browser cannot restore focus by itself: send it back to the opener.
+ useEffect(()=>{if(wasOpen.current&&!open)opener.current?.focus({preventScroll:true});wasOpen.current=open},[open]);
  if(!image&&!safeInspectLink(item.inspect_link))return null;
  return <>
-  <button type="button" className="st-preview" title="Inspect item" aria-label={'Inspect '+item.title} onClick={()=>setOpen(true)}>
+  <button ref={opener} type="button" className="st-preview" title="Inspect item" aria-label={'Inspect '+item.title} onClick={()=>setOpen(true)}>
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/><circle cx="11" cy="11" r="4.3"/><path d="m14 14 4 4"/></svg>
   </button>
   {open&&createPortal(<Inspector item={item} image={image} close={()=>setOpen(false)}/>,document.body)}
@@ -40,6 +44,9 @@ function Inspector({item,image,close}:Props&{close:()=>void}){
  const [view,setView]=useState<'catalog'|'front'|'back'>('catalog');
  const [zoom,setZoom]=useState(false);
  const [state,setState]=useState<'loading'|'failed'|'ready'>('loading');
+ const stage=useRef<HTMLDivElement>(null);
+ // 2× starts on the centre of the item, not its top-left corner.
+ useEffect(()=>{const el=stage.current;if(zoom&&el){el.scrollLeft=(el.scrollWidth-el.clientWidth)/2;el.scrollTop=(el.scrollHeight-el.clientHeight)/2}},[zoom]);
  const inspect=safeInspectLink(item.inspect_link),link=inspectURL(inspect);
  const key=process.env.NEXT_PUBLIC_INSPEKT_KEY;
  const renders=renderURL(inspect,'front',key);
@@ -58,7 +65,7 @@ function Inspector({item,image,close}:Props&{close:()=>void}){
     }}>{v==='catalog'?'Catalog':v==='front'?'Front side':'Back side'}</button>)}
     {link&&<a target="_blank" rel="noopener noreferrer" href={'https://inspekt.gg/'+link}>3D ↗</a>}
    </nav>
-   <div className={'st-stage'+(zoom?' is-zoomed':'')}>
+   <div ref={stage} className={'st-stage'+(zoom?' is-zoomed':'')}>
     {src&&state!=='failed'&&<img key={src} src={src} alt={item.title+' · '+view} onLoad={()=>setState('ready')} onError={()=>setState('failed')} referrerPolicy={view==='catalog'?'no-referrer':'strict-origin'}/>}
     {src&&state==='loading'&&<span role="status">{view==='catalog'?'Loading image…':'Rendering item…'}</span>}
     {(!src||state==='failed')&&<span role="status">Image unavailable. {inspect?'Use Inspect in CS2 for the in-game view.':''}</span>}

@@ -1,0 +1,260 @@
+{
+ "1440/four-plus-charm": {
+  "artwork": true,
+  "decals": 5,
+  "decal_px": [
+   31
+  ],
+  "decal_button_overlap_px2": 0,
+  "decals_outside_card": 0,
+  "button_hit": true,
+  "stage_decal_px": [
+   54
+  ],
+  "stage_decal_zoom_overlap_px2": 0,
+  "stage_decals_outside": 0,
+  "zoom_button": true,
+  "zoom": {
+   "zoomed": true,
+   "sl": 559,
+   "st": 267,
+   "sw": 2236,
+   "cw": 1118,
+   "sh": 1067,
+   "ch": 534,
+   "focus": "Zoom out",
+   "button_in_view": true
+  },
+  "close": {
+   "escape": {
+    "open": false,
+    "active": "st-preview",
+    "overflow": ""
+   },
+   "close-button": {
+    "open": false,
+    "active": "st-preview",
+    "overflow": ""
+   },
+   "backdrop": {
+    "open": false,
+    "active": "st-preview",
+    "overflow": ""
+   }
+  }
+ },
+ "1440/five": {
+  "artwork": true,
+  "decals": 5,
+  "decal_px": [
+   31
+  ],
+  "decal_button_overlap_px2": 0,
+  "decals_outside_card": 0,
+  "button_hit": true,
+  "stage_decal_px": [
+   54
+  ],
+  "stage_decal_zoom_overlap_px2": 0,
+  "stage_decals_outside": 0,
+  "zoom_button": true,
+  "zoom": {
+   "zoomed": true,
+   "sl": 559,
+   "st": 267,
+   "sw": 2236,
+   "cw": 1118,
+   "sh": 1067,
+   "ch": 534,
+   "focus": "Zoom out",
+   "button_in_view": true
+  },
+  "close": {
+   "escape": {
+    "open": false,
+    "active": "st-preview",
+    "overflow": ""
+   },
+   "close-button": {
+    "open": false,
+    "active": "st-preview",
+    "overflow": ""
+   },
+   "backdrop": {
+    "open": false,
+    "active": "st-preview",
+    "overflow": ""
+   }
+  }
+ },
+ "1440/none": {
+  "artwork": false,
+  "decals": 0,
+  "decal_px": [],
+  "decal_button_overlap_px2": 0,
+  "decals_outside_card": 0,
+  "button_hit": true,
+  "stage_decal_px": [],
+  "stage_decal_zoom_overlap_px2": 0,
+  "stage_decals_outside": 0,
+  "zoom_button": true,
+  "zoom": {
+   "zoomed": true,
+   "sl": 559,
+   "st": 267,
+   "sw": 2236,
+   "cw": 1118,
+   "sh": 1067,
+   "ch": 534,
+   "focus": "Zoom out",
+   "button_in_view": true
+  },
+  "close": {
+   "escape": {
+    "open": false,
+    "active": "st-preview",
+    "overflow": ""
+   },
+   "close-button": {
+    "open": false,
+    "active": "st-preview",
+    "overflow": ""
+   },
+   "backdrop": {
+    "open": false,
+    "active": "st-preview",
+    "overflow": ""
+   }
+  }
+ },
+ "1440/errors": [],
+ "375/four-plus-charm": {
+  "artwork": true,
+  "decals": 5,
+  "decal_px": [
+   26
+  ],
+  "decal_button_overlap_px2": 0,
+  "decals_outside_card": 0,
+  "button_hit": true,
+  "stage_decal_px": [
+   36
+  ],
+  "stage_decal_zoom_overlap_px2": 0,
+  "stage_decals_outside": 0,
+  "zoom_button": true,
+  "zoom": {
+   "zoomed": true,
+   "sl": 179,
+   "st": 163,
+   "sw": 716,
+   "cw": 358,
+   "sh": 650,
+   "ch": 325,
+   "focus": "Zoom out",
+   "button_in_view": true
+  },
+  "close": {
+   "escape": {
+    "open": false,
+    "active": "st-preview",
+    "overflow": ""
+   },
+   "close-button": {
+    "open": false,
+    "active": "st-preview",
+    "overflow": ""
+   },
+   "backdrop": {
+    "open": false,
+    "active": "st-preview",
+    "overflow": ""
+   }
+  }
+ },
+ "375/five": {
+  "artwork": true,
+  "decals": 5,
+  "decal_px": [
+   22
+  ],
+  "decal_button_overlap_px2": 0,
+  "decals_outside_card": 0,
+  "button_hit": true,
+  "stage_decal_px": [
+   36
+  ],
+  "stage_decal_zoom_overlap_px2": 0,
+  "stage_decals_outside": 0,
+  "zoom_button": true,
+  "zoom": {
+   "zoomed": true,
+   "sl": 179,
+   "st": 163,
+   "sw": 716,
+   "cw": 358,
+   "sh": 650,
+   "ch": 325,
+   "focus": "Zoom out",
+   "button_in_view": true
+  },
+  "close": {
+   "escape": {
+    "open": false,
+    "active": "st-preview",
+    "overflow": ""
+   },
+   "close-button": {
+    "open": false,
+    "active": "st-preview",
+    "overflow": ""
+   },
+   "backdrop": {
+    "open": false,
+    "active": "st-preview",
+    "overflow": ""
+   }
+  }
+ },
+ "375/none": {
+  "artwork": false,
+  "decals": 0,
+  "decal_px": [],
+  "decal_button_overlap_px2": 0,
+  "decals_outside_card": 0,
+  "button_hit": true,
+  "stage_decal_px": [],
+  "stage_decal_zoom_overlap_px2": 0,
+  "stage_decals_outside": 0,
+  "zoom_button": true,
+  "zoom": {
+   "zoomed": true,
+   "sl": 179,
+   "st": 163,
+   "sw": 716,
+   "cw": 358,
+   "sh": 650,
+   "ch": 325,
+   "focus": "Zoom out",
+   "button_in_view": true
+  },
+  "close": {
+   "escape": {
+    "open": false,
+    "active": "st-preview",
+    "overflow": ""
+   },
+   "close-button": {
+    "open": false,
+    "active": "st-preview",
+    "overflow": ""
+   },
+   "backdrop": {
+    "open": false,
+    "active": "st-preview",
+    "overflow": ""
+   }
+  }
+ },
+ "375/errors": []
+}

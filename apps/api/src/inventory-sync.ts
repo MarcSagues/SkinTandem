@@ -59,14 +59,14 @@ export class InventorySyncService {
     const eligible = await this.eligibility(actor);
     const [sync] = await this.db.query<SyncRow>('SELECT last_attempt_at,last_result,last_success_at,item_count,attempt_id,lease_until FROM steam_inventory_sync WHERE user_id=$1', [actor]);
     const [setup] = await this.db.query<{ inventory_visibility: string }>('SELECT inventory_visibility FROM steam_trading_setup WHERE user_id=$1', [actor]);
-    const [feed]=await this.db.query(`SELECT provider,last_result,last_success_at,quote_count,failure_stage,failure_http,key_missing,next_attempt_at,
+    const [feed]=await this.db.query(`SELECT provider,last_result,last_success_at,quote_count,failure_stage,failure_http,key_missing,next_attempt_at,rate_limit,rate_remaining,rate_reset_at,
       lease_until>now() AS refreshing, last_success_at>=now()-CASE WHEN provider='csfloat' THEN interval '15 minutes' ELSE interval '24 hours' END AS fresh
       FROM pricing_refresh ORDER BY last_attempt_at DESC,provider LIMIT 1`);
     const next = sync ? new Date(Math.max(new Date(sync.last_attempt_at).getTime() + this.cooldownFor(sync.last_result) * 1000,sync.lease_until?new Date(sync.lease_until).getTime():0)) : null;
     return {
       available: eligible.ok,
       detailsProviderAvailable:Boolean(this.inspection),
-      pricing:feed?{provider:feed.provider,failureStage:feed.failure_stage,httpStatus:feed.failure_http,keyMissing:feed.key_missing,retryAt:feed.next_attempt_at,result:feed.last_result,lastSuccessAt:feed.last_success_at,refreshing:Boolean(feed.refreshing),fresh:Boolean(feed.fresh),quoteCount:feed.quote_count}:null,
+      pricing:feed?{provider:feed.provider,failureStage:feed.failure_stage,httpStatus:feed.failure_http,keyMissing:feed.key_missing,retryAt:feed.next_attempt_at,result:feed.last_result,lastSuccessAt:feed.last_success_at,refreshing:Boolean(feed.refreshing),fresh:Boolean(feed.fresh),quoteCount:feed.quote_count,quota:feed.rate_limit!=null?{limit:feed.rate_limit,remaining:feed.rate_remaining,resetAt:feed.rate_reset_at}:null}:null,
       reason: eligible.ok ? null : eligible.code,
       message: eligible.ok ? null : eligible.message,
       inventoryVisibility: setup?.inventory_visibility ?? 'UNKNOWN',

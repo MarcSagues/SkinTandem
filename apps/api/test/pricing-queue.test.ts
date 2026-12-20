@@ -60,8 +60,8 @@ for (const [label, error] of [
     await allowNextRun(db); calls.length = 0;
     assert.equal(await service.refresh(), 'OK');
     assert.deepEqual(calls, []);
-    // When the quotes age, A is retried like any other variant and now gets its price.
-    await db.exec("UPDATE csfloat_quotes SET observed_at=now()-interval '14 minutes'"); await allowNextRun(db);
+    // S08-C: a variant whose last answer was an error is retried after 30 minutes (priced ones wait 6 hours).
+    await db.exec("UPDATE csfloat_quotes SET observed_at=now()-interval '31 minutes'"); await allowNextRun(db);
     assert.equal(await service.refresh(), 'OK');
     assert.equal((await quotes(db))['AK-47 | A'], 1000);
   }));

@@ -20,7 +20,7 @@ export function parseRate(xml:string,now:number):FX{
  return {date,rate};
 }
 // Never use a starting auction bid, a different exterior or a different Doppler phase.
-export function estimate(body:unknown,target:Target,fx:FX):Estimate|null{
+function validPrices(body:unknown,target:Target):number[]{
  const rows=record(body)?body.data:body;
  if(!validTarget(target)||!Array.isArray(rows)||rows.length>50)throw new Error('Invalid listings');
  const seen=new Set<string>(),assets=new Set<string>(),prices:number[]=[];
@@ -32,11 +32,29 @@ export function estimate(body:unknown,target:Target,fx:FX):Estimate|null{
    typeof item.asset_id!=='string'||!/^\d{1,20}$/.test(item.asset_id)||assets.has(item.asset_id))continue;
   seen.add(row.id);assets.add(item.asset_id);prices.push(row.price);
  }
+ return prices;
+}
+/** S08-C: how many valid buy-now listings back (or fail to back) an estimate. */
+export const listingCount=(body:unknown,target:Target)=>validPrices(body,target).length;
+export function estimate(body:unknown,target:Target,fx:FX):Estimate|null{
+ const prices=validPrices(body,target);
  if(prices.length<3)return null;
  const usd=prices.sort((a,b)=>a-b)[1]!;
  const eur=Math.round(usd/fx.rate);
  return positive(eur)?{usd,eur}:null;
 }
+/** S08-C: CSFloat quota from x-ratelimit-* response headers. Reset may be epoch seconds or seconds from now. */
+export type RateInfo={limit:number;remaining:number;resetAt:string};
+export function readRate(headers:Pick<Headers,'get'>,now=Date.now()):RateInfo|null{
+ const int=(name:string)=>{const v=headers.get(name)?.trim();return v&&/^\d{1,12}$/.test(v)?Number(v):null};
+ const limit=int('x-ratelimit-limit'),remaining=int('x-ratelimit-remaining'),reset=int('x-ratelimit-reset');
+ if(limit===null||remaining===null||reset===null||limit<1||limit>10_000_000||remaining>limit)return null;
+ const at=reset>1e12?reset:reset>1e9?reset*1000:now+reset*1000;
+ if(!(at>=now-60_000&&at<=now+7*86400_000))return null;
+ return {limit,remaining,resetAt:new Date(at).toISOString()};
+}
+/** Keep a reserve so players and listed items never run the key dry. */
+export const quotaLow=(r:RateInfo|null|undefined,now=Date.now())=>Boolean(r&&Date.parse(r.resetAt)>now&&r.remaining<=Math.max(2,Math.ceil(r.limit*0.05)));
 export class FeedError extends Error{
  constructor(readonly kind:'UNAVAILABLE'|'RATE_LIMITED'|'ACCESS_DENIED',readonly delay:number,readonly status?:number){super(kind)}
 }
@@ -63,6 +81,8 @@ async function read(response:Response,limit:number){
 }
 export class CSFloatClient{
  private cached?:{fx:FX;until:number};
+ /** What the last quote() saw: valid listings (null after an error) and the latest quota headers. */
+ observed:{listings:number|null;rate:RateInfo|null}={listings:null,rate:null};
  constructor(private readonly key='',private readonly request:typeof fetch=fetch){}
  get hasKey(){return Boolean(this.key.trim())}
  async rate(){
@@ -79,7 +99,12 @@ export class CSFloatClient{
   if(target.index!==null)url.searchParams.set('paint_index',String(target.index));
   const headers:Record<string,string>={Accept:'application/json'};
   if(this.hasKey)headers.Authorization=this.key.trim();
+  this.observed={listings:null,rate:this.observed.rate};
   const response=await this.request(url,{headers,redirect:'error',signal:AbortSignal.timeout(5000)});
-  return estimate(JSON.parse(await read(response,1024*1024)),target,fx);
+  this.observed.rate=readRate(response.headers)??this.observed.rate;
+  const body=JSON.parse(await read(response,1024*1024));
+  const value=estimate(body,target,fx);
+  this.observed.listings=listingCount(body,target);
+  return value;
  }
 }

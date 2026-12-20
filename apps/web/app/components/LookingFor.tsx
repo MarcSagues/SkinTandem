@@ -3,6 +3,7 @@ import {useCallback,useEffect,useMemo,useState,type FormEvent} from 'react';
 import {sum,hasEstimate,estimateText,compareEstimate} from '../trade-view';
 import {estimateTooltip} from '../api-types';
 import './looking-for.css';
+import {categorySingular} from '../categories';
 import {type Target,type DraftPrefill,broadTargets,targetName,targetOf,sameTarget,ownMatchPrefill,communityPrefill} from '../request-target';
 
 import {itemDetailText,type ItemDetails} from "../api-types";
@@ -36,7 +37,7 @@ function Thumb({title,category,small=false}:{title:string;category?:string;small
  const img=names.find(([name])=>title.toLowerCase().includes(name))?.[1];
  return <div className={'lf-thumb'+(small?' lf-thumb-small':'')}>{img?<img alt="" src={'/assets/'+img+'.png'}/>:<span aria-hidden="true">{category==='knife'?'KNIFE':category==='glove'?'GLOVE':'ANY'}</span>}</div>;
 }
-const wantsText=(x:Match)=>x.wanted_kind==='open'?'Open to offers':x.wanted_kind==='category'?'Any '+x.wanted_category:x.wanted_kind==='item'?x.wanted_title||'Specific skin':money(x.wanted_min_minor||0)+'–'+money(x.wanted_max_minor||0);
+const wantsText=(x:Match)=>x.wanted_kind==='open'?'Open to offers':x.wanted_kind==='category'?'Any '+categorySingular(x.wanted_category):x.wanted_kind==='item'?x.wanted_title||'Specific skin':money(x.wanted_min_minor||0)+'–'+money(x.wanted_max_minor||0);
 const priceHint=(x:LFItem)=>estimateTooltip(x);
 const balanceText=(delta:number,pct?:number)=>(delta===0?'Even trade':(delta>0?'In your favor +':'In their favor ')+money(Math.abs(delta)))+(typeof pct==='number'&&Number.isFinite(pct)?' ('+(pct>0?'+':'')+pct.toFixed(1)+'%)':'');
 const requestMeta=(r:Pick<Request,'wear'|'phase'|'tolerance'|'max_float'>)=>[r.wear?wearLabels[r.wear]:'Any condition',r.phase,Number(r.max_float)<1?'Float ≤ '+Number(r.max_float).toFixed(6):null,'±'+r.tolerance+'%'].filter(Boolean).join(' · ');

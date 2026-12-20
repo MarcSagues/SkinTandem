@@ -27,7 +27,8 @@ const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 export type InventoryFetch = (url: string, init: { method: 'GET'; headers: Record<string, string>; redirect: 'manual'; signal: AbortSignal }) =>
   Promise<{ status: number; headers: { get(name: string): string | null }; text(): Promise<string>; body?: ReadableStream<Uint8Array> | null }>;
 
-export type Category = 'knife' | 'glove' | 'rifle' | 'pistol' | 'sniper' | 'smg' | 'shotgun' | 'machinegun' | 'other';
+export type Category = 'knife' | 'glove' | 'rifle' | 'pistol' | 'sniper' | 'smg' | 'shotgun' | 'machinegun' | 'equipment'
+  | 'sticker' | 'agent' | 'charm' | 'container' | 'graffiti' | 'musickit' | 'patch' | 'collectible' | 'tool' | 'other';
 
 export interface SteamInventoryItem {
   readonly assetId: string;
@@ -58,9 +59,14 @@ const isSteamId=(v:unknown):v is string=>typeof v==='string'&&/^[1-9][0-9]{16}$/
 const isInstanceId=(v:unknown)=>v==='0'||isAssetId(v);
 const ICON_PATH = /^[A-Za-z0-9_-]{1,2048}$/;
 const WEARS: Record<string, string> = { WearCategory0: 'FN', WearCategory1: 'MW', WearCategory2: 'FT', WearCategory3: 'WW', WearCategory4: 'BS' };
+// S07-F: Steam's Type tag (the internal names Steam's own market filters use). Anything unknown stays 'other'.
 const TYPES: Record<string, Category> = {
   CSGO_Type_Knife: 'knife', Type_Hands: 'glove', CSGO_Type_Rifle: 'rifle', CSGO_Type_Pistol: 'pistol',
   CSGO_Type_SniperRifle: 'sniper', CSGO_Type_SMG: 'smg', CSGO_Type_Shotgun: 'shotgun', CSGO_Type_Machinegun: 'machinegun',
+  CSGO_Type_Equipment: 'equipment', CSGO_Tool_Sticker: 'sticker', Type_CustomPlayer: 'agent', CSGO_Tool_Keychain: 'charm',
+  CSGO_Type_WeaponCase: 'container', CSGO_Type_Spray: 'graffiti', CSGO_Type_MusicKit: 'musickit', CSGO_Tool_Patch: 'patch',
+  CSGO_Type_Collectible: 'collectible', CSGO_Type_Tool: 'tool', CSGO_Tool_Name_TagTag: 'tool', CSGO_Tool_WeaponCase_KeyTag: 'tool',
+  CSGO_Type_Ticket: 'tool', CSGO_Tool_GiftTag: 'tool',
 };
 
 export function inventoryPageUrl(steamId64: string, startAssetId?: string): string {

@@ -58,10 +58,14 @@ export class InventorySyncService {
     const eligible = await this.eligibility(actor);
     const [sync] = await this.db.query<SyncRow>('SELECT last_attempt_at,last_result,last_success_at,item_count,attempt_id,lease_until FROM steam_inventory_sync WHERE user_id=$1', [actor]);
     const [setup] = await this.db.query<{ inventory_visibility: string }>('SELECT inventory_visibility FROM steam_trading_setup WHERE user_id=$1', [actor]);
+    const [feed]=await this.db.query(`SELECT last_result,last_success_at,quote_count,
+      lease_until>now() AS refreshing, last_success_at>=now()-interval '24 hours' AS fresh
+      FROM pricing_refresh WHERE provider='skinport'`);
     const next = sync ? new Date(Math.max(new Date(sync.last_attempt_at).getTime() + this.cooldownFor(sync.last_result) * 1000,sync.lease_until?new Date(sync.lease_until).getTime():0)) : null;
     return {
       available: eligible.ok,
       detailsProviderAvailable:Boolean(this.inspection),
+      pricing:feed?{result:feed.last_result,lastSuccessAt:feed.last_success_at,refreshing:Boolean(feed.refreshing),fresh:Boolean(feed.fresh),quoteCount:feed.quote_count}:null,
       reason: eligible.ok ? null : eligible.code,
       message: eligible.ok ? null : eligible.message,
       inventoryVisibility: setup?.inventory_visibility ?? 'UNKNOWN',
@@ -169,13 +173,13 @@ export class InventorySyncService {
         finishAt:index===null?null:previous?.finish_observed_at??provider?.observedAt??null};
       });
       if (items.length) await q.query(
-        `INSERT INTO inventory_items(id,owner_id,catalog_key,title,category,wear,float,phase,price_minor,currency,tradable,listed,source,sampled_at,price_known,steam_asset_id,icon_path,steam_market_hash_name,paint_seed,paint_index,inspect_link,float_source,seed_source,finish_source,float_observed_at,seed_observed_at,finish_observed_at)
-         SELECT x.id,$1,x.catalog_key,x.title,x.category,x.wear,x.float,x.phase,0,'EUR',x.tradable,false,'steam',now(),false,x.asset_id,x.icon_path,x.market_hash_name,x.paint_seed,x.paint_index,x.inspect_link,x.float_source,x.seed_source,x.finish_source,x.float_at,x.seed_at,x.finish_at
-         FROM unnest($2::text[],$3::text[],$4::text[],$5::text[],$6::text[],$7::boolean[],$8::text[],$9::text[],$10::text[],$11::float8[],$12::text[],$13::int[],$14::int[],$15::text[],$16::text[],$17::text[],$18::text[],$19::timestamptz[],$20::timestamptz[],$21::timestamptz[]) AS x(id,catalog_key,title,category,wear,tradable,asset_id,icon_path,market_hash_name,float,phase,paint_seed,paint_index,inspect_link,float_source,seed_source,finish_source,float_at,seed_at,finish_at)
+        `INSERT INTO inventory_items(id,owner_id,catalog_key,title,category,wear,float,phase,price_minor,currency,tradable,listed,source,sampled_at,price_known,steam_asset_id,icon_path,steam_market_hash_name,paint_seed,paint_index,inspect_link,float_source,seed_source,finish_source,float_observed_at,seed_observed_at,finish_observed_at,stickers)
+         SELECT x.id,$1,x.catalog_key,x.title,x.category,x.wear,x.float,x.phase,0,'EUR',x.tradable,false,'steam',now(),false,x.asset_id,x.icon_path,x.market_hash_name,x.paint_seed,x.paint_index,x.inspect_link,x.float_source,x.seed_source,x.finish_source,x.float_at,x.seed_at,x.finish_at,x.stickers::jsonb
+         FROM unnest($2::text[],$3::text[],$4::text[],$5::text[],$6::text[],$7::boolean[],$8::text[],$9::text[],$10::text[],$11::float8[],$12::text[],$13::int[],$14::int[],$15::text[],$16::text[],$17::text[],$18::text[],$19::timestamptz[],$20::timestamptz[],$21::timestamptz[],$22::text[]) AS x(id,catalog_key,title,category,wear,tradable,asset_id,icon_path,market_hash_name,float,phase,paint_seed,paint_index,inspect_link,float_source,seed_source,finish_source,float_at,seed_at,finish_at,stickers)
          ON CONFLICT (id) DO UPDATE SET catalog_key=EXCLUDED.catalog_key,title=EXCLUDED.title,category=EXCLUDED.category,wear=EXCLUDED.wear,
-           tradable=EXCLUDED.tradable AND (inventory_items.tradable OR NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=inventory_items.id)),listed=inventory_items.listed AND EXCLUDED.tradable,sampled_at=EXCLUDED.sampled_at,icon_path=EXCLUDED.icon_path,steam_market_hash_name=EXCLUDED.steam_market_hash_name,float=EXCLUDED.float,phase=EXCLUDED.phase,paint_seed=EXCLUDED.paint_seed,paint_index=EXCLUDED.paint_index,inspect_link=EXCLUDED.inspect_link,float_source=EXCLUDED.float_source,seed_source=EXCLUDED.seed_source,finish_source=EXCLUDED.finish_source,float_observed_at=EXCLUDED.float_observed_at,seed_observed_at=EXCLUDED.seed_observed_at,finish_observed_at=EXCLUDED.finish_observed_at,removed_at=NULL`,
+           tradable=EXCLUDED.tradable AND (inventory_items.tradable OR NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=inventory_items.id)),listed=inventory_items.listed AND EXCLUDED.tradable,sampled_at=EXCLUDED.sampled_at,icon_path=EXCLUDED.icon_path,steam_market_hash_name=EXCLUDED.steam_market_hash_name,float=EXCLUDED.float,phase=EXCLUDED.phase,paint_seed=EXCLUDED.paint_seed,paint_index=EXCLUDED.paint_index,inspect_link=EXCLUDED.inspect_link,float_source=EXCLUDED.float_source,seed_source=EXCLUDED.seed_source,finish_source=EXCLUDED.finish_source,float_observed_at=EXCLUDED.float_observed_at,seed_observed_at=EXCLUDED.seed_observed_at,finish_observed_at=EXCLUDED.finish_observed_at,stickers=EXCLUDED.stickers,removed_at=NULL`,
         [actor, ids, items.map(i => slug(i.title)), items.map(i => i.title), items.map(i => i.category), items.map(i => i.wear),
-          items.map(i => i.tradable), items.map(i => i.assetId), items.map(i => i.iconPath),items.map(i=>i.marketHashName),metadata.map(m=>m.float),metadata.map(m=>m.phase),metadata.map(m=>m.seed),metadata.map(m=>m.index),metadata.map(m=>m.link),metadata.map(m=>m.floatSource),metadata.map(m=>m.seedSource),metadata.map(m=>m.finishSource),metadata.map(m=>m.floatAt),metadata.map(m=>m.seedAt),metadata.map(m=>m.finishAt)]);
+          items.map(i => i.tradable), items.map(i => i.assetId), items.map(i => i.iconPath),items.map(i=>i.marketHashName),metadata.map(m=>m.float),metadata.map(m=>m.phase),metadata.map(m=>m.seed),metadata.map(m=>m.index),metadata.map(m=>m.link),metadata.map(m=>m.floatSource),metadata.map(m=>m.seedSource),metadata.map(m=>m.finishSource),metadata.map(m=>m.floatAt),metadata.map(m=>m.seedAt),metadata.map(m=>m.finishAt),items.map(i=>i.stickers?JSON.stringify(i.stickers):null)]);
       const removed = await q.query(
         `UPDATE inventory_items SET tradable=false,listed=false,removed_at=now()
          WHERE owner_id=$1 AND source='steam' AND removed_at IS NULL AND NOT (id = ANY($2::text[])) RETURNING id`, [actor, ids]);

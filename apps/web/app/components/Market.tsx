@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
-import {estimateTooltip,formatItemFloat,metadataTooltip,safeInspectLink,type ItemDetails} from '../api-types';
+import {stickerLabel,estimateTooltip,formatItemFloat,metadataTooltip,safeInspectLink,type ItemDetails} from '../api-types';
 import {compareEstimate} from '../trade-view';
 import './market-inventory.css';
 
@@ -11,7 +11,7 @@ export type Item = ItemDetails & {
  price_minor:number; tradable:boolean; listed:boolean; float?:string|number|null;
  catalog_key?:string; source?:string|null; sampled_at?:string|null; price_source?:string|null; price_observed_at?:string|null; reserved?:boolean;
  listing_id?:string|null; wanted_kind?:string|null; wanted_category?:string|null;
- /** Synced Steam items (0.10): no price yet (price_known=false) and the Steam economy image path. */
+ /** A missing catalog quote remains unavailable, never a zero-value estimate. */
  price_known?:boolean; icon_path?:string|null; sync_required?:boolean;
  wanted_title?:string|null; wanted_min_minor?:number|null; wanted_max_minor?:number|null;
 };
@@ -22,7 +22,7 @@ const currency=new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR',mi
 export const money=(cents:number)=>currency.format(cents/100);
 /** Unavailable prices must never be shown as €0.00. */
 export const hasPrice=(item:Pick<Item,'price_known'|'price_minor'>)=>item.price_known!==false&&item.price_minor>0;
-export function PriceTag({item}:{item:Item}){return hasPrice(item)?<>{money(item.price_minor)}<span className="est">est.</span></>:<span className="no-price">No price yet</span>}
+export function PriceTag({item}:{item:Item}){return hasPrice(item)?<>{money(item.price_minor)}<span className="est">est.</span></>:<span className="no-price">{!item.phase&&/\| (Gamma )?Doppler$/i.test(item.title)?'Phase needed':'No price yet'}</span>}
 const STEAM_ICON=/^[A-Za-z0-9_-]{1,2048}$/;
 export const steamImage=(item:Pick<Item,'icon_path'>)=>item.icon_path&&STEAM_ICON.test(item.icon_path)?`https://community.cloudflare.steamstatic.com/economy/image/${item.icon_path}/256fx256f`:null;
 export const categories:ReadonlyArray<{id:string;name:string;image?:string;singular?:string}>=[
@@ -85,6 +85,12 @@ export function SkinVisual({item,onClick}:{item:Item;onClick?:()=>void}){
  const content=<><span className="visual-meta"><span className="wear">{item.wear}</span></span><SkinImage item={item}/></>;
  return onClick?<button type="button" className="itemvisual skin-visual-button" onClick={onClick}><span className="sr-only">View </span>{content}</button>:<div className="itemvisual">{content}</div>;
 }
+export function AppliedStickers({item,expanded=false}:{item:ItemDetails;expanded?:boolean}){
+ if(!item.stickers?.length)return null;
+ const n=item.stickers.length,label=stickerLabel(item.stickers);
+ if(expanded)return <div className="applied-stickers"><strong>Applied stickers ({n})</strong><p>{label}</p></div>;
+ return <details className="applied-stickers"><summary title={label}>{n} applied {n===1?'sticker':'stickers'}</summary><p>{label}</p></details>;
+}
 export function SkinInfo({item,onClick,children}:{item:Item;onClick?:()=>void;children?:ReactNode}){
  const parts=item.title.split(' | '),display=parts.length>1?parts.slice(1).join(' | '):item.title;
  const float=item.float==null?null:Number(item.float),valid=float!=null&&Number.isFinite(float);
@@ -95,6 +101,7 @@ export function SkinInfo({item,onClick,children}:{item:Item;onClick?:()=>void;ch
   <div className="itemdata"><span title={metadataTooltip(item)}>{valid?formatItemFloat(item.float):'Float unavailable'}</span><span>{item.phase??(/\| (Gamma )?Doppler$/i.test(item.title)?'Phase unknown':wearNames[item.wear]??item.wear)}</span></div>
   {valid&&<div className="floatline" title={`Float ${formatItemFloat(item.float)}`}><i style={{left:`${Math.min(100,Math.max(0,float!*100))}%`}}/></div>}
   {item.paint_seed!=null&&<div className="itemdata" title={metadataTooltip(item)}><span>Pattern #{item.paint_seed}</span></div>}
+  <AppliedStickers item={item}/>
   {children}
  </div>;
 }
@@ -142,7 +149,7 @@ export default function Market({market,onMakeOffer,onProfile,onNewRequest}:Marke
  const filtered=useMemo(()=>{
   const list=market.filter(l=>(category==='all'||category===l.category)&&(!ownOnly||l.accepts_items_i_own)&&
    (accepted==='all'||l.wanted_kind==='category'&&l.wanted_category===accepted)&&(!conditions.length||conditions.includes(l.wear))&&
-   fuzzyMatches([l.title,l.phase,l.category,l.wear,wearNames[l.wear],l.owner_name].filter(Boolean).join(' '),query));
+   fuzzyMatches([l.title,l.phase,l.category,l.wear,wearNames[l.wear],l.owner_name,...(l.stickers??[])].filter(Boolean).join(' '),query));
   return list.sort((a,b)=>sort==='value-high'?compareEstimate(a,b,true):sort==='float'?(a.float==null?Infinity:Number(a.float))-(b.float==null?Infinity:Number(b.float)):sort==='name'?a.title.localeCompare(b.title):compareEstimate(a,b));
  },[market,category,ownOnly,accepted,conditions,query,sort]);
  const groups=useMemo(()=>{const map=new Map<string,Listing[]>();for(const item of filtered){const existing=map.get(item.owner_id);if(existing)existing.push(item);else map.set(item.owner_id,[item])}return [...map.values()]},[filtered]);
@@ -172,7 +179,7 @@ export default function Market({market,onMakeOffer,onProfile,onNewRequest}:Marke
    </div>
   </div>
   {detail&&<LocalModal title={detail.title} onClose={()=>setDetail(null)} footer={detail.mine?<span className="listing-state listed">Your listing</span>:<button className="btn primary" onClick={()=>makeOffer(detail)}>Make offer</button>}>
-   <div className="item-detail"><div className="detail-visual"><SkinImage item={detail}/></div><div className="detail-price"><h3>{detail.title}</h3><span className="price" title={estimateTitle(detail)}><PriceTag item={detail}/></span><p>{wearNames[detail.wear]??detail.wear}{detail.phase?` · ${detail.phase}`:''}</p><p title={metadataTooltip(detail)}>Float: {formatItemFloat(detail.float)||'Unavailable'} · Pattern: {detail.paint_seed??'Unavailable'}</p>{detail.paint_index!=null&&<p title={metadataTooltip(detail)}>Finish index: {detail.paint_index}</p>}{safeInspectLink(detail.inspect_link)&&<p><a className="btn outline" href={safeInspectLink(detail.inspect_link)!}>Inspect in CS2</a></p>}<Availability item={detail}/><p>{estimateTitle(detail)}</p></div></div>
+   <div className="item-detail"><div className="detail-visual"><SkinImage item={detail}/></div><div className="detail-price"><h3>{detail.title}</h3><span className="price" title={estimateTitle(detail)}><PriceTag item={detail}/></span><p>{wearNames[detail.wear]??detail.wear}{detail.phase?` · ${detail.phase}`:''}</p><p title={metadataTooltip(detail)}>Float: {formatItemFloat(detail.float)||'Unavailable'} · Pattern: {detail.paint_seed??'Unavailable'}</p>{detail.paint_index!=null&&<p title={metadataTooltip(detail)}>Finish index: {detail.paint_index}</p>}{safeInspectLink(detail.inspect_link)&&<p><a className="btn outline" href={safeInspectLink(detail.inspect_link)!}>Inspect in CS2</a></p>}<AppliedStickers item={detail} expanded/><Availability item={detail}/><p>{estimateTitle(detail)}</p></div></div>
    <div className="detail-wants"><h3>Accepts in exchange</h3><p>{wantsText(detail)}</p>{detail.accepts_items_i_own&&<p className="green">{icon('check')} Accepts items you own</p>}</div>
    <div className="detail-owner"><div className="trade-party"><span className="avatar">{detail.owner_name.slice(0,2).toUpperCase()}</span><strong>{detail.owner_name}</strong></div><button className="btn sm" onClick={()=>{const owner=detail.owner_id;setDetail(null);onProfile(owner)}}>View profile</button></div>
   </LocalModal>}

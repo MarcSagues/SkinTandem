@@ -1,4 +1,4 @@
-# SkinTandem — MVP 0.17
+# SkinTandem — MVP 0.18
 
 P2P CS2 skin-for-skin marketplace. Negotiate on SkinTandem, then complete the trade manually on Steam. No custody, legal tender, wallet, deposits, or automatic Steam actions. This repository is a local development checkpoint, not a production-ready public platform.
 
@@ -81,6 +81,15 @@ you directly to Chat on desktop or mobile. The room loads the newest 100 message
 with Older / Newer navigation for long conversations. Alerts contain no chat
 text, do not change the agreement revision, and use existing authenticated polling.
 No push notification service or external Steam activity is introduced.
+
+## Applied stickers and optional staging estimates (0.18)
+
+After updating, sync the inventory again to import applied sticker names supplied
+by Steam. Search Inventory or Market by sticker name, expand the sticker count on
+a card, and review the names in the offer. A changed sticker list requires a new
+revision before acceptance. The [staging guide](docs/staging.md) explains how to
+enable the optional Skinport EUR catalog with `-WithPrices`. Partial values exclude
+unpriced assets. Sticker premiums are not included in the base estimates.
 
 ## Validate
 

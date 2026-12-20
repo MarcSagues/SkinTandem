@@ -160,3 +160,18 @@ test('visibility gap exception is narrowly bounded: no empty, oversized, malform
   assert.equal(await run(first,page([asset('12','1')],[d],{total_inventory_count:3})),'UNAVAILABLE');
   assert.equal(await run(page([a],[d],{total_inventory_count:3,more_items:0})),'OK');
 });
+
+test('applied stickers: class/instance association, duplicate names, clean text and no loose stickers',()=>{
+ const gun=desc('1','AK-47 | Redline (Field-Tested)','CSGO_Type_Rifle','WearCategory2');
+ const marked={...gun,instanceid:'2',descriptions:[{type:'html',name:'sticker_info',value:'<br><div id="sticker_info"><center><img src="https://invalid.example/a"><br>Sticker: NiP (Holo) | Katowice 2015, NiP (Holo) | Katowice 2015, A &amp; B, Kid&#39;s Art</center></div>'}]};
+ const loose={...desc('3','Sticker | Example','CSGO_Tool_Sticker',null),descriptions:marked.descriptions};
+ const p=parseInventoryPage(page([asset('10','1'),{...asset('11','1'),instanceid:'2'},asset('12','3')],[gun,marked,loose]))!;
+ assert.deepEqual(p.items.map(i=>i.stickers),[undefined,['NiP (Holo) | Katowice 2015','NiP (Holo) | Katowice 2015','A & B',"Kid's Art"],undefined]);
+ assert(!JSON.stringify(p.items).includes('invalid.example'));
+});
+test('unusable sticker data is ignored without discarding the skin or interpreting untrusted markup',()=>{
+ const gun=desc('1','AK-47 | Redline (Field-Tested)','CSGO_Type_Rifle','WearCategory2');
+ const read=(value:unknown)=>parseInventoryPage(page([asset('10','1')],[{...gun,descriptions:[{type:'html',value}]}]))!.items[0]!.stickers;
+ assert.deepEqual(read('Stickers: One, Two, Three, Four, Five'),['One','Two','Three','Four','Five']);
+ for(const v of [null,5,'Sticker: One, Two, Three, Four, Five, Six','Sticker: &lt;img src=x&gt;','Sticker: https://example.com','Sticker: '+ 'a'.repeat(220),'Name Tag: Sticker: Example','Charm: X','Sticker: &#0;'])assert.equal(read(v),undefined);
+});

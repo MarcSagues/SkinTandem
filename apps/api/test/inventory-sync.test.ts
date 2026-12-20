@@ -23,7 +23,8 @@ const desc = (classid: string, name: string, type: string, exterior: string | nu
 const asset = (assetid: string, classid: string) => ({ appid: 730, contextid: '2', assetid, classid, instanceid: '0', amount: '1' });
 const inventory = (items: Array<[string, ReturnType<typeof desc>]>) =>
   JSON.stringify({ assets: items.map(([id, d]) => asset(id, d.classid)), descriptions: items.map(([, d]) => d), total_inventory_count: items.length, success: 1 });
-const AK = desc('1', 'AK-47 | Redline (Field-Tested)', 'CSGO_Type_Rifle', 'WearCategory2');
+const AK = {...desc('1', 'AK-47 | Redline (Field-Tested)', 'CSGO_Type_Rifle', 'WearCategory2'),
+  descriptions:[{type:'html',name:'sticker_info',value:'<center><br>Sticker: Team Alpha (Holo), Team Alpha (Holo)</center>'}]};
 const KNIFE = desc('2', '★ Karambit | Doppler (Factory New)', 'CSGO_Type_Knife', 'WearCategory0');
 const CASE = desc('3', 'Kilowatt Case', 'CSGO_Type_WeaponCase', null);
 const KNIFE_LOCKED = desc('4', '★ Karambit | Doppler (Factory New)', 'CSGO_Type_Knife', 'WearCategory0', 0);
@@ -95,6 +96,9 @@ test('steam mode: Trade URL first, then sync the real inventory; gone items leav
       ['Kilowatt Case', 'other', 'No wear', true, false, null, 'steam'],
     ]);
     assert.equal(inv[1].icon_path, 'icon2');
+    assert.deepEqual(inv[0].stickers, ['Team Alpha (Holo)','Team Alpha (Holo)']);
+    assert.equal(inv[1].stickers, null);
+    assert.equal(inv[2].stickers, null);
     const status = (await call('/me/inventory/sync')).data;
     assert.deepEqual([status.available, status.lastResult, status.itemCount, status.inventoryVisibility], [true, 'OK', 3, 'PUBLIC']);
 

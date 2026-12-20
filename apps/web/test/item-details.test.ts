@@ -13,3 +13,11 @@ test('inspect link allows only the bounded CS2 preview action',()=>{
  assert.equal(safeInspectLink(link),link);
  for(const bad of ['https://example.com','steam://run/730//+quit','javascript:alert(1)',link+'Z',link+'0',link+'?x=1'])assert.equal(safeInspectLink(bad),null);
 });
+
+test('sticker summaries preserve multiplicity and distinguish the unpriced craft from base estimates',async()=>{
+ const {stickerLabel,estimateTooltip}=await import('../app/api-types');
+ assert.equal(stickerLabel(null),'');
+ assert.equal(stickerLabel(['A','B','A']),'2× A · B');
+ assert.equal(itemDetailText({wear:'FT',stickers:['Holo','Holo']}),'FT · Stickers: 2× Holo');
+ assert.match(estimateTooltip({price_minor:1400,price_source:'Skinport (listing median)'}),/stickers are excluded/i);
+});

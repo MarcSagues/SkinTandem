@@ -3,7 +3,7 @@
 This is a private rehearsal, not a public deployment. It does not import your existing
 installation's database and never creates, accepts, cancels or reverses a Steam offer.
 Steam login and manual public inventory sync are available; automatic offer status and
-reversal attribution remain unavailable. Optional price and item-detail providers are off.
+reversal attribution remain unavailable. Optional price and item-detail providers are off by default.
 
 ## 1. Start (Windows 10/11)
 
@@ -63,6 +63,34 @@ volumes and the private local configuration. It does not force changes, delete l
 data or automatically deploy to any public environment. Running the local update
 requires Git for Windows, your authenticated access to the private repository, and Docker
 Desktop already running. Optionally add `-RunPgTests`.
+
+## Inventory stickers and optional EUR prices (0.18)
+
+Run **Inventory → Sync with Steam** once after upgrading. The importer keeps
+the English sticker names Steam includes on a weapon. Expand the applied
+sticker count to read them or search by name. Missing labels, sticker position
+and scrape wear remain unknown. There is no additional Steam request for stickers.
+
+To opt in to a local Skinport catalog test after reviewing [ADR-008](adr/008-skinport-pricing.md),
+use the following in **Command Prompt** from the clean Git clone on main. Pull first
+because an older copy of the updater does not recognize the new switches.
+
+```cmd
+git pull --ff-only origin main && .\start-staging.cmd -WithPrices
+```
+
+This starts a separate worker for the public EUR catalog without sending the
+user's SteamID or items. It remembers the preference locally in the ignored
+`infra/deploy/.staging/skinport.enabled` file. Subsequent `update-staging.cmd`
+runs retain it. To stop refreshes, run `.\start-staging.cmd -WithoutPrices`.
+Cached estimates expire within 24 hours of their source timestamp.
+
+Inventory shows the latest catalog status. Allow time for the initial download.
+For a failed update inspect `docker logs --tail 10 skintandem-staging-pricing-1`.
+An OK catalog can still lack a particular skin or phase. Median asking prices
+exclude extra value from stickers, float and patterns. A partial inventory
+estimate sums only the priced items. Missing quotes do not block negotiations.
+No license for public redistribution is assumed by this local test.
 
 ## 2. Browser HTTPS trust (explicitly opt in)
 
@@ -136,7 +164,7 @@ not sign in or make provider requests.
 | --- | --- |
 | A | Open staging, click **Sign in with Steam**, confirm the official Steam destination and sign in yourself. After return, the account should be authenticated. |
 | B | Verify a second consenting account in a separate browser profile. Confirm switching profiles does not expose another account's data. |
-| Inventory | In each profile add its own Steam trade URL and manually sync its public CS2 inventory. Confirm item identities, locked items, and honest unavailable pricing; no request is automatic. |
+| Inventory | In each profile add its own Steam trade URL and manually sync its public CS2 inventory. Confirm item identities, locked items, and applied sticker names and coverage of base estimates. Only the opt-in catalog updates independently. |
 | List | List a small-value tradable item in staging only. Other account can find it and make an offer. Check Looking for / Any / Any knife / Any glove. |
 | Negotiate | Send, counter, accept the same revision. Confirm only the other participant can accept a revision; agreed items are frozen. Review the first-accept-wins test in the separate automated suite. |
 | Handoff | Inspect the frozen item checklist and destination Steam ID. Open the official handoff URL, confirm the destination. **Do not send an actual offer as part of this test.** Close the Steam tab. |

@@ -35,6 +35,16 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
+  # Explicit local opt-in. The worker downloads the public EUR catalog only.
+  pricing:
+    profiles: ['pricing']
+    build: {context: ../.., dockerfile: infra/deploy/api.Dockerfile}
+    restart: unless-stopped
+    depends_on: {api: {condition: service_healthy}}
+    environment:
+      PRICE_SOURCE: skinport
+      DATABASE_URL: postgresql://skintandem:${STAGING_DB_PASSWORD}@postgres:5432/skintandem
+    command: ['node', '--import', 'tsx', 'apps/api/src/pricing/worker.ts']
   web:
     build:
       context: ../..

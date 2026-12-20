@@ -1,6 +1,6 @@
 # Windows PowerShell 5.1 / PowerShell 7. Local Docker Desktop only.
 [CmdletBinding()]
-param([switch]$RunPgTests, [switch]$Stop)
+param([switch]$RunPgTests, [switch]$Stop, [switch]$WithPrices, [switch]$WithoutPrices)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -8,6 +8,7 @@ $deploy = Join-Path $root 'infra\deploy'
 $envFile = Join-Path $deploy '.env.staging'
 $certDir = Join-Path $deploy '.staging'
 $cert = Join-Path $certDir 'root.crt'
+$pricingFlag = Join-Path $certDir 'skinport.enabled'
 $domain = 'skintandem-staging.lvh.me'
 $dockerArgs = @('compose','--project-name','skintandem-staging','--env-file',$envFile,'-f',(Join-Path $deploy 'compose.staging.yaml'))
 
@@ -36,9 +37,10 @@ try {
   foreach ($name in @('STAGING_DB_PASSWORD','STAGING_TRADE_LINK_KEY','STAGING_QA_PASSWORD')) {
     if (Test-Path "Env:$name") { throw "Unset the shell variable $name before starting staging." }
   }
+  if ($WithPrices -and $WithoutPrices) { throw 'Choose only one pricing option.' }
   if ($Stop) {
     if (-not (Test-Path -LiteralPath $envFile -PathType Leaf)) { throw 'No staging configuration found.' }
-    Invoke-Docker ($dockerArgs + @('--profile','qa','stop'))
+    Invoke-Docker ($dockerArgs + @('--profile','qa','--profile','pricing','stop'))
     Write-Host 'Staging stopped. Database, secrets and certificates are retained.'
     exit 0
   }
@@ -66,8 +68,24 @@ try {
   }
   Invoke-Docker ($dockerArgs + @('config','--quiet'))
   Write-Host 'Starting isolated staging (HTTPS loopback port 443). Existing projects are not stopped.'
-  Invoke-Docker ($dockerArgs + @('up','-d','--build','--wait','--wait-timeout','180','postgres','api','web','caddy'))
   New-Item -ItemType Directory -Force -Path $certDir | Out-Null
+  if ($WithoutPrices) {
+    Invoke-Docker ($dockerArgs + @('--profile','pricing','stop','pricing'))
+    if (Test-Path -LiteralPath $pricingFlag -PathType Leaf) { Remove-Item -LiteralPath $pricingFlag }
+  }
+  $enablePrices = $WithPrices -or (Test-Path -LiteralPath $pricingFlag -PathType Leaf)
+  $services = @('postgres','api','web','caddy')
+  if ($enablePrices) {
+    $dockerArgs += @('--profile','pricing')
+    $services += @('pricing')
+  }
+  Invoke-Docker ($dockerArgs + @('up','-d','--build','--wait','--wait-timeout','180') + $services)
+  if ($enablePrices) {
+    if ($WithPrices) { [System.IO.File]::WriteAllText($pricingFlag, 'skinport') }
+    Write-Host 'Skinport EUR worker started. Check Inventory for catalog status. To stop refreshes use -WithoutPrices.'
+  } else {
+    Write-Host 'Prices disabled. For optional Skinport EUR estimates see docs/staging.md (-WithPrices).'
+  }
   $rootReady = $false
   for ($i=0; $i -lt 30; $i++) {
     & docker.exe @dockerArgs exec -T caddy test -f /data/caddy/pki/authorities/local/root.crt

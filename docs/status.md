@@ -1,3 +1,23 @@
+# Checkpoint 2026-12-20 — MVP 0.18 (inventory pricing and applied stickers)
+
+Marc confirmed a successful live Steam inventory import after the 0.16 visibility fix.
+Staging had no catalog worker and the importer ignored sticker descriptions.
+
+- Optional Skinport EUR worker in the local staging launcher, with persisted local
+  opt-in and stop control. No external request from the inventory API or Steam sync.
+  Inventory shows catalog status, partial quote coverage, and a priced subtotal.
+- Migration 013 adds current and revision sticker labels while keeping pricing rules
+  and existing inventory intact. The English Steam description parser preserves
+  repeated names and drops markup. Cards expand to show names. Inventory and
+  Market support name searches. Changed sticker information blocks acceptance
+  until a new revision. Unknown sticker data cannot certify a bare skin.
+- Validation includes synthetic API and Steam fixtures, a populated database upgrade,
+  React markup rendering, a 30,000-row simulated catalog, typecheck and production
+  build. No live Skinport requests, desktop Docker/PowerShell execution, or browser
+  validation of Marc's inventory from this development environment. The local operator
+  still needs to opt in and resync to verify real coverage. No sticker premium,
+  physical slot, scrape wear, unconfirmed Doppler phase, or automatic Steam action.
+
 # Checkpoint 2026-12-20 — MVP 0.17 (negotiation chat)
 
 - **Private notifications:** a sent message atomically creates or refreshes one unread

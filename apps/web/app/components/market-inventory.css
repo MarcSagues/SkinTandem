@@ -59,3 +59,10 @@
 .sync-panel small{color:var(--muted);font-size:12px}
 .sync-panel .mi-feedback{flex-basis:100%;margin:0}
 .no-price{color:var(--muted);font-size:13px;font-weight:500}
+
+.applied-stickers{margin-top:7px;min-width:0;font-size:12px;line-height:1.45;color:var(--soft);overflow-wrap:anywhere}
+.applied-stickers summary{cursor:pointer;min-height:24px;padding-block:3px;color:var(--text)}
+.applied-stickers summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.applied-stickers p{margin:3px 0 7px;white-space:normal;overflow-wrap:anywhere}
+.trade-skin .rowdetail .trade-item-details,.selector-option .rowdetail .trade-item-details,.check-item .rowdetail .trade-item-details{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:700px){.applied-stickers summary{min-height:32px;padding-block:7px}}

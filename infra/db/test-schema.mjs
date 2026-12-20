@@ -27,7 +27,12 @@ before(async () => {
   await db.exec(await readFile(new URL('./migrations/010_pricing_catalog.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('./migrations/011_item_details.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('./migrations/012_unverified_closure.sql', import.meta.url), 'utf8'));
+  // Exercise an in-place upgrade of a populated 0.17 database.
   await db.exec(await readFile(seeds, 'utf8'));
+  const beforeUpgrade = await db.query('SELECT id,price_minor,price_known,listed FROM valued_inventory_items ORDER BY id');
+  await db.exec(await readFile(new URL('./migrations/013_applied_stickers.sql', import.meta.url), 'utf8'));
+  const afterUpgrade = await db.query('SELECT id,price_minor,price_known,listed FROM valued_inventory_items ORDER BY id');
+  assert.deepEqual(afterUpgrade.rows, beforeUpgrade.rows);
 });
 after(async () => { if (db) await db.close(); });
 
@@ -195,4 +200,16 @@ test('closure state requires a participant, timestamp, unverified agreement and 
  await rejectsSql(()=>db.query("UPDATE trades SET status='PENDING_ON_STEAM',steam_offer_id='99988',steam_verification='VERIFIED',last_steam_observation_at=now(),steam_outcome='PENDING' WHERE id='trade-closure'"),'23514');
  await db.query("UPDATE trades SET status='CLOSED_UNVERIFIED',closure_requested_by=NULL,closure_requested_at=NULL WHERE id='trade-closure'");
  await rejectsSql(()=>db.query("UPDATE trades SET steam_offer_id='99988',steam_verification='VERIFIED',last_steam_observation_at=now(),steam_outcome='PENDING' WHERE id='trade-closure'"),'23514');
+});
+
+test('sticker storage is nullable, bounded and separate from the reference quote', async () => {
+  const read = async () => (await db.query("SELECT stickers,price_minor FROM valued_inventory_items WHERE id='a-vulcan'")).rows[0];
+  const old = await read();
+  assert.equal(old.stickers, null);
+  const write = stickers => db.query("UPDATE inventory_items SET stickers=$1::jsonb WHERE id='a-vulcan'", [JSON.stringify(stickers)]);
+  await rejectsSql(() => write([]), '23514');
+  await rejectsSql(() => write(Array(6).fill('X')), '23514');
+  await write(['A','A']);
+  assert.deepEqual(await read(), {stickers:['A','A'],price_minor:old.price_minor});
+  await db.query("UPDATE inventory_items SET stickers=NULL WHERE id='a-vulcan'");
 });

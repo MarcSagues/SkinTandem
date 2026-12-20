@@ -146,3 +146,17 @@ All paths are participant-only POSTs, under existing session/CSRF controls, opti
 Eligible states are AGREED or PENDING_ON_STEAM without verified evidence. Request keeps existing trade status and reservations; detail adds nullable `closureRequest:{requestedBy,requestedAt,canFinishAt}` and `closureCanFinishNow` (server-derived for actor). List shows requester/time and Action needed / Waiting tabs. Version advances on every mutation. Handoff unavailable during a request or after an offer reference is reported. Confirmation closes as CLOSED_UNVERIFIED, retaining reported offer ID/provenance and history, but no verified outcome. Events and notifications distinguish requests, withdrawal, bilateral or after-wait closure. 409 for stale version, invalid state, early requester confirmation, or pending closure blocks; 404 for outsiders; 422 for missing/false attestation. Not a Steam cancel endpoint.
 
 Real inventories are marked stale after a close and older in-flight syncs fenced (`REFRESH_REQUIRED` in sync status; existing 429 result retains its cooldown). Real agreed items and listings are unavailable until a new full inventory read; no auto-relisting. Demo assets are fictional and can be reused. No reputation effect.
+
+## Sticker and catalog metadata (0.18)
+
+Inventory, trader inventory and listings include `stickers: string[] | null`.
+The original repeat count and order of labels are preserved. Null means no
+usable data. Slot, wear, price and the absence of a craft cannot be inferred.
+After a successful sync, current sticker data replaces previous labels.
+Revisions retain their own `snapshot_stickers`. Accept returns 409
+`STICKERS_CHANGED` if refreshed data differs, before reserving any items.
+
+`GET /me/inventory/sync` also returns `pricing`, null before the first worker
+claim, otherwise `{result,lastSuccessAt,refreshing,fresh,quoteCount}` for the
+shared Skinport catalog. Individual estimates require exact identity, stock
+and a fresh source timestamp. The status route never initiates a catalog fetch.

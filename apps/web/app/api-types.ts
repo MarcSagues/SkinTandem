@@ -1,10 +1,15 @@
 export type Api = <T>(path:string,method?:string,body?:unknown)=>Promise<T>;
-export type ItemDetails = {float?:number|string|null;phase?:string|null;paint_seed?:number|null;paint_index?:number|null;inspect_link?:string|null;float_source?:string|null;seed_source?:string|null;finish_source?:string|null};
+export type ItemDetails = {stickers?:string[]|null;float?:number|string|null;phase?:string|null;paint_seed?:number|null;paint_index?:number|null;inspect_link?:string|null;float_source?:string|null;seed_source?:string|null;finish_source?:string|null};
 export const formatItemFloat=(value:ItemDetails['float'])=>{
  if(value==null||value==='')return '';
  const n=Number(value);return Number.isFinite(n)&&n>=0&&n<=1?(n>0&&n<0.000000005?n.toExponential(6):n.toFixed(8)):'';
 };
-export const itemDetailText=(item:ItemDetails & {wear?:string|null})=>[item.wear,item.phase,formatItemFloat(item.float)?'Float '+formatItemFloat(item.float):null,item.paint_seed!=null?'Pattern #'+item.paint_seed:null].filter(Boolean).join(' · ');
+export function stickerLabel(stickers?:readonly string[]|null){
+ const counts=new Map<string,number>();
+ for(const name of stickers??[])counts.set(name,(counts.get(name)??0)+1);
+ return [...counts].map(([name,n])=>n===1?name:n+'× '+name).join(' · ');
+}
+export const itemDetailText=(item:ItemDetails & {wear?:string|null})=>[item.wear,item.phase,formatItemFloat(item.float)?'Float '+formatItemFloat(item.float):null,item.paint_seed!=null?'Pattern #'+item.paint_seed:null,item.stickers?.length?'Stickers: '+stickerLabel(item.stickers):null].filter(Boolean).join(' · ');
 export const safeInspectLink=(value:ItemDetails['inspect_link'])=>typeof value==='string'&&value.length<=4200&&/^steam:\/\/run\/730\/\/\+csgo_econ_action_preview%20(?:[0-9A-F]{2}){8,2048}$/.test(value)?value:null;
 export const metadataTooltip=(item:ItemDetails)=>[item.float_source?'Float: '+item.float_source:null,item.seed_source?'Pattern: '+item.seed_source:null,item.finish_source?'Finish: '+item.finish_source:null].filter(Boolean).join(' · ')||'Item details';
 export interface Item extends ItemDetails {
@@ -18,7 +23,7 @@ export interface Prefill {recipientId:string;recipientName:string;offeredAssetId
 export type TradeStatus='SENT'|'COUNTERED'|'AGREED'|'PENDING_ON_STEAM'|'TRADE_PROTECTION'|'FINAL'|'WITHDRAWN'|'DECLINED'|'EXPIRED'|'REVERSED'|'MISMATCH'|'CLOSED_UNVERIFIED'|'SUPERSEDED';
 export type TradeTab='Action needed'|'Waiting'|'On Steam'|'Completed';
 export interface TradeSummary {id:string;initiator_id:string;recipient_id:string;proposer_id:string;status:TradeStatus;version:number;current_revision:number;tab:TradeTab;updated_at:string;steam_outcome?:string|null;closure_requested_by?:string|null;closure_requested_at?:string|null;counterparty_name:string;offered_count:number;requested_count:number;offered_minor:string|number|null;requested_minor:string|number|null}
-export interface HistoryItem {revision:number;proposer_id:string;side:'offered'|'requested';asset_id:string;snapshot_title:string;snapshot_owner_id:string;snapshot_price_minor:number;snapshot_price_source?:string|null;snapshot_price_observed_at?:string|null;snapshot_wear?:string|null;snapshot_float?:number|null;snapshot_phase?:string|null;snapshot_paint_seed?:number|null;snapshot_paint_index?:number|null;snapshot_float_source?:string|null;snapshot_seed_source?:string|null;snapshot_finish_source?:string|null}
+export interface HistoryItem {revision:number;proposer_id:string;side:'offered'|'requested';asset_id:string;snapshot_title:string;snapshot_owner_id:string;snapshot_price_minor:number;snapshot_price_source?:string|null;snapshot_price_observed_at?:string|null;snapshot_stickers?:string[]|null;snapshot_wear?:string|null;snapshot_float?:number|null;snapshot_phase?:string|null;snapshot_paint_seed?:number|null;snapshot_paint_index?:number|null;snapshot_float_source?:string|null;snapshot_seed_source?:string|null;snapshot_finish_source?:string|null}
 export interface EventItem {id:string;actor_id:string|null;status:TradeStatus;kind:string;created_at:string;payload:Record<string,unknown>}
 export interface TradeDetail {id:string;initiatorId:string;recipientId:string;status:TradeStatus;version:number;acceptedRevision:number|null;revision:{number:number;proposerId:string;offeredAssetIds:string[];requestedAssetIds:string[]};steamOfferId?:string|null;protectedUntil?:string|null;steamVerification?:'REPORTED'|'VERIFIED';steamOutcome?:string;lastSteamObservationAt?:string|null;verificationAvailable:boolean;closureRequest?:{requestedBy:string;requestedAt:string;canFinishAt:string}|null;closureCanFinishNow?:boolean;history:HistoryItem[];events:EventItem[]}
 export interface Message {id:string;sender_id:string;body:string|null;hidden?:boolean;created_at:string}
@@ -36,7 +41,7 @@ export const estimateTooltip=(x:{source?:string|null;sampled_at?:string|null;pri
  const source=x.price_source??(x.source==='demo'?'demo':null);
  const time=x.price_observed_at??(x.source==='demo'?x.sampled_at:null);
  const date=time?new Date(time):null;
- return 'Reference estimate · '+(source==='demo'?'Fictional demo data':source||'Source unavailable')+(date&&!Number.isNaN(date.getTime())?' · '+date.toLocaleString('en-GB'):'')+'. Not a guaranteed sale price.';
+ return 'Reference estimate · '+(source==='demo'?'Fictional demo data':source||'Source unavailable')+(date&&!Number.isNaN(date.getTime())?' · '+date.toLocaleString('en-GB'):'')+'. Base item only. Applied stickers are excluded.';
 };
 export function skinImage(title:string):string|null {
  const t=title.toLowerCase();

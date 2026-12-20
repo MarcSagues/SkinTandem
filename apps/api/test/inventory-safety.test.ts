@@ -119,6 +119,7 @@ test('exact catalog prices propagate to market and immutable trade snapshots wit
  const [initial]=await market.inventory(ACTOR);assert(initial);assert.equal(initial.price_known,false);
  assert.equal(await refresher.refresh(),'OK');
  assert.equal(await refresher.refresh(),'COOLDOWN');
+ const pricing=(await sync.status(ACTOR)).pricing;assert.equal(pricing?.result,'OK');assert.equal(pricing?.fresh,true);assert.equal(pricing?.quoteCount,1);
  const [asset]=await market.inventory(ACTOR);assert(asset);assert.equal(asset.price_minor,6000);assert.equal(asset.price_source,'Skinport (listing median)');
  await market.createListing(ACTOR,{assetId:String(asset.id),wants:{kind:'open'}});
  assert.equal((await market.market(OTHER))[0]?.price_minor,6000);
@@ -143,6 +144,7 @@ test('exact catalog prices propagate to market and immutable trade snapshots wit
  // A provider error preserves the last good quote; stale quotes expire at read time.
  await db.exec("UPDATE pricing_refresh SET next_attempt_at=now()-interval '1 second'");
  code=429;assert.equal(await refresher.refresh(),'RATE_LIMITED');
+ assert.equal((await sync.status(ACTOR)).pricing?.result,'RATE_LIMITED');
  assert.equal((await market.inventory(ACTOR))[0]?.price_minor,7200);
  await db.exec("UPDATE skinport_catalog SET observed_at=now()-interval '25 hours'");
  assert.equal((await market.inventory(ACTOR))[0]?.price_known,false);
@@ -292,4 +294,26 @@ test('valid short public page imports only verified visible items, reports the g
  const restored=(await market.inventory(ACTOR)).find(x=>x.steam_asset_id==='102');
  assert(restored?.tradable);
  assert.equal(restored.listed,false);
+}));
+
+test('applied stickers follow the asset, refresh independently and stay immutable on the offer',()=>fixture(async db=>{
+ const body=JSON.parse(response(['101']));
+ body.descriptions[0].descriptions=[{type:'html',name:'sticker_info',value:'<center><br>Sticker: NiP (Holo), NiP (Holo)</center>'}];
+ const sync=new InventorySyncService(db,new SteamInventoryClient(async()=>fake(200,JSON.stringify(body))),opts),market=new MarketplaceService(db);
+ assert.equal((await sync.status(ACTOR)).pricing,null);
+ assert.equal((await sync.sync(ACTOR)).result,'OK');
+ const [skin]=await market.inventory(ACTOR),names=['NiP (Holo)','NiP (Holo)'];
+ assert.deepEqual(skin?.stickers,names);assert.equal(skin?.price_known,false);
+ const assetId=String(skin!.id);
+ await market.createListing(ACTOR,{assetId,wants:{kind:'open'}});
+ assert.deepEqual((await market.market(OTHER))[0]?.stickers,names);
+ assert.deepEqual((await market.traderInventory(OTHER,ACTOR))[0]?.stickers,names);
+ await db.query("INSERT INTO inventory_items(id,owner_id,catalog_key,title,category,wear,float,price_minor,tradable,source,sampled_at) VALUES('fixture-known',$1,'ak47-vulcan','AK-47 | Vulcan','rifle','FT',0.2,18650,true,'demo',now())",[OTHER]);
+ const t=await market.send(ACTOR,{recipientId:OTHER,offeredAssetIds:[assetId],requestedAssetIds:['fixture-known']});
+ body.descriptions[0].descriptions=[];
+ assert.equal((await sync.sync(ACTOR)).result,'OK');
+ assert.equal((await market.inventory(ACTOR))[0]?.stickers,null);
+ assert.deepEqual((await market.detail(OTHER,t.id)).history.find(x=>x.asset_id===assetId)?.snapshot_stickers,names);
+ await assert.rejects(market.change(OTHER,t.id,'accept',1),code('STICKERS_CHANGED'));
+ assert.equal((await db.query('SELECT * FROM trade_reservations')).length,0);
 }));

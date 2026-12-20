@@ -1,3 +1,4 @@
+import {appliedStickers} from './stickers.ts';
 import {indexAssetProperties,readAssetDetails,type AssetDetails} from './asset-properties.ts';
 /**
  * CS2 inventory reader (MVP 0.10, approved by Marc on 2026-12-19: option A).
@@ -7,7 +8,7 @@ import {indexAssetProperties,readAssetDetails,type AssetDetails} from './asset-p
  * It is the endpoint Steam's own inventory page uses. It is not part of the documented Steam Web API:
  * - it only answers for inventories set to Public (private → 403 with body "null");
  * - its rate limit is strict and unpublished (429). Callers must cache and throttle;
- * - it carries no float values or prices.
+ * - it carries no prices. Optional asset details may be present.
  * Egress policy, as for OpenID: one fixed host, HTTPS, no redirects, bounded time, size and pages.
  * Unexpected or interrupted responses are UNAVAILABLE. A single terminal page
  * can contain fewer publicly visible assets than its reported inventory total.
@@ -38,6 +39,7 @@ export interface SteamInventoryItem {
   /** Steam economy image path (appended to the Steam CDN image URL), or null. */
   readonly iconPath: string | null;
   readonly details?: AssetDetails;
+  readonly stickers?: readonly string[];
 }
 
 export type SteamInventoryResult =
@@ -121,7 +123,10 @@ function toItem(assetId: string, d: Record<string, unknown>): SteamInventoryItem
   const wear = WEARS[str(tag('Exterior')?.internal_name) ?? ''] ?? 'No wear';
   const title = marketHashName.replace(/ \((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)$/, '');
   const icon = typeof d.icon_url === 'string' && ICON_PATH.test(d.icon_url) ? d.icon_url : null;
+  const stickers = wear!=='No wear' && !['CSGO_Type_Knife','Type_Hands'].includes(typeTag)
+    ? appliedStickers(d.descriptions) : undefined;
   return Object.freeze({
+    ...(stickers ? {stickers} : {}),
     assetId, marketHashName, title, category: TYPES[typeTag] ?? 'other', wear,
     tradable: d.tradable === 1 || d.tradable === true, iconPath: icon,
   });

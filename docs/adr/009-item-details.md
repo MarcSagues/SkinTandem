@@ -1,6 +1,6 @@
 # ADR-009 — Exact per-asset float, pattern and phase (0.13)
 
-**Status:** implementation and synthetic validation; real responses not validated. New network provider stays disabled pending separate operator approval.
+**Status:** implementation and synthetic validation; real responses not validated. The "no inspect certificate decoding" line is superseded by [ADR-011](011-item-certificate.md). New network provider stays disabled pending separate operator approval.
 
 ## Direct source
 

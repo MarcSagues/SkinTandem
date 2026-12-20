@@ -1,6 +1,7 @@
 import {phaseForFinish} from './finish-catalog.ts';
 import {accessories,type Accessories} from './stickers.ts';
 import {indexAssetProperties,readAssetDetails,type AssetDetails} from './asset-properties.ts';
+import {certificateFinish} from './certificate.ts';
 /**
  * CS2 inventory reader (MVP 0.10, approved by Marc on 2026-12-19: option A).
  *
@@ -111,7 +112,12 @@ export function parseInventoryPage(body: unknown): Page | null {
     items.push(exact?Object.freeze({...item,paintIndex:Number(index)}):item);actionByAsset.set(assetId,d.actions);
   }
   const properties=indexAssetProperties(body.asset_properties,pageIds,PAGE_SIZE);
-  const enriched=items.map(item=>{const details=readAssetDetails(properties.get(item.assetId),item.wear,actionByAsset.get(item.assetId));return details.float!==null||details.paintSeed!==null||details.inspectLink!==null?Object.freeze({...item,details:Object.freeze(details)}):item});
+  const enriched=items.map(item=>{
+   const raw=properties.get(item.assetId),details=readAssetDetails(raw,item.wear,actionByAsset.get(item.assetId));
+   // ADR-011: Doppler phase from the certificate Steam returned for this asset, cross-checked with its seed and float.
+   const paintIndex=item.paintIndex??certificateFinish(raw,item.marketHashName,details);
+   const withFinish=paintIndex!=null&&item.paintIndex==null?{...item,paintIndex}:item;
+   return details.float!==null||details.paintSeed!==null||details.inspectLink!==null?Object.freeze({...withFinish,details:Object.freeze(details)}):withFinish===item?item:Object.freeze(withFinish)});
   if(body.more_items!==undefined&&![0,1,false,true].includes(body.more_items as number|boolean))return null;
   const more = body.more_items === 1 || body.more_items === true;
   const lastAssetId = str(body.last_assetid);

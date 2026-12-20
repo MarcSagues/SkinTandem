@@ -1,0 +1,47 @@
+// S24-A: pure logic behind "Looking for" (request targets and Make offer prefills), kept out of the
+// component so it can be tested without a DOM or CSS loader.
+import {sum,hasEstimate} from './trade-view';
+
+/** Same categories the API accepts (packages/contracts Category). */
+export type RequestCategory='knife'|'glove'|'rifle'|'pistol'|'sniper'|'other';
+const CATEGORIES:readonly RequestCategory[]=['knife','glove','rifle','pistol','sniper','other'];
+export type Target={kind:'any'}|{kind:'category';category:RequestCategory}|{kind:'skin';title:string};
+type TargetRow={target_kind:string;target_category:string|null;target_title:string|null};
+
+/** Chips shown in the form. Other categories stay editable without being converted. */
+export const broadTargets:readonly {target:Target;label:string}[]=[{target:{kind:'any'},label:'Any'},{target:{kind:'category',category:'knife'},label:'Any knife'},{target:{kind:'category',category:'glove'},label:'Any glove'}];
+
+export const targetName=(r:TargetRow)=>r.target_kind==='any'?'Any skin':r.target_kind==='category'?'Any '+r.target_category:r.target_title||'Specific skin';
+
+/** Inverse of what the API stores. Never turns an unexpected category into another one (an "Any rifle" stays a rifle request). */
+export function targetOf(r:TargetRow):Target{
+ if(r.target_kind==='category'){
+  const category=CATEGORIES.find(c=>c===r.target_category);
+  if(category)return {kind:'category',category};
+ }
+ if(r.target_kind==='skin'&&r.target_title)return {kind:'skin',title:r.target_title};
+ return {kind:'any'};
+}
+export const sameTarget=(a:Target,b:Target)=>a.kind===b.kind&&(a.kind!=='category'||a.category===(b as typeof a).category)&&(a.kind!=='skin'||a.title===(b as typeof a).title);
+
+type Tradable={id:string;title:string;price_minor:number;price_known?:boolean;tradable:boolean;reserved?:boolean};
+const available=(x:Tradable)=>x.tradable&&!x.reserved;
+export type DraftPrefill={recipientId:string;recipientName:string;offeredAssetIds:string[];requestedAssetIds:string[]};
+
+/** My request → a matching listing: I offer the request's available items and receive that one listed item. */
+export function ownMatchPrefill(match:{id:string;owner_id:string;owner_name:string},offeredAssetIds:string[],inventory:Tradable[]):DraftPrefill{
+ return {recipientId:match.owner_id,recipientName:match.owner_name,offeredAssetIds:offeredAssetIds.filter(id=>inventory.some(x=>x.id===id&&available(x))),requestedAssetIds:[match.id]};
+}
+
+/**
+ * Their request → my inventory. Candidates are my available items the API says fulfil it, closest in estimated value
+ * to what they offer (by title when a value is unknown). I receive everything they offered.
+ */
+export function fulfilCandidates<T extends Tradable>(inventory:T[],fulfillAssetIds:string[],offered:Tradable[]):T[]{
+ const total=sum(offered);
+ return inventory.filter(x=>available(x)&&fulfillAssetIds.includes(x.id)).sort((a,b)=>total!==null&&hasEstimate(a)&&hasEstimate(b)?Math.abs(a.price_minor-total)-Math.abs(b.price_minor-total)||a.title.localeCompare(b.title):a.title.localeCompare(b.title));
+}
+export function communityPrefill(r:{owner_id:string;owner_name:string;canFulfill:boolean;offerUnavailable?:boolean;fulfillAssetIds:string[];offeredAssets:Tradable[]},inventory:Tradable[]):{prefill:DraftPrefill;canFulfill:boolean}{
+ const candidates=fulfilCandidates(inventory,r.fulfillAssetIds,r.offeredAssets),canFulfill=r.canFulfill&&candidates.length>0&&!r.offerUnavailable;
+ return {canFulfill,prefill:{recipientId:r.owner_id,recipientName:r.owner_name,offeredAssetIds:canFulfill?[candidates[0]!.id]:[],requestedAssetIds:r.offeredAssets.map(x=>x.id)}};
+}

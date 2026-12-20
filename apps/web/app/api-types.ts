@@ -1,0 +1,70 @@
+export type Api = <T>(path:string,method?:string,body?:unknown)=>Promise<T>;
+export type ItemDetails = {float?:number|string|null;phase?:string|null;paint_seed?:number|null;paint_index?:number|null;inspect_link?:string|null;float_source?:string|null;seed_source?:string|null;finish_source?:string|null};
+export const formatItemFloat=(value:ItemDetails['float'])=>{
+ if(value==null||value==='')return '';
+ const n=Number(value);return Number.isFinite(n)&&n>=0&&n<=1?(n>0&&n<0.000000005?n.toExponential(6):n.toFixed(8)):'';
+};
+export const itemDetailText=(item:ItemDetails & {wear?:string|null})=>[item.wear,item.phase,formatItemFloat(item.float)?'Float '+formatItemFloat(item.float):null,item.paint_seed!=null?'Pattern #'+item.paint_seed:null].filter(Boolean).join(' · ');
+export const safeInspectLink=(value:ItemDetails['inspect_link'])=>typeof value==='string'&&value.length<=4200&&/^steam:\/\/run\/730\/\/\+csgo_econ_action_preview%20(?:[0-9A-F]{2}){8,2048}$/.test(value)?value:null;
+export const metadataTooltip=(item:ItemDetails)=>[item.float_source?'Float: '+item.float_source:null,item.seed_source?'Pattern: '+item.seed_source:null,item.finish_source?'Finish: '+item.finish_source:null].filter(Boolean).join(' · ')||'Item details';
+export interface Item extends ItemDetails {
+ id:string;owner_id:string;title:string;category:string;wear:string;phase:string|null;price_minor:number;tradable:boolean;listed:boolean;float:string|number|null;price_known?:boolean;icon_path?:string|null;sync_required?:boolean;
+ source?:string;sampled_at?:string;price_source?:string|null;price_observed_at?:string|null;catalog_key?:string;reserved?:boolean;listing_id?:string|null;wanted_kind?:string|null;wanted_category?:string|null;wanted_title?:string|null;wanted_min_minor?:number|null;wanted_max_minor?:number|null;
+}
+export interface Listing extends Item {
+ listing_id:string;owner_name:string;wanted_kind:string;wanted_category:string|null;wanted_title:string|null;wanted_min_minor:number|null;wanted_max_minor:number|null;accepts_items_i_own:boolean;
+}
+export interface Prefill {recipientId:string;recipientName:string;offeredAssetIds:string[];requestedAssetIds:string[]}
+export type TradeStatus='SENT'|'COUNTERED'|'AGREED'|'PENDING_ON_STEAM'|'TRADE_PROTECTION'|'FINAL'|'WITHDRAWN'|'DECLINED'|'EXPIRED'|'REVERSED'|'MISMATCH'|'CLOSED_UNVERIFIED'|'SUPERSEDED';
+export type TradeTab='Action needed'|'Waiting'|'On Steam'|'Completed';
+export interface TradeSummary {id:string;initiator_id:string;recipient_id:string;proposer_id:string;status:TradeStatus;version:number;current_revision:number;tab:TradeTab;updated_at:string;steam_outcome?:string|null;closure_requested_by?:string|null;closure_requested_at?:string|null;counterparty_name:string;offered_count:number;requested_count:number;offered_minor:string|number|null;requested_minor:string|number|null}
+export interface HistoryItem {revision:number;proposer_id:string;side:'offered'|'requested';asset_id:string;snapshot_title:string;snapshot_owner_id:string;snapshot_price_minor:number;snapshot_price_source?:string|null;snapshot_price_observed_at?:string|null;snapshot_wear?:string|null;snapshot_float?:number|null;snapshot_phase?:string|null;snapshot_paint_seed?:number|null;snapshot_paint_index?:number|null;snapshot_float_source?:string|null;snapshot_seed_source?:string|null;snapshot_finish_source?:string|null}
+export interface EventItem {id:string;actor_id:string|null;status:TradeStatus;kind:string;created_at:string;payload:Record<string,unknown>}
+export interface TradeDetail {id:string;initiatorId:string;recipientId:string;status:TradeStatus;version:number;acceptedRevision:number|null;revision:{number:number;proposerId:string;offeredAssetIds:string[];requestedAssetIds:string[]};steamOfferId?:string|null;protectedUntil?:string|null;steamVerification?:'REPORTED'|'VERIFIED';steamOutcome?:string;lastSteamObservationAt?:string|null;verificationAvailable:boolean;closureRequest?:{requestedBy:string;requestedAt:string;canFinishAt:string}|null;closureCanFinishNow?:boolean;history:HistoryItem[];events:EventItem[]}
+export interface Message {id:string;sender_id:string;body:string|null;hidden?:boolean;created_at:string}
+export interface Notification {id:string;trade_id:string;kind:string;message:string;created_at:string;read_at:string|null}
+export interface Profile {id:string;display_name:string;identity_verified:boolean;listed_count:number;listed_estimate_minor:number|null;completed_trades:number;reversals_last_90_days:number|null;steam_account_age_days:number|null;member_since:string|null}
+export const money=(n:number)=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'EUR'}).format(n/100);
+// Display names come from the API (owner_name, counterparty_name, /me…). Demo IDs fall back to their capitalized form;
+// opaque real IDs never become a name.
+const knownNames=new Map<string,string>();
+export const rememberName=(id:string|null|undefined,name:string|null|undefined)=>{if(id&&name)knownNames.set(id,name)};
+const DEMO_NAMES:Record<string,string>={mod:'Morgan (moderator)',mod2:'Riley (moderator)'};
+export const nameOf=(id:string)=>knownNames.get(id)??DEMO_NAMES[id]??(/^[a-z]{2,20}$/.test(id)?id.charAt(0).toUpperCase()+id.slice(1):'Trader');
+export const estimateTooltip=(x:{source?:string|null;sampled_at?:string|null;price_source?:string|null;price_observed_at?:string|null;price_known?:boolean;price_minor?:number})=>{
+ if(x.price_known===false||x.price_minor===0)return 'Price estimate unavailable';
+ const source=x.price_source??(x.source==='demo'?'demo':null);
+ const time=x.price_observed_at??(x.source==='demo'?x.sampled_at:null);
+ const date=time?new Date(time):null;
+ return 'Reference estimate · '+(source==='demo'?'Fictional demo data':source||'Source unavailable')+(date&&!Number.isNaN(date.getTime())?' · '+date.toLocaleString('en-GB'):'')+'. Not a guaranteed sale price.';
+};
+export function skinImage(title:string):string|null {
+ const t=title.toLowerCase();
+ const byText:[string,string][]=[['tiger tooth','tigertooth'],['vice','vice'],['vulcan','vulcan'],['redline','redline'],['printstream','printstream'],['kill confirmed','killconfirmed'],['fire serpent','fireserpent'],['gungnir','gungnir'],['neo-noir','neonoir'],['asiimov','asiimov'],['blaze','blaze'],['m9 bayonet','m9'],['butterfly','butterfly'],['talon','talon'],['karambit','karambit'],['fade','fade']];
+ const match=byText.find(([part])=>t.includes(part));return match?'/assets/'+match[1]+'.png':null;
+}
+export function statusLabel(status:TradeStatus,steamOutcome?:string|null){
+ if(status==='DECLINED'&&steamOutcome==='DECLINED')return 'Declined on Steam';
+ if(status==='WITHDRAWN'&&steamOutcome==='CANCELED')return 'Canceled on Steam';
+ if(status==='SUPERSEDED')return 'Item committed elsewhere';
+ const labels:Record<TradeStatus,string>={SENT:'Sent',COUNTERED:'Countered',AGREED:'Agreed',PENDING_ON_STEAM:'Pending on Steam',TRADE_PROTECTION:'Trade protection',FINAL:'Final',WITHDRAWN:'Withdrawn',DECLINED:'Declined',EXPIRED:'Expired',REVERSED:'Reversed on Steam',MISMATCH:'Offer mismatch',CLOSED_UNVERIFIED:'Closed unverified',SUPERSEDED:'Item committed elsewhere'};
+ return labels[status];
+}
+
+// Moderation (0.5)
+export interface Me {id:string;display_name:string;identity_verified:boolean;is_moderator:boolean;restriction:{id:string;ends_at:string;note:string}|null;trade_setup:{configured:boolean;bound_to_verified_steam:boolean}}
+export interface Dispute {id:string;opened_by:string;reason:string;note:string;status:'OPEN'|'RESOLVED'|'DISMISSED';created_at:string;resolved_at:string|null;resolution_note:string|null}
+export interface QueueReport {id:string;target_kind:'USER'|'MESSAGE'|'LISTING';target_id:string;reason:string;note:string|null;created_at:string;trade_id:string|null;reporter_id:string;reporter_name:string;subject_user_id:string;subject_name:string;message_body:string|null;message_status:'VISIBLE'|'HIDDEN'|null;listing_title:string|null;open_reports_on_target:number;canResolve:boolean}
+export interface QueueDispute {id:string;trade_id:string;reason:string;note:string;created_at:string;opened_by:string;opened_by_name:string;trade_status:string;steam_verification:string|null;initiator_id:string;recipient_id:string;initiator_name:string;recipient_name:string;canResolve:boolean}
+export interface ModerationQueue {reports:QueueReport[];disputes:QueueDispute[]}
+export interface DisputeCase {dispute:Dispute&{trade_id:string};trade:{id:string;initiator_id:string;recipient_id:string;initiator_name:string;recipient_name:string;status:string;steam_offer_id:string|null;steam_verification:string|null};items:{asset_id:string;side:string;snapshot_owner_id:string;snapshot_title:string;snapshot_price_minor:number}[];messages:{id:string;sender_id:string;body:string;moderation_status:'VISIBLE'|'HIDDEN';created_at:string}[];actions:{action:string;moderator_id:string;note:string;created_at:string}[];canResolve:boolean}
+
+// Sanctions (0.6)
+export interface MySanction {id:string;kind:'WARNING'|'LISTING_REMOVED'|'RESTRICTED';note:string;created_at:string;ends_at:string|null;revoked_at:string|null;revoke_note:string|null;listing_title:string|null;active:boolean;appeal_status:'OPEN'|'UPHELD'|'REVOKED'|null;appeal_resolution:string|null}
+export interface OpenAppeal {id:string;note:string;created_at:string;user_id:string;user_name:string;sanction_id:string;kind:string;sanction_note:string;ends_at:string|null;issued_by:string;issued_by_name:string;canResolve:boolean}
+export interface ActiveSanction {id:string;user_id:string;user_name:string;kind:string;note:string;created_at:string;ends_at:string|null;issued_by:string;issued_by_name:string;appeal_open:boolean;canRevoke:boolean}
+export interface SanctionsOverview {appeals:OpenAppeal[];sanctions:ActiveSanction[]}
+
+// Steam trading setup (0.8)
+export interface TradingSetupStatus {tradeUrl:{configured:false}|{configured:true;partnerAccountId:string;maskedUrl:string;boundToVerifiedSteam:boolean;updatedAt:string};inventory:{visibility:'UNKNOWN'|'PUBLIC'|'NOT_PUBLIC';checkedAt:string|null};verifiedSteamIdentity:boolean}
+export interface Handoff {role:'SENDER'|'RECIPIENT'|null;available:boolean;url?:string;recipientSteamId64?:string;reason?:'NOT_AGREED'|'CLOSURE_PENDING'|'OFFER_REPORTED'|'OTHER_SENDS'|'RECIPIENT_NOT_VERIFIED'|'RECIPIENT_NOT_CONFIGURED'|'RECIPIENT_LINK_INVALID'}

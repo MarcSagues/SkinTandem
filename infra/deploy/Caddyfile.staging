@@ -1,0 +1,24 @@
+{
+	auto_https disable_redirects
+	skip_install_trust
+}
+https://skintandem-staging.lvh.me {
+	tls internal
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	@private path /metrics /metrics/* /docs /docs/* /docs-json /docs-yaml
+	handle @private {
+		respond 404
+	}
+	handle /api/* {
+		reverse_proxy api:4000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

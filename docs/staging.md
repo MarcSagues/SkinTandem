@@ -1,0 +1,167 @@
+# Local Steam staging (Windows / Docker Desktop)
+
+This is a private rehearsal, not a public deployment. It does not import your existing
+installation's database and never creates, accepts, cancels or reverses a Steam offer.
+Steam login and manual public inventory sync are available; automatic offer status and
+reversal attribution remain unavailable. Optional price and item-detail providers are off.
+
+## 1. Start (Windows 10/11)
+
+1. Extract the checkpoint into a **new folder**, for example
+   `%USERPROFILE%\Documents\SkinTandem_Staging`. Do not overwrite your working checkout.
+2. Start Docker Desktop with the **Linux containers** engine and a current Compose V2.
+3. From that folder run in PowerShell or Command Prompt:
+
+   ```powershell
+   .\start-staging.cmd
+   ```
+
+   The launcher uses a process-only PowerShell execution-policy setting, not a machine-wide
+   change. Review `scripts/start-staging.ps1` before executing downloaded code.
+   It verifies the local Docker context, generates unique staging secrets once, builds the
+   images, starts PostgreSQL/API/web/Caddy, exports the public local CA and runs the HTTPS
+   smoke check. It never follows the OpenID redirect. Node or PostgreSQL installation on
+   Windows is not required.
+
+   Project: `skintandem-staging`. Endpoint: **https://skintandem-staging.lvh.me**.
+   Only IPv4 loopback port 443 is published; the database, backend and frontend have no
+   direct host ports. The domain must resolve locally to 127.0.0.1. The script refuses
+   non-loopback DNS. If the DNS resolver blocks this name, add
+   `127.0.0.1 skintandem-staging.lvh.me` to the Windows hosts file manually after reviewing
+   the change (administrator permissions required), then restart the browser. Do not
+   bypass TLS or use a public tunnel.
+
+   **Port 443:** the OpenID adapter intentionally forbids alternative HTTPS ports.
+   If your original SkinTandem or another service already uses 443, inspect
+   `docker ps --format "table {{.Names}}\t{{.Ports}}"` and stop ONLY the project you intend
+   to pause using its original compose configuration. The staging launcher will not stop
+   other projects. Never use `down -v` or prune volumes to resolve this.
+
+   Keep `infra/deploy/.env.staging` private, backed up alongside your staging database.
+   Do not regenerate the encryption key when restarting or updating this staging project.
+   The same staging project name reuses its own volumes; do not create a second
+   independent checkout with a different secret file under that project name.
+
+## Updating a Git checkout
+
+The private Git repository is the source of truth. If you have an earlier ZIP-based
+installation, clone the repository into a different folder and copy **only** the
+existing `infra/deploy/.env.staging` file from the ZIP-based installation to the same
+relative path in the clone. This is a local copy; never commit or upload it. Keep the
+old folder until the clone is confirmed working. The Compose project name remains
+`skintandem-staging`, so PostgreSQL and Caddy's existing named volumes are reused.
+
+From the clone, run `start-staging.cmd` initially. Subsequent updates:
+
+```powershell
+.\update-staging.cmd
+```
+
+This checks the Git branch, expected origin and clean worktree, pulls only a fast-forward
+update from main and then invokes the local staging launcher. It preserves all named
+volumes and the private local configuration. It does not force changes, delete local
+data or automatically deploy to any public environment. Running the local update
+requires Git for Windows, your authenticated access to the private repository, and Docker
+Desktop already running. Optionally add `-RunPgTests`.
+
+## 2. Browser HTTPS trust (explicitly opt in)
+
+Caddy uses a private, local certificate authority. The smoke check verifies TLS using
+its exported public root without adding it to Windows' system trust store. The browser
+will not trust it until you decide to trust that root. Trusting a CA grants it broad
+certificate-signing trust for your account. Prefer a dedicated Windows test user/browser
+environment and remove the root at the end. Do not install an unrelated CA or click
+through a certificate warning.
+
+After startup succeeds, from the staged repository directory run:
+
+```powershell
+# Convert the locally exported PEM certificate to Windows' DER format.
+certutil -f -decode .\infra\deploy\.staging\root.crt .\infra\deploy\.staging\root.cer
+if ($LASTEXITCODE -ne 0) { throw 'Certificate conversion failed' }
+$certificate = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 -ArgumentList (Resolve-Path .\infra\deploy\.staging\root.cer).Path
+$certificate | Format-List Subject,Issuer,Thumbprint,NotAfter
+```
+
+The public certificate is exported directly from the local staging Caddy container.
+Only after inspecting it and if you want to proceed, trust this specific CA for the
+current Windows user (no administrator access needed in an unmanaged environment):
+
+```powershell
+Import-Certificate -FilePath .\infra\deploy\.staging\root.cer -CertStoreLocation Cert:\CurrentUser\Root
+```
+
+Restart the browser. Open **https://skintandem-staging.lvh.me** and inspect the
+certificate and address bar before signing in. If the connection is not trusted,
+stop and investigate; do not enter credentials on an untrusted site. Steam credentials
+are entered only at the genuine `https://steamcommunity.com` sign-in destination.
+A successful synthetic redirect check does **not** establish Steam's acceptance of
+this particular realm or a real login.
+
+When the rehearsal ends, remove *only the root imported for this test* by the recorded
+thumbprint, not by subject name or a wildcard:
+
+```powershell
+# In the same PowerShell session, with the certificate object read above:
+Remove-Item -LiteralPath ("Cert:\CurrentUser\Root\" + $certificate.Thumbprint)
+```
+
+If using a new shell, first recover the original exported root and confirm its
+thumbprint against the one you imported. The root is not automatically removed by
+stopping containers.
+
+## 3. Real PostgreSQL regression suite
+
+```powershell
+.\start-staging.cmd -RunPgTests
+```
+
+This first runs the staging health/security smoke, then the domain/API test suite
+against a separate PostgreSQL 16 instance on an internal-only QA network. Tests create
+and drop disposable databases; the QA data is temporary and the service is stopped after
+the run. No runtime staging data or actual Steam account is used. Steam tests use
+fixtures/fake provider callbacks. All eight real-PostgreSQL-only scenarios should run
+instead of being skipped. Inspect the actual output for PASS/FAIL; do not assume success.
+
+The independent smoke harness itself can also be tested with
+`node --test scripts/staging-smoke.test.mjs` (Node 22+, OpenSSL for its TLS fixture).
+
+## 4. Controlled acceptance session (two consenting accounts)
+
+Do not share Steam passwords, cookies, Guard codes, API keys, or the contents of
+the staging secrets file. Use two isolated browser profiles. The automated test does
+not sign in or make provider requests.
+
+| Step | Check |
+| --- | --- |
+| A | Open staging, click **Sign in with Steam**, confirm the official Steam destination and sign in yourself. After return, the account should be authenticated. |
+| B | Verify a second consenting account in a separate browser profile. Confirm switching profiles does not expose another account's data. |
+| Inventory | In each profile add its own Steam trade URL and manually sync its public CS2 inventory. Confirm item identities, locked items, and honest unavailable pricing; no request is automatic. |
+| List | List a small-value tradable item in staging only. Other account can find it and make an offer. Check Looking for / Any / Any knife / Any glove. |
+| Negotiate | Send, counter, accept the same revision. Confirm only the other participant can accept a revision; agreed items are frozen. Review the first-accept-wins test in the separate automated suite. |
+| Handoff | Inspect the frozen item checklist and destination Steam ID. Open the official handoff URL, confirm the destination. **Do not send an actual offer as part of this test.** Close the Steam tab. |
+| Close | Both accounts attest that no Steam offer is open, close the agreement, and sync again. Status remains unverified, does not increase completed or reversal counters, and previous listings stay closed. |
+| Errors | Verify private inventory/rate-limit/unavailable states as they occur naturally; do not repeatedly call Steam to force limits. Check retry timing and no fake status. |
+
+Record only the step, pass/fail, and a redacted error message. Never send tokens,
+trade URLs, cookies, callback query strings, screenshots with secrets or raw
+configuration. If the real sign-in fails, stop and diagnose the failure instead of
+working around the provider.
+
+## 5. Stop or diagnose
+
+```powershell
+.\start-staging.cmd -Stop
+```
+
+This preserves staging DB and secrets. To inspect containers:
+
+```powershell
+docker compose -p skintandem-staging --env-file infra/deploy/.env.staging -f infra/deploy/compose.staging.yaml ps
+docker compose -p skintandem-staging --env-file infra/deploy/.env.staging -f infra/deploy/compose.staging.yaml logs --tail 40 api web caddy
+```
+
+Do not share raw configuration/logs without checking for personal data. Keep
+Docker Desktop current. Before public beta these local results still need independent
+security/privacy, provider terms, and status-observation review. No external
+deployment or public access is configured.

@@ -1,0 +1,66 @@
+# ADR-001 — Steam capability gate, manual bilateral trades
+
+- **Date of documentation review:** 2026-12-19
+- **Status:** **Approved by Marc on 2026-12-19** with his conditions: the Trade URL is mandatory to trade, and inventory visibility (Public) is a separate requirement. Approved scope: real Steam sign-in (identity only). Inventory sync and offer-status observation stay blocked until a permitted source is documented and tested.
+- **Decision owner:** Product owner / lead engineer.
+- **Current implementation:** local development with synthetic users, items and prices. No Steam calls, account credentials or automated Steam actions.
+
+## Context and verified documentation
+
+| Source (Valve) | What it establishes | What it does not establish |
+|---|---|---|
+| [Steamworks: User Authentication and Ownership](https://partner.steamgames.com/doc/features/auth#website) ([main document](https://partner.steamgames.com/doc/features/auth)) | A third-party website can validate a Steam OpenID 2.0 response and identify the account by SteamID. The official login lives on Steam Community. | It does not delegate inventory, trade-offer/history or operation permissions. Login is not OAuth authorization to manage a user's trades. |
+| [Steamworks: Web API authentication](https://partner.steamgames.com/doc/webapi_overview/auth?language=english) | The API distinguishes public calls, user API keys and publisher permissions for sensitive endpoints. | An API key owned by SkinTandem cannot be assumed to read arbitrary users' offers or to access the economy of a game owned by Valve. |
+| [Steamworks: IEconService](https://partner.steamgames.com/doc/webapi/IEconService?language=english) | `GetTradeOffer`, `GetTradeOffers`, `GetTradeOffersSummary` and `GetTradeHistory` are documented as requiring a user authentication key. Some other economy methods require a publisher key with economy permissions. IDs such as offer/trade IDs are uint64. | No documented delegated access for our arbitrary P2P participants was demonstrated. A trade-offer ID alone is not proof of visibility, ownership, receipt, exact agreement or rejection. The endpoint docs reviewed do not establish a reliable third-party field for who initiated a CS2 trade reversal. |
+| [Steam Support: Trade Protected Items](https://help.steampowered.com/en/faqs/view/365F-4BEE-2AE2-7BDD) ([Spanish](https://help.steampowered.com/es/faqs/view/365F-4BEE-2AE2-7BDD)) | Valve describes immediate receipt of protected CS2 items, a seven-day period where they cannot be transferred/modified and the ability to reverse the affected protected trades. It also describes a 30-day trade/market restriction on the person initiating a reversal. | That policy is not proof of any individual event or its initiator. Reversals can restore assets after account compromise; they do not prove malicious behaviour. |
+| [Steam Subscriber Agreement §4](https://store.steampowered.com/subscriber_agreement/#4), [Web API Terms](https://steamcommunity.com/dev/apiterms) | Valve restricts unauthorized automation and imposes API-use obligations. | This review is not permission to automate Steam, use undisclosed endpoints, or market a commercial integration. Legal and platform review before production is required. |
+
+Documentation was consulted, not independently tested against accounts, an approved provider, or a Valve-issued grant. The Steam Support article is a description of policy, not an API schema. No live OpenID callback, inventory endpoint, trade URL, offer query, trade-status query, initiator attribution, images or data licensing has been validated. No claim is made that any account can access another account's trade history.
+
+## MVP decision
+
+1. SkinTandem hosts negotiation only. Neither items nor funds are held or transferred by SkinTandem. Every Steam confirmation is performed manually by the users in the official Steam experience.
+2. A draft does not create an offer record; the persisted sent offer tracks immutable revisions. Both participants must accept the same revision. The backend reserves the item identities **within SkinTandem** atomically as part of agreement; this is not a Steam lock and may not prevent off-platform use.
+3. Agree on a designated sender and display the receiver's verified identity plus the exact item checklist. A saved Steam trade URL may be displayed privately only when its `partner` account ID is bound to the receiver's confirmed SteamID64. The validator allows the exact HTTPS Steam Community trade-offer path, a positive uint32 `partner` and conservative URL-safe token syntax; this is shape validation, not proof the token works or a promise to prefill items. No live links are rendered from test data. Never navigate to an arbitrary user-supplied host, request the trade URL on the server, or put it in chat/public profiles/analytics/logs. Chat hyperlinks cannot become an official handoff.
+4. Linking a reported Steam offer ID after manual creation sets only a **pending/unverified** status until a separate authorized observation proves facts. A user-provided ID, screenshot, inventory change or claim cannot become verified. Maintain source/observedAt separately from state; show a stale/unavailable status instead of guessed success, rejection or expiry. Do not use demo evidence as production data.
+5. The first adapter (`packages/steam-adapter`) intentionally returns `UNAVAILABLE` and reports no enabled capabilities. A future adapter must run server-side with explicitly approved, read-only permissions. Never collect users' Steam passwords, personal API keys, session cookies, Steam Guard codes, or tokens except the limited trade-link token supplied as an optional preference for handoff. No browser extension, cookie harvesting, private endpoint discovery, automated trading, privileged Valve economy access or circumvention.
+6. Steam notifications require a correlated, authorized observation, matching offer ID, both authenticated participant identities, direction and exact agreed pre-exchange items/amounts. Preserve IDs as strings from parsing to storage; distinguish asset instance from class identity. Unknown/countered/invalid states are not "rejected". Mismatch blocks and requires review. Duplicate or stale observations cannot advance or roll back state; use transaction, expected version, source event/observation IDs and idempotent outbox.
+7. On a verified completed trade, display the documented seven-day protection period based on the verified completion instant. A timer can request reconciliation but cannot independently establish a final trade; a trusted status after the protection period is still required. A verified reversal updates the record, but attribution requires distinct explicit evidence. Counts are limited to verifiable SkinTandem activity; user reports, cooldowns or multiple reversed trades alone cannot establish responsibility. No trader score or claim about global history, and no fabricated zero reversals.
+
+## Approval checklist / test evidence required before enabling each capability
+
+| Capability | Current result | Gate to enable |
+|---|---|---|
+| Steam identity | **Implemented (0.9):** OpenID 2.0 direct verification against the fixed Steam endpoint, public `start`/`callback` routes in `AUTH_MODE=steam`, browser binding, nonce replay protection, verified account provisioning. Tested end to end against PostgreSQL with a fake provider. **Pending:** first live sign-in on Marc's HTTPS domain with his own test account | Validate signed OpenID callback on approved HTTPS domain, replay prevention and session issuance. Explicitly verify login/link/recovery against a controlled account. |
+| Inventory | Approved (0.10 option A): manual public inventory read; 0.11 adds snapshot/lease safeguards. No independent live test in 0.11. | Confirm documented/licensed source for CS2 public inventory data, permitted terms and use; test privacy, paging/incomplete results, freshness, authorization, retries and quotas. No request scraping or secret sharing. |
+| Trade handoff | Local URL validation unit-tested; no live navigation | Test with two consenting, controlled accounts; validate target ID, token semantics and manually selected items. Never auto-send. Verify protection/cooldown and show clear anti-phishing advice. |
+| Offer status | Not authorized/verified | Document capability grant/terms for exact offers between our participants without personal user keys or cookies; test correct and incorrect IDs, pair/direction/items, decline/cancel/expiry/mismatch and failures. Rejection notifications remain disabled until satisfied. |
+| Trade status and reversals | Policy documented; no authorized observation capability | Test completed-trade correlation, post-protection observation, reversal event deduplication and attribution with explicit provider evidence. No automatic attribution without it. |
+| Public beta / monetization | Blocked; not MVP implementation | Security review, legal/privacy review, moderation and dispute processes, evidence retention, pricing/asset licensing; paid promotion needs a separately approved product scope. |
+
+**Alternative considered:** automatic trades or storing a user API key/session. Rejected for security and authorization reasons, and outside product scope. User reports may be shown as reports and disputed, but are never a substitute for provider evidence. If access remains unavailable, the product can only offer manual handoff and transparent unverified follow-up; Marc must decide whether that is sufficient before beta.
+
+## References for implementation
+
+- [OpenID Authentication 2.0 spec](https://openid.net/specs/openid-authentication-2_0.html) — use a maintained implementation, not hand-rolled cryptographic verification. Validate endpoint, realm/return URL, response nonce, signed fields and actual verification result. A claimed SteamID alone is never authentication.
+- Test fixtures must be synthetic and environment-isolated. A local demo has no real participant identities and cannot impact external accounts.
+
+## Decisions recorded 2026-12-19 (Marc)
+
+- **The Trade URL is mandatory to trade.** A trader must configure their Steam Trade URL before listing skins, posting requests, sending, countering or accepting offers, and nobody can trade with a trader who lacks one. Purpose: the agreed sender can open a trade offer **without being Steam friends**. Implemented in 0.8 (`steam_trading_setup`, `apps/api/src/trading-setup.ts`).
+- **Public inventory is a separate requirement.** Steam documents that offers can go to friends whose inventory you can view or to anyone who gave you their Trade URL; inventory visibility is a separate Steam privacy setting. The Trade URL does not make the inventory readable. SkinTandem asks the user to set Inventory to Public and records the visibility only from an authorized inventory sync (`inventory_visibility` = `UNKNOWN` until that exists). The inventory **source** (which permitted endpoint or provider) remains open under this ADR.
+- **Handoff:** after both players accept the same revision, only the sender receives the recipient's Trade URL, and only if it is bound to the recipient's verified SteamID (partner = SteamID64 − 76561197960265728). Steam does not pre-fill items; the sender adds exactly the agreed items. Demo links are never revealed.
+- **Token at rest:** AES-256-GCM with `TRADE_LINK_KEY` (required outside the demo) and the user ID as associated data. Never logged or returned to anyone but the agreed sender.
+- **Still gated:** the real Steam OpenID verifier and callback (needs a registered HTTPS domain and a controlled test account owned by Marc), inventory sync, and offer-status observation.
+
+## Approval 2026-12-19 (Marc)
+
+Marc approved starting the real Steam sign-in, "taking into account" the Trade URL rule above. Implemented in 0.9 (see ADR-004 update and `docs/runbook.md#steam-mode-deployment`). Nothing in this approval enables inventory reads, offer creation, offer-status reads or any automation.
+
+## Approval 2026-12-19 (Marc): inventory source
+
+Marc chose **option A: Steam Community's public CS2 inventory endpoint** (`https://steamcommunity.com/inventory/{steamId64}/730/2`) over a paid provider (option B). The documented Steam Web API (`IEconService`) is not usable for other users' CS2 inventories without a publisher key.
+
+Accepted consequences: the endpoint is not part of the documented Web API and may change; it answers only for Public inventories; its rate limit is strict and unpublished; it gives no float and no price. Controls implemented in 0.10: sync only on the user's request, only for a verified Steam account with a Trade URL bound to it, atomic per-user cooldown (longer after 429), one Steam request at a time per process, fixed host, no redirects, bounded time/size/pages, all-or-nothing results, and the last good inventory kept on any failure. Prices and float remain unknown (`price_known=false`, `float NULL`) until a source is approved. Offer-status observation stays blocked.
+
+In 0.11 the inventory acceptance and freshness policy is recorded in [ADR-007](007-inventory-consistency.md). Approval still excludes pricing, float inspection, offer-state observation and reversal attribution.

@@ -1,0 +1,586 @@
+{
+  "project": "SkinSwap P2P",
+  "version": "1.0",
+  "generated": "2026-12-19",
+  "roles": {
+    "A0": "Lead/arquitectura",
+    "A1": "Backend/Data",
+    "A2": "Frontend/UX",
+    "A3": "Steam/Integraciones",
+    "A4": "Pricing/Discovery",
+    "A5": "QA/Security/DevOps"
+  },
+  "gates": {
+    "G0": "Marc approves authorized Steam capabilities; no live use before approval",
+    "commercial": "Marc approves provider and terms for paid promotions only"
+  },
+  "tickets": [
+    {
+      "id": "S00",
+      "title": "Viabilidad Steam y políticas",
+      "wave": 0,
+      "owner": "A3",
+      "dependsOn": [],
+      "scope": [
+        "docs/steam/",
+        "docs/adr/001-steam.md"
+      ],
+      "deliverable": "Matriz de login, inventario, enlace, oferta exacta, rechazado/cancelado, reversión e iniciador; referencias a documentación actual; permisos y fallback.",
+      "acceptance": [
+        "Distingue OpenID de autorización de trades",
+        "Prueba o marca no validado cada caso; no trades reales por agentes",
+        "Gate G0 requiere aprobación humana y define flags"
+      ],
+      "status": "READY"
+    },
+    {
+      "id": "S01",
+      "title": "Threat model y alcance",
+      "wave": 0,
+      "owner": "A5",
+      "dependsOn": [],
+      "scope": [
+        "docs/security/"
+      ],
+      "deliverable": "Modelo de amenazas, privacidad y checklist de lanzamiento.",
+      "acceptance": [
+        "Cubre IDOR, phishing, tokens, XSS, replay, falso estado y reversión",
+        "Fija revisión de términos, licencias y retención",
+        "No almacenar credenciales Steam"
+      ],
+      "status": "READY"
+    },
+    {
+      "id": "S02",
+      "title": "Contratos y ADR base",
+      "wave": 0,
+      "owner": "A0",
+      "dependsOn": [
+        "S00",
+        "S01"
+      ],
+      "scope": [
+        "packages/contracts/",
+        "packages/trade-domain/",
+        "docs/adr/"
+      ],
+      "deliverable": "Contratos versionados, estados, DTO y puertos; documenta decisiones.",
+      "acceptance": [
+        "IDs uint64 string, dinero minor units, UTC",
+        "Estado Steam y evidencia separados",
+        "Tests de máquina pura para transiciones inválidas"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S03",
+      "title": "Scaffold monorepo y DB",
+      "wave": 1,
+      "owner": "A0/A1",
+      "dependsOn": [
+        "S02"
+      ],
+      "scope": [
+        "apps/api/",
+        "apps/web/",
+        "prisma/",
+        "package.json",
+        "pnpm-workspace.yaml"
+      ],
+      "deliverable": "Base pnpm, NestJS/Next, Prisma y migración inicial; fixtures.",
+      "acceptance": [
+        "Instalación reproducible con lockfile",
+        "Migraciones y seed idempotente",
+        "Build y typecheck verde"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S04",
+      "title": "CI y entornos",
+      "wave": 1,
+      "owner": "A5",
+      "dependsOn": [
+        "S03"
+      ],
+      "scope": [
+        "infra/",
+        ".github/workflows/",
+        "docs/runbook/"
+      ],
+      "deliverable": "Compose, CI y healthchecks; entorno dev/staging aislado.",
+      "acceptance": [
+        "Lint/typecheck/tests/build en CI",
+        "Postgres/Redis sanos y sin secretos versionados",
+        "Instrucciones reproducibles"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S05",
+      "title": "Login/identidad y configuración Steam",
+      "wave": 1,
+      "owner": "A3/A1",
+      "dependsOn": [
+        "S02",
+        "S03"
+      ],
+      "scope": [
+        "packages/steam-adapter/auth/",
+        "apps/api/src/auth/",
+        "apps/api/src/users/"
+      ],
+      "deliverable": "OpenID validado si G0; auth mock solo en dev, perfil y Trade URL.",
+      "acceptance": [
+        "Callback con validación OP, nonce/CSRF",
+        "Sesión secure y permisos",
+        "Enlaces válidos; error para partner incorrecto"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S06",
+      "title": "Design system y shell web",
+      "wave": 1,
+      "owner": "A2",
+      "dependsOn": [
+        "S03"
+      ],
+      "scope": [
+        "apps/web/",
+        "packages/ui/"
+      ],
+      "deliverable": "Navegación, tema, login shell, dashboard, responsive.",
+      "acceptance": [
+        "Diseño original, accesibilidad y navegación",
+        "Errores/loading/empty coherentes",
+        "Sin clones ni datos falsamente live"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S07",
+      "title": "Inventarios",
+      "wave": 2,
+      "owner": "A3",
+      "dependsOn": [
+        "S05"
+      ],
+      "scope": [
+        "packages/steam-adapter/inventory/",
+        "apps/api/src/inventory/"
+      ],
+      "deliverable": "Sync público autorizado/mock, cache, paginación, tradable y fallos.",
+      "acceptance": [
+        "Privado/403/429/upstream down no vacían snapshot anterior",
+        "Asset IDs strings; frescura",
+        "Fixture de inventarios A/B"
+      ],
+      "status": "BLOCKED",
+      "implementation": "0.13: manual approved public inventory sync, complete snapshot lease/freshness, asset-specific metadata and optional source-gated phase lookup. Controlled live validation and optional provider approval remain open."
+    },
+    {
+      "id": "S08",
+      "title": "Pricing",
+      "wave": 2,
+      "owner": "A4",
+      "dependsOn": [
+        "S02",
+        "S03"
+      ],
+      "scope": [
+        "packages/pricing/",
+        "apps/api/src/pricing/"
+      ],
+      "deliverable": "Adaptador de precios con fixtures, fuente, moneda, calidad/frescura.",
+      "acceptance": [
+        "Licencia y coste documentados antes de live",
+        "Desconocido no es cero",
+        "No compara monedas heterogéneas; tests"
+      ],
+      "status": "BLOCKED",
+      "implementation": "0.12: Skinport bulk adapter, exact identity and variant, shared DB cache + optional worker, provenance, immutable snapshot prices and synthetic validation. Live activation remains blocked on source-use review and controlled live response."
+    },
+    {
+      "id": "S09",
+      "title": "Listings y search API",
+      "wave": 2,
+      "owner": "A1",
+      "dependsOn": [
+        "S07",
+        "S08"
+      ],
+      "scope": [
+        "apps/api/src/listings/",
+        "prisma/"
+      ],
+      "deliverable": "Publicar/editar/retirar lotes, endpoints de búsqueda.",
+      "acceptance": [
+        "Ownership, tradable y no duplicados",
+        "Cursor/filtros e índices",
+        "Listado stale o asset ausente señalados"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S10",
+      "title": "Marketplace e inventario UI",
+      "wave": 2,
+      "owner": "A2",
+      "dependsOn": [
+        "S06",
+        "S09"
+      ],
+      "scope": [
+        "apps/web/app/market/",
+        "apps/web/app/inventory/",
+        "apps/web/app/listings/",
+        "apps/web/app/profile/"
+      ],
+      "deliverable": "Listado, filtros, perfil y editor de lotes.",
+      "acceptance": [
+        "Flujo reproducible con dos usuarios demo",
+        "Valor estimado con fuente/frescura",
+        "Estados de inventario privado/fallo visibles"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S11",
+      "title": "Negociación dominio/API",
+      "wave": 3,
+      "owner": "A0/A1",
+      "dependsOn": [
+        "S02",
+        "S09"
+      ],
+      "scope": [
+        "packages/trade-domain/",
+        "apps/api/src/negotiations/",
+        "prisma/"
+      ],
+      "deliverable": "Versiones, creación, contraoferta, aceptar/rechazar, dos acceptances y reservas atómicas.",
+      "acceptance": [
+        "Una segunda versión invalida las aceptaciones anteriores",
+        "Dos aceptaciones concurrentes crean un único trade",
+        "Conflictos/inventario stale impiden acuerdo y devuelven errores claros"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S12",
+      "title": "Chat, outbox y notificaciones",
+      "wave": 3,
+      "owner": "A1",
+      "dependsOn": [
+        "S11"
+      ],
+      "scope": [
+        "apps/api/src/messages/",
+        "apps/api/src/notifications/",
+        "apps/api/src/outbox/",
+        "prisma/"
+      ],
+      "deliverable": "Chat privado, inbox, eventos transaccionales y actualizaciones.",
+      "acceptance": [
+        "Solo participantes; sanitización y rate limit",
+        "Entrega idempotente una notificación por evento/usuario",
+        "Error temporal se reintenta sin duplicar"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S13",
+      "title": "Sala de negociación y dashboard trades",
+      "wave": 3,
+      "owner": "A2",
+      "dependsOn": [
+        "S10",
+        "S11",
+        "S12"
+      ],
+      "scope": [
+        "apps/web/app/trades/",
+        "apps/web/app/notifications/"
+      ],
+      "deliverable": "Builder multiskin, comparación, chat, aceptar y contraofertas, notificaciones.",
+      "acceptance": [
+        "No ejecuta Steam automáticamente",
+        "Muestra versión y qué acepta cada usuario",
+        "Conflicto concurrente refresca e informa"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S14",
+      "title": "QA de negociación",
+      "wave": 3,
+      "owner": "A5",
+      "dependsOn": [
+        "S13"
+      ],
+      "scope": [
+        "tests/e2e/negotiation/",
+        "packages/test-fixtures/"
+      ],
+      "deliverable": "E2E dos usuarios y test de concurrencia/ownership.",
+      "acceptance": [
+        "Propuesta→contraoferta→aceptación bilateral",
+        "IDOR bloqueado y no duplica acuerdo",
+        "Pruebas reproducibles sin Steam real"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S15",
+      "title": "Handoff y observador de Steam",
+      "wave": 4,
+      "owner": "A3",
+      "dependsOn": [
+        "S00",
+        "S11"
+      ],
+      "scope": [
+        "packages/steam-adapter/offers/",
+        "docs/steam/"
+      ],
+      "deliverable": "Enlace manual seguro; mock de oferta y adaptador live solo autorizado; estados de capacidad y correlación.",
+      "acceptance": [
+        "Verifica pareja y contenido exacto, identifica mismatch y oferta ajena",
+        "Con permiso ausente retorna UNAVAILABLE",
+        "Sin cookies, claves personales ni envío automático"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S16",
+      "title": "Seguimiento de ofertas y rechazo",
+      "wave": 4,
+      "owner": "A1/A3",
+      "dependsOn": [
+        "S12",
+        "S15"
+      ],
+      "scope": [
+        "apps/api/src/trades/",
+        "apps/api/src/integrations/",
+        "prisma/"
+      ],
+      "deliverable": "Vincular ID, jobs, observaciones, transiciones y notificaciones específicas.",
+      "acceptance": [
+        "Steam confirmado DECLINED → STEAM_DECLINED, libera reserva, avisa ambos exactamente una vez",
+        "Cancelación, expiración e invalidación diferenciadas",
+        "Reportes, timeouts, IDs incorrectos no provocan rechazo oficialmente verificado"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S17",
+      "title": "UX de handoff Steam",
+      "wave": 4,
+      "owner": "A2",
+      "dependsOn": [
+        "S13",
+        "S16"
+      ],
+      "scope": [
+        "apps/web/app/trades/",
+        "apps/web/app/notifications/"
+      ],
+      "deliverable": "Acuerdo congelado, emisor elegido, checklist de objetos, Steam URL, vincular oferta, seguimiento.",
+      "implementation": "0.14: explicit unverified closure with counterpart confirmation or 48h requester fallback, versioned audit, handoff pause and inventory sync fence. Actual Steam read remains gated.",
+      "acceptance": [
+        "No promete preselección de objetos ni estado sin evidencia",
+        "Rechazo confirmado muestra origen Steam",
+        "Cierre no verificado muestra explicación, reabrir como nueva negociación"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S18",
+      "title": "QA de sincronización",
+      "wave": 4,
+      "owner": "A5",
+      "dependsOn": [
+        "S17"
+      ],
+      "scope": [
+        "tests/e2e/steam/",
+        "packages/test-fixtures/"
+      ],
+      "deliverable": "Contract + E2E oferta exacta rechazada, cancelada, expirada, aceptada, mismatch, stale y reportada.",
+      "acceptance": [
+        "Fixture rechazo notifica a ambos",
+        "Repetición/out-of-order no duplica ni retrocede incorrectamente",
+        "Prueba humana real solo con autorización; documentar no verificable"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S19",
+      "title": "Protección, reversión, reputación y disputas",
+      "wave": 5,
+      "owner": "A1/A3",
+      "dependsOn": [
+        "S16"
+      ],
+      "scope": [
+        "apps/api/src/reputation/",
+        "apps/api/src/trades/",
+        "apps/api/src/disputes/",
+        "prisma/"
+      ],
+      "deliverable": "Seguimiento ventana 7d, finalización con evidencia, reversión e iniciador opcional, cobertura y disputa.",
+      "acceptance": [
+        "No incrimina contraparte ni deduce iniciador de cooldown",
+        "No finalizar automáticamente sin evidencia suficiente",
+        "Cuenta evento de reversión vs trades afectados; reportes no son hechos"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S20",
+      "title": "Perfil de confianza y moderación UI",
+      "wave": 5,
+      "owner": "A2",
+      "dependsOn": [
+        "S19"
+      ],
+      "scope": [
+        "apps/web/app/profile/",
+        "apps/web/app/admin/",
+        "apps/web/app/trades/"
+      ],
+      "deliverable": "Indicadores de cobertura, avisos neutros confirmados, disputas y moderación.",
+      "acceptance": [
+        "Sin historial verificable no equivale a historial limpio",
+        "Aviso atribuido solo por iniciación confirmada",
+        "Rechazo Steam no se etiqueta como reversión"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S21",
+      "title": "Auditoría seguridad y finalización",
+      "wave": 5,
+      "owner": "A5",
+      "dependsOn": [
+        "S18",
+        "S20"
+      ],
+      "scope": [
+        "tests/e2e/reputation/",
+        "docs/security/"
+      ],
+      "deliverable": "Revisión independiente: reloj 7 días simulado, reversión conocida y desconocida, login, endpoints y abusos.",
+      "acceptance": [
+        "No atribución falsa",
+        "Casos multi-trade y dedupe",
+        "Sin defectos críticos conocidos antes de release"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S22",
+      "title": "Staging, métricas y runbook",
+      "wave": 6,
+      "owner": "A5/A0",
+      "dependsOn": [
+        "S04",
+        "S21"
+      ],
+      "scope": [
+        "infra/",
+        "docs/runbook/",
+        "docs/status.md"
+      ],
+      "deliverable": "Deploy staging autorizado, alertas, métricas, backup/restore, flags, kill switch.",
+      "acceptance": [
+        "Restore probado, rollback documentado",
+        "Flags sin autorización desactivadas",
+        "Métricas sin chats ni secretos"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S23",
+      "title": "Beta privada",
+      "wave": 6,
+      "owner": "A0",
+      "dependsOn": [
+        "S22"
+      ],
+      "scope": [
+        "docs/release/"
+      ],
+      "deliverable": "Demo 2 cuentas humanas, checklist G0, privacidad y feedback 10–20 usuarios.",
+      "acceptance": [
+        "Marc aprueba alcance y límites por escrito",
+        "Ninguna afirmación automática no respaldada",
+        "Registrar bugs y decidir go/no-go de beta"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S24",
+      "title": "Wishlist y matching",
+      "wave": 7,
+      "owner": "A4/A2",
+      "dependsOn": [
+        "S23"
+      ],
+      "scope": [
+        "apps/api/src/matching/",
+        "apps/web/app/matches/"
+      ],
+      "deliverable": "Matching bounded por preferencias, valor y tradable; alertas.",
+      "acceptance": [
+        "No exhaustivo exponencial, top K",
+        "Antispam, opt-in",
+        "Anuncios nunca cambian compatibilidad"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S25",
+      "title": "Promociones gratuitas",
+      "wave": 7,
+      "owner": "A1/A2",
+      "dependsOn": [
+        "S23"
+      ],
+      "scope": [
+        "apps/api/src/promotions/",
+        "apps/web/app/promotions/",
+        "prisma/"
+      ],
+      "deliverable": "Boosts de prueba, etiquetado, relevancia, rotación, métricas.",
+      "acceptance": [
+        "Tope orientativo 20% de resultados relevantes",
+        "No altera reputación ni valor",
+        "Caducidad, moderación y métricas"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "id": "S26",
+      "title": "Cobro de promociones (gate comercial)",
+      "wave": 7,
+      "owner": "A0/A1/A5",
+      "dependsOn": [
+        "S25"
+      ],
+      "scope": [
+        "apps/api/src/promotions/billing/",
+        "docs/adr/"
+      ],
+      "deliverable": "Checkout externo solo anuncios, tras aprobación legal/PSP y validación de demanda.",
+      "acceptance": [
+        "Marc aprueba proveedor y condiciones antes de implementación live",
+        "Webhook firmado/idempotente, refunds y fiscalidad revisadas",
+        "Nunca saldo ni dinero entre participantes"
+      ],
+      "status": "BLOCKED"
+    }
+  ]
+}

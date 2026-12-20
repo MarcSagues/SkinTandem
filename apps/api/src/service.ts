@@ -1,0 +1,259 @@
+import { randomUUID } from 'node:crypto';
+import type { Database, SQL, Row } from './db.ts';
+import { fail } from './errors.ts';
+import { RESTRICTED_NOW, assertCanTrade, activeRestriction } from './restrictions.ts';
+import { assertTradeReady } from './trading-setup.ts';
+import { createTrade, reviseTrade, acceptTrade, declineTrade, withdrawTrade, linkSteamOffer, supersedeTrade, applySteamObservation, requestUnverifiedClosure, withdrawUnverifiedClosure, confirmUnverifiedClosure, CLOSURE_WAIT_MS, assertParticipant, type SteamObservation, type Trade, type TradeStatus } from '../../../packages/trade-domain/src/index.ts';
+import type { CreateTradeDto, ReviseTradeDto, ListingDto, RequestDto } from '../../../packages/contracts/src/index.ts';
+
+type Asset=Row & {id:string;owner_id:string;title:string;category:string;wear:string;phase:string|null;price_minor:number;tradable:boolean;listed:boolean;float:string|number|null;paint_seed?:number|null;paint_index?:number|null;inspect_link?:string|null;float_source?:string|null;seed_source?:string|null;finish_source?:string|null};
+type Listing=Asset & {listing_id:string;wanted_kind:string;wanted_category:string|null;wanted_title:string|null;wanted_min_minor:number|null;wanted_max_minor:number|null;owner_name:string};
+const uuid=()=>randomUUID();
+const timestamp=(v:unknown)=>v?(v instanceof Date?v:new Date(String(v))).toISOString():null;
+// Stored snapshots survive outages for history and the owner. Never expose
+// cached Steam inventory as currently actionable after privacy changes,
+// a failed refresh, or 24h without a successful complete inventory.
+const currentInventory=`(i.source<>'steam' OR EXISTS(
+ SELECT 1 FROM steam_inventory_sync sis JOIN steam_trading_setup ss ON ss.user_id=sis.user_id
+ JOIN users iu ON iu.id=sis.user_id
+ WHERE sis.user_id=i.owner_id AND sis.last_result='OK' AND sis.last_success_at>=now()-interval '24 hours'
+ AND ss.inventory_visibility='PUBLIC' AND iu.identity_verified AND iu.steam_id=ss.bound_steam_id))`;
+const eligible=`(i.tradable AND i.removed_at IS NULL AND ${currentInventory})`;
+const inventoryColumns='i.id,i.owner_id,i.catalog_key,i.title,i.category,i.wear,i.float,i.phase,i.price_minor,i.currency,i.listed,i.source,i.sampled_at,i.price_known,i.price_source,i.price_observed_at,i.paint_seed,i.paint_index,i.inspect_link,i.float_source,i.seed_source,i.finish_source,i.float_observed_at,i.seed_observed_at,i.finish_observed_at,i.steam_asset_id,i.icon_path,i.removed_at';
+const MARKET_SELECT=`SELECT i.*, l.id AS listing_id,l.wanted_kind,l.wanted_category,l.wanted_title,l.wanted_min_minor,l.wanted_max_minor,u.display_name AS owner_name FROM listings l JOIN valued_inventory_items i ON i.id=l.asset_id JOIN users u ON u.id=l.owner_id WHERE l.status='active' AND i.listed=TRUE AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id) AND NOT ${RESTRICTED_NOW('l.owner_id')}`;
+const includeWants=(listing:Listing,assets:Asset[])=>{
+ if(listing.wanted_kind==='open')return assets.length>0;
+ if(listing.wanted_kind==='category')return assets.some(x=>x.category===listing.wanted_category);
+ if(listing.wanted_kind==='item')return assets.some(x=>x.title.toLowerCase()===listing.wanted_title?.toLowerCase());
+ if(listing.wanted_kind==='range'){assets=assets.filter(x=>x.price_known!==false);const min=Number(listing.wanted_min_minor),max=Number(listing.wanted_max_minor);const fits=(n:number)=>n>=min&&n<=max;if(!assets.length)return false;const candidates=assets.slice(0,40);if(fits(assets.reduce((n,x)=>n+x.price_minor,0)))return true;for(let i=0;i<candidates.length;i++){if(fits(candidates[i]!.price_minor))return true;for(let j=i+1;j<candidates.length;j++){const v=candidates[i]!.price_minor+candidates[j]!.price_minor;if(fits(v))return true;for(let k=j+1;k<candidates.length;k++)if(fits(v+candidates[k]!.price_minor))return true}}return false;}
+ return false;
+};
+const listingFields='l.id AS listing_id,l.wanted_kind,l.wanted_category,l.wanted_title,l.wanted_min_minor,l.wanted_max_minor';
+const tokenize=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(/\s+/).filter(Boolean);
+const distance=(a:string,b:string)=>{let prev=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]!+1,prev[j]!+1,prev[j-1]!+(a[i-1]===b[j-1]?0:1));prev=next}return prev[b.length]!};
+function searchScore(title:string,query:string){const normalized=tokenize(title).join(' '),q=tokenize(query).join(' ');if(!q)return 0;if(normalized.includes(q))return 0;const words=tokenize(title);let score=0;for(const term of tokenize(query)){const costs=words.map(word=>word.includes(term)?0:term.length>=4?distance(word,term):Infinity);const best=Math.min(...costs);if(best>(term.length>=7?2:term.length>=4?1:0))return Infinity;score+=best}return score}
+const fullPhases=(title:string)=>/\|\s*gamma doppler$/i.test(title)?['Phase 1','Phase 2','Phase 3','Phase 4','Emerald']:/\|\s*doppler$/i.test(title)?['Phase 1','Phase 2','Phase 3','Phase 4','Ruby','Sapphire','Black Pearl']:[];
+export class MarketplaceService {
+ constructor(readonly db:Database){}
+ // Which accounts may sign in is decided by SessionService per mode (demo fixtures or verified Steam users).
+ async actor(id:string|undefined){if(!id)fail(401,'AUTH_REQUIRED','Sign in first');const [u]=await this.db.query('SELECT id,display_name,identity_verified FROM users WHERE id=$1',[id]);if(!u)fail(401,'AUTH_REQUIRED','Unknown demo identity');return String(u.id)}
+ async me(actor:string){const [u]=await this.db.query("SELECT id,display_name,identity_verified,EXISTS(SELECT 1 FROM staff_roles s WHERE s.user_id=users.id AND s.role='moderator') AS is_moderator FROM users WHERE id=$1",[actor]);const r=await activeRestriction(this.db,actor);const [ts]=await this.db.query<{bound:boolean}>('SELECT bound_steam_id IS NOT NULL AS bound FROM steam_trading_setup WHERE user_id=$1',[actor]);return {...u,restriction:r?{id:r.id,ends_at:timestamp(r.ends_at),note:r.note}:null,trade_setup:{configured:Boolean(ts),bound_to_verified_steam:Boolean(ts?.bound)}}}
+ async inventory(actor:string){return this.db.query(`SELECT ${inventoryColumns}, ${eligible} AS tradable, NOT ${currentInventory} AS sync_required, ${listingFields}, EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id) AS reserved FROM valued_inventory_items i LEFT JOIN listings l ON l.asset_id=i.id AND l.owner_id=i.owner_id AND l.status='active' WHERE i.owner_id=$1 AND i.removed_at IS NULL ORDER BY i.title,i.id`,[actor])}
+ // Demo-only public profile: reputational claims are never inferred from reported offers.
+ async traderProfile(id:string){
+  const [profile]=await this.db.query(`SELECT u.id,u.display_name,u.identity_verified,
+   (SELECT count(*)::int FROM listings l JOIN valued_inventory_items i ON i.id=l.asset_id WHERE l.owner_id=u.id AND l.status='active' AND i.listed AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id)) AS listed_count,
+   (SELECT CASE WHEN bool_or(NOT i.price_known OR i.price_minor<=0) THEN NULL ELSE COALESCE(sum(i.price_minor),0)::text END FROM listings l JOIN valued_inventory_items i ON i.id=l.asset_id WHERE l.owner_id=u.id AND l.status='active' AND i.listed AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id)) AS listed_estimate_minor,
+   (SELECT count(*)::int FROM trades t WHERE (t.initiator_id=u.id OR t.recipient_id=u.id) AND t.status='FINAL' AND t.steam_verification='VERIFIED') AS completed_trades
+   FROM users u WHERE u.id=$1`,[id]);if(!profile)fail(404,'NOT_FOUND','Trader not found');
+  return {...profile,listed_estimate_minor:profile.listed_estimate_minor===null?null:Number(profile.listed_estimate_minor),reversals_last_90_days:null,steam_account_age_days:null,member_since:null};
+ }
+ // In the local demo all fixture tradable assets are offer-discoverable even if
+ // not listed on Market. Production needs explicit inventory-sharing consent.
+ // An existing room may see only reservations belonging to that exact room.
+ async traderInventory(actor:string,id:string,tradeId?:string){
+  if(actor===id)fail(422,'INVALID_TARGET','Use your own inventory endpoint');
+  await this.traderProfile(id);
+  if(tradeId){const trade=await this.load(this.db,tradeId,actor);if(![trade.initiatorId,trade.recipientId].includes(id))fail(404,'NOT_FOUND','Trade not found');}
+  return this.db.query(`SELECT i.id,i.owner_id,i.catalog_key,i.title,i.category,i.wear,i.float,i.phase,i.price_minor,i.currency,i.tradable,i.listed,i.source,i.sampled_at,i.price_known,i.price_source,i.price_observed_at,i.paint_seed,i.paint_index,i.inspect_link,i.float_source,i.seed_source,i.finish_source,i.float_observed_at,i.seed_observed_at,i.finish_observed_at,i.icon_path,${listingFields},
+   EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id) AS reserved
+   FROM valued_inventory_items i LEFT JOIN listings l ON l.asset_id=i.id AND l.owner_id=i.owner_id AND l.status='active'
+   WHERE i.owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id AND r.trade_id IS DISTINCT FROM $2::text) ORDER BY i.title,i.id`,[id,tradeId??null]);
+ }
+ async catalog(query=''){
+  const rows=await this.db.query<{catalog_key:string;title:string;category:string;wears:string[]}>(`SELECT catalog_key,title,category,array_agg(DISTINCT wear ORDER BY wear) AS wears FROM inventory_items GROUP BY catalog_key,title,category ORDER BY title LIMIT 500`);
+  return rows.map(row=>({...row,phases:fullPhases(row.title),score:searchScore(row.title,query.slice(0,100))})).filter(row=>Number.isFinite(row.score)).sort((a,b)=>a.score-b.score||a.title.localeCompare(b.title)).slice(0,50).map(({score,...row})=>row);
+ }
+
+ async market(actor?:string,category?:string,q?:string,onlyOwn=false){
+  const titles=q?.trim()? (await this.catalog(q)).map(x=>x.title):null;
+  const rows=await this.db.query<Listing>(MARKET_SELECT+` AND ($1::text IS NULL OR i.category=$1) AND ($2::text[] IS NULL OR i.title=ANY($2::text[])) ORDER BY i.price_known DESC,i.price_minor ASC,i.id LIMIT 100`,[category||null,titles]);
+  const mine=actor?await this.db.query<Asset>(`SELECT i.* FROM valued_inventory_items i WHERE owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id)`,[actor]):[];
+  // Your own listings are shown too (marked `mine`), so you can see how your skin appears on the Market. You cannot offer on them.
+  return rows.map(x=>{const own=x.owner_id===actor;return {...x,mine:own,accepts_items_i_own:!own&&includeWants(x,mine)}}).filter(x=>!onlyOwn||x.accepts_items_i_own);
+ }
+ private async assets(q:SQL,owner:string,ids:string[],lock=true){
+  if(!ids.length||new Set(ids).size!==ids.length)fail(422,'INVALID_ASSETS','Select distinct assets');
+  const rows=await q.query<Asset>(`SELECT i.* FROM inventory_items i WHERE id=ANY($1::text[]) ORDER BY id ${lock?'FOR UPDATE':''}`,[ids]);
+  if(rows.length!==ids.length||rows.some(r=>r.owner_id!==owner||!r.tradable))fail(422,'ASSET_UNAVAILABLE','Asset is unavailable or not owned by the correct participant');
+  const usable=await q.query(`SELECT i.id FROM valued_inventory_items i WHERE i.id=ANY($1::text[]) AND ${eligible}`,[ids]);if(usable.length!==ids.length)fail(422,'ASSET_UNAVAILABLE','Steam inventory needs a fresh successful sync');
+  return rows;
+ }
+ async createListing(actor:string,dto:ListingDto){return this.db.transaction(async q=>{
+  await assertCanTrade(q,actor);await assertTradeReady(q,actor);
+  const [asset]=await this.assets(q,actor,[dto.assetId]);if(!asset)fail(422,'ASSET_UNAVAILABLE','Asset missing');
+  if((await q.query('SELECT asset_id FROM trade_reservations WHERE asset_id=$1',[asset.id])).length)fail(409,'ASSET_RESERVED','Asset belongs to an existing agreement');
+  const w=dto.wants,id=uuid();const [listing]=await q.query(`INSERT INTO listings(id,owner_id,asset_id,wanted_kind,wanted_category,wanted_title,wanted_min_minor,wanted_max_minor,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'active') ON CONFLICT(asset_id) DO UPDATE SET wanted_kind=EXCLUDED.wanted_kind,wanted_category=EXCLUDED.wanted_category,wanted_title=EXCLUDED.wanted_title,wanted_min_minor=EXCLUDED.wanted_min_minor,wanted_max_minor=EXCLUDED.wanted_max_minor,status='active' RETURNING *`,[id,actor,asset.id,w.kind,w.kind==='category'?w.category:null,w.kind==='item'?w.title:null,w.kind==='range'?w.minMinor:null,w.kind==='range'?w.maxMinor:null]);
+  await q.query('UPDATE inventory_items SET listed=true WHERE id=$1 AND owner_id=$2',[asset.id,actor]);return listing;
+ })}
+ async hideListing(actor:string,id:string){return this.db.transaction(async q=>{
+  const [existing]=await q.query<{asset_id:string}>('SELECT asset_id FROM listings WHERE id=$1 AND owner_id=$2',[id,actor]);if(!existing)fail(404,'NOT_FOUND','Listing not found');
+  // Asset first, listing second: same order as createListing and sync.
+  await q.query('SELECT id FROM inventory_items WHERE id=$1 AND owner_id=$2 FOR UPDATE',[existing.asset_id,actor]);
+  const [listing]=await q.query('UPDATE listings SET status=$1 WHERE id=$2 AND owner_id=$3 RETURNING asset_id',['closed',id,actor]);if(!listing)fail(404,'NOT_FOUND','Listing not found');
+  await q.query('UPDATE inventory_items SET listed=false WHERE id=$1 AND owner_id=$2',[listing.asset_id,actor]);return {id,status:'closed'};
+ })}
+
+ private async validateRequestAssets(q:SQL,actor:string,ids:string[]){await this.assets(q,actor,ids);if((await q.query('SELECT asset_id FROM trade_reservations WHERE asset_id=ANY($1::text[])',[ids])).length)fail(409,'ASSET_RESERVED','An offered request item is already reserved');}
+ async createRequest(actor:string,dto:RequestDto){return this.db.transaction(async q=>{
+  await assertCanTrade(q,actor);await assertTradeReady(q,actor);
+  await this.validateRequestAssets(q,actor,dto.offeredAssetIds);const id=uuid(),t=dto.target;
+  const [request]=await q.query('INSERT INTO requests(id,owner_id,target_kind,target_category,target_title,wear,phase,max_float,tolerance) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *',[id,actor,t.kind,t.kind==='category'?t.category:null,t.kind==='skin'?t.title:null,dto.wear,dto.phase,dto.maxFloat,dto.tolerance]);
+  for(const a of dto.offeredAssetIds)await q.query('INSERT INTO request_assets(request_id,asset_id) VALUES($1,$2)',[id,a]);return {...request,offeredAssetIds:dto.offeredAssetIds};
+ })}
+ async requests(actor:string){return this.db.query('SELECT r.*, ARRAY(SELECT asset_id FROM request_assets WHERE request_id=r.id ORDER BY asset_id) AS offered_asset_ids FROM requests r WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 100',[actor])}
+ async community(actor:string){
+  const mine=await this.db.query<Asset>(`SELECT i.* FROM valued_inventory_items i WHERE owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id)`,[actor]);
+  const requests=await this.db.query(`SELECT r.*,u.display_name AS owner_name,(SELECT count(*)::int FROM request_assets a WHERE a.request_id=r.id) AS offered_count FROM requests r JOIN users u ON u.id=r.owner_id WHERE r.active AND r.owner_id<>$1 AND NOT ${RESTRICTED_NOW('r.owner_id')} ORDER BY r.created_at DESC LIMIT 100`,[actor]);
+  return Promise.all(requests.map(async r=>{const offered=await this.db.query<Asset>(`SELECT i.* FROM request_assets a JOIN valued_inventory_items i ON i.id=a.asset_id WHERE a.request_id=$1 AND i.owner_id=$2 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id)`,[r.id,r.owner_id]);const fulfill=mine.filter(x=>(!r.target_category||x.category===r.target_category)&&(!r.target_title||x.title.toLowerCase()===String(r.target_title).toLowerCase())&&(!r.wear||x.wear===r.wear)&&(!r.phase||x.phase===r.phase)&&(x.float===null?Number(r.max_float)===1:Number(x.float)<=Number(r.max_float)));return {...r,offeredAssets:offered,canFulfill:fulfill.length>0&&offered.length>0&&offered.length===Number(r.offered_count),offerUnavailable:offered.length!==Number(r.offered_count),fulfillAssetIds:fulfill.map(x=>x.id)}}));
+ }
+ async editRequest(actor:string,id:string,dto:RequestDto){return this.db.transaction(async q=>{await assertCanTrade(q,actor);await assertTradeReady(q,actor);const locked=await q.query('SELECT id FROM requests WHERE id=$1 AND owner_id=$2 FOR UPDATE',[id,actor]);if(!locked.length)fail(404,'NOT_FOUND','Request not found');await this.validateRequestAssets(q,actor,dto.offeredAssetIds);const t=dto.target;const [request]=await q.query('UPDATE requests SET target_kind=$1,target_category=$2,target_title=$3,wear=$4,phase=$5,max_float=$6,tolerance=$7 WHERE id=$8 AND owner_id=$9 RETURNING *',[t.kind,t.kind==='category'?t.category:null,t.kind==='skin'?t.title:null,dto.wear,dto.phase,dto.maxFloat,dto.tolerance,id,actor]);await q.query('DELETE FROM request_assets WHERE request_id=$1',[id]);for(const a of dto.offeredAssetIds)await q.query('INSERT INTO request_assets(request_id,asset_id) VALUES($1,$2)',[id,a]);return {...request,offeredAssetIds:dto.offeredAssetIds}})}
+ async setRequestActive(actor:string,id:string,active:boolean){if(active){await assertCanTrade(this.db,actor);await assertTradeReady(this.db,actor);}const [row]=await this.db.query('UPDATE requests SET active=$1 WHERE id=$2 AND owner_id=$3 RETURNING *',[active,id,actor]);if(!row)fail(404,'NOT_FOUND','Request not found');return row}
+ async matches(actor:string,id:string){
+  const [r]=await this.db.query('SELECT * FROM requests WHERE id=$1 AND owner_id=$2',[id,actor]);if(!r)fail(404,'NOT_FOUND','Request not found');
+  const offered=await this.db.query<Asset>(`SELECT i.* FROM request_assets a JOIN valued_inventory_items i ON i.id=a.asset_id WHERE a.request_id=$1 AND i.owner_id=$2 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id)`,[id,actor]);
+  const value=offered.reduce((n,x)=>n+x.price_minor,0);const [count]=await this.db.query('SELECT count(*)::int AS count FROM request_assets WHERE request_id=$1',[id]);const offerUnavailable=offered.length!==Number(count?.count);const valuationUnavailable=offered.some(a=>a.price_known===false);if(!value||!r.active||offerUnavailable||valuationUnavailable)return {matches:[],nearMatches:[],offeredValueMinor:value,offerUnavailable,valuationUnavailable};
+  const rows=await this.db.query<Listing>(MARKET_SELECT+` AND i.price_known AND i.owner_id<>$1 AND ($2::text IS NULL OR i.category=$2) AND ($3::text IS NULL OR lower(i.title)=lower($3)) AND ($4::text IS NULL OR i.wear=$4) AND ($5::text IS NULL OR i.phase=$5) AND (i.float<=$6 OR (i.float IS NULL AND $6=1)) ORDER BY abs(i.price_minor-$7),i.id LIMIT 100`,[actor,r.target_category,r.target_title,r.wear,r.phase,r.max_float,value]);
+  const all=rows.map(x=>({...x,deltaMinor:x.price_minor-value,deltaPercentage:(x.price_minor-value)*100/value,twoWayMatch:includeWants(x,offered)}));
+  const fits=(x:typeof all[number])=>Math.abs(x.deltaMinor)*100<=value*Number(r.tolerance);
+  return {offeredValueMinor:value,matches:all.filter(fits).slice(0,30),nearMatches:all.filter(x=>!fits(x)).slice(0,10),offerUnavailable:false};
+ }
+ private async load(q:SQL,id:string,actor:string,lock=false):Promise<Trade>{
+  // Membership is part of the query, preventing object enumeration and IDOR.
+  const [r]=await q.query(`SELECT * FROM trades WHERE id=$1 AND (initiator_id=$2 OR recipient_id=$2) ${lock?'FOR UPDATE':''}`,[id,actor]);if(!r)fail(404,'NOT_FOUND','Trade not found');
+  const [rev]=await q.query('SELECT proposer_id FROM trade_revisions WHERE trade_id=$1 AND revision=$2',[id,r.current_revision]);if(!rev)fail(500,'DATA_INTEGRITY','Missing trade revision');
+  const a=await q.query('SELECT asset_id,side FROM revision_assets WHERE trade_id=$1 AND revision=$2 ORDER BY asset_id',[id,r.current_revision]);
+  return {id:String(r.id),initiatorId:String(r.initiator_id),recipientId:String(r.recipient_id),status:r.status as TradeStatus,version:Number(r.version),acceptedRevision:r.accepted_revision==null?null:Number(r.accepted_revision),revision:{number:Number(r.current_revision),proposerId:String(rev.proposer_id),offeredAssetIds:a.filter(x=>x.side==='offered').map(x=>String(x.asset_id)),requestedAssetIds:a.filter(x=>x.side==='requested').map(x=>String(x.asset_id))},steamOfferId:r.steam_offer_id?String(r.steam_offer_id):null,protectedUntil:timestamp(r.protected_until),steamVerification:r.steam_verification as Trade['steamVerification'],lastSteamObservationAt:timestamp(r.last_steam_observation_at),steamOutcome:r.steam_outcome as Trade['steamOutcome'],closureRequest:r.closure_requested_by?{requestedBy:String(r.closure_requested_by),requestedAt:timestamp(r.closure_requested_at)!,canFinishAt:new Date(Date.parse(timestamp(r.closure_requested_at)!)+CLOSURE_WAIT_MS).toISOString()}:null};
+ }
+ private async validateTradeAssets(q:SQL,t:Trade){
+  // All asset rows locked in deterministic order to avoid concurrent agreement races.
+  const ids=[...t.revision.offeredAssetIds,...t.revision.requestedAssetIds].sort();
+  const rows=await q.query<Asset>('SELECT * FROM inventory_items WHERE id=ANY($1::text[]) ORDER BY id FOR UPDATE',[ids]);
+  if(rows.length!==ids.length||rows.some(x=>!x.tradable||x.owner_id!==(t.revision.offeredAssetIds.includes(x.id)?t.initiatorId:t.recipientId)))fail(422,'ASSET_UNAVAILABLE','An agreed item is missing, locked or belongs to the wrong trader');
+  const usable=await q.query(`SELECT i.id FROM valued_inventory_items i WHERE i.id=ANY($1::text[]) AND ${eligible}`,[ids]);if(usable.length!==ids.length)fail(422,'ASSET_UNAVAILABLE','Steam inventory needs a fresh successful sync');
+  const reserved=await q.query('SELECT asset_id FROM trade_reservations WHERE asset_id=ANY($1::text[]) AND trade_id<>$2',[ids,t.id]);if(reserved.length)fail(409,'ASSET_RESERVED','An item is already reserved in another agreement');return q.query<Asset>('SELECT * FROM valued_inventory_items WHERE id=ANY($1::text[]) ORDER BY id',[ids]);
+ }
+ private async appendRevision(q:SQL,t:Trade,assets:Asset[]){
+  await q.query('INSERT INTO trade_revisions(trade_id,revision,proposer_id) VALUES($1,$2,$3)',[t.id,t.revision.number,t.revision.proposerId]);
+  for(const a of assets)await q.query('INSERT INTO revision_assets(trade_id,revision,asset_id,side,snapshot_owner_id,snapshot_title,snapshot_price_minor,snapshot_price_source,snapshot_price_observed_at,snapshot_wear,snapshot_float,snapshot_phase,snapshot_paint_seed,snapshot_paint_index,snapshot_float_source,snapshot_seed_source,snapshot_finish_source) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)',[t.id,t.revision.number,a.id,t.revision.offeredAssetIds.includes(a.id)?'offered':'requested',a.owner_id,a.title,a.price_minor,a.price_source??null,a.price_observed_at??null,a.wear,a.float,a.phase,a.paint_seed??null,a.paint_index??null,a.float_source??null,a.seed_source??null,a.finish_source??null]);
+ }
+ private async event(q:SQL,t:Trade,actor:string|null,kind:string,message:string,extra:Record<string,unknown>={}){
+  const eid=uuid();await q.query('INSERT INTO trade_events(id,trade_id,actor_id,status,kind,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)',[eid,t.id,actor,t.status,kind,JSON.stringify({...extra,version:t.version,revision:t.revision.number})]);
+  for(const uid of [t.initiatorId,t.recipientId])await q.query('INSERT INTO notifications(id,user_id,trade_id,event_id,kind,message) VALUES($1,$2,$3,$4,$5,$6)',[uuid(),uid,t.id,eid,kind,message]);
+ }
+ // Serialize lifecycle writes before any individual trade or asset row locks.
+ // PostgreSQL reservation uniqueness is still the final invariant. A short global
+ // writer gate is deliberately simple for MVP; replace with a scalable strategy
+ // after testing concurrent multi-connection workloads.
+ private async lockTradeWrites(q:SQL){await q.exec('LOCK TABLE trades IN SHARE ROW EXCLUSIVE MODE')}
+ private async closeCompetingOffers(q:SQL,winner:Trade){
+  const ids=[...winner.revision.offeredAssetIds,...winner.revision.requestedAssetIds];
+  const competing=await q.query(`SELECT DISTINCT t.id,t.initiator_id FROM trades t JOIN revision_assets a ON a.trade_id=t.id AND a.revision=t.current_revision WHERE t.id<>$1 AND t.status IN ('SENT','COUNTERED') AND a.asset_id=ANY($2::text[]) ORDER BY t.id`,[winner.id,ids]);
+  for(const other of competing){
+   const old=await this.load(q,String(other.id),String(other.initiator_id),true);
+   const closed=supersedeTrade(old,old.version);
+   await q.query("UPDATE trades SET status=$1,version=$2,updated_at=now() WHERE id=$3 AND version=$4",[closed.status,closed.version,closed.id,old.version]);
+   await this.event(q,closed,null,'OFFER_SUPERSEDED','Offer closed: an item was committed to another agreement');
+  }
+ }
+ async send(actor:string,dto:CreateTradeDto){return this.db.transaction(async q=>{
+  await this.lockTradeWrites(q);
+  if(!(await q.query('SELECT id FROM users WHERE id=$1',[dto.recipientId])).length)fail(404,'NOT_FOUND','Trader not found');
+  await assertCanTrade(q,actor,dto.recipientId);await assertTradeReady(q,actor,dto.recipientId);
+  const t=createTrade({id:uuid(),initiatorId:actor,...dto}),assets=await this.validateTradeAssets(q,t);
+  await q.query('INSERT INTO trades(id,initiator_id,recipient_id,status,version,current_revision) VALUES($1,$2,$3,$4,$5,$6)',[t.id,t.initiatorId,t.recipientId,t.status,t.version,t.revision.number]);await this.appendRevision(q,t,assets);await this.event(q,t,actor,'OFFER_SENT','New offer sent');return t;
+ })}
+ async listTrades(actor:string){return this.db.query(`SELECT t.*, rev.proposer_id, u.display_name AS counterparty_name,
+ (SELECT count(*)::int FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='offered') AS offered_count,
+ (SELECT count(*)::int FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='requested') AS requested_count,
+ (SELECT CASE WHEN bool_or(a.snapshot_price_minor<=0) THEN NULL ELSE COALESCE(sum(a.snapshot_price_minor),0)::text END FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='offered') AS offered_minor,
+ (SELECT CASE WHEN bool_or(a.snapshot_price_minor<=0) THEN NULL ELSE COALESCE(sum(a.snapshot_price_minor),0)::text END FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='requested') AS requested_minor,
+ CASE WHEN t.status IN ('SENT','COUNTERED') THEN CASE WHEN rev.proposer_id=$1 THEN 'Waiting' ELSE 'Action needed' END WHEN t.closure_requested_by IS NOT NULL THEN CASE WHEN t.closure_requested_by<>$1 OR now()>=t.closure_requested_at+interval '48 hours' THEN 'Action needed' ELSE 'Waiting' END WHEN t.status IN ('AGREED','PENDING_ON_STEAM','TRADE_PROTECTION','MISMATCH') THEN 'On Steam' ELSE 'Completed' END AS tab FROM trades t JOIN trade_revisions rev ON rev.trade_id=t.id AND rev.revision=t.current_revision JOIN users u ON u.id=CASE WHEN t.initiator_id=$1 THEN t.recipient_id ELSE t.initiator_id END WHERE t.initiator_id=$1 OR t.recipient_id=$1 ORDER BY t.updated_at DESC LIMIT 100`,[actor])}
+ async detail(actor:string,id:string){const t=await this.load(this.db,id,actor),history=await this.db.query('SELECT r.revision,r.proposer_id,a.side,a.asset_id,a.snapshot_title,a.snapshot_owner_id,a.snapshot_price_minor,a.snapshot_price_source,a.snapshot_price_observed_at,a.snapshot_wear,a.snapshot_float,a.snapshot_phase,a.snapshot_paint_seed,a.snapshot_paint_index,a.snapshot_float_source,a.snapshot_seed_source,a.snapshot_finish_source FROM trade_revisions r JOIN revision_assets a ON a.trade_id=r.trade_id AND a.revision=r.revision WHERE r.trade_id=$1 ORDER BY r.revision,a.side,a.asset_id',[id]),events=await this.db.query('SELECT id,actor_id,status,kind,created_at,payload FROM trade_events WHERE trade_id=$1 ORDER BY created_at,id',[id]);return {...t,history,events,verificationAvailable:false,closureCanFinishNow:Boolean(t.closureRequest&&(t.closureRequest.requestedBy!==actor||(await this.db.query<{ready:boolean}>("SELECT now() >= $1::timestamptz AS ready",[t.closureRequest.canFinishAt]))[0]?.ready))}}
+ async change(actor:string,id:string,kind:'revise'|'accept'|'decline'|'withdraw'|'link',expectedVersion:number,extra?:ReviseTradeDto|string){return this.db.transaction(async q=>{
+  await this.lockTradeWrites(q);
+  const old=await this.load(q,id,actor,true);let t:Trade;
+  if(kind==='revise'||kind==='accept'){const other=old.initiatorId===actor?old.recipientId:old.initiatorId;await assertCanTrade(q,actor,other);await assertTradeReady(q,actor,other);}
+  if(kind==='revise'){const d=extra as ReviseTradeDto;t=reviseTrade(old,actor,expectedVersion,d.offeredAssetIds,d.requestedAssetIds);const rows=await this.validateTradeAssets(q,t);await this.appendRevision(q,t,rows);if(old.status==='AGREED')await q.query('DELETE FROM trade_reservations WHERE trade_id=$1',[id]);}
+  else if(kind==='accept'){t=acceptTrade(old,actor,expectedVersion);const rows=await this.validateTradeAssets(q,t);for(const r of rows){const a=await q.query('INSERT INTO trade_reservations(asset_id,trade_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING asset_id',[r.id,id]);if(!a.length)fail(409,'ASSET_RESERVED','An item was reserved by another agreement')}}
+  else if(kind==='decline')t=declineTrade(old,actor,expectedVersion);
+  else if(kind==='withdraw')t=withdrawTrade(old,actor,expectedVersion);
+  else t=linkSteamOffer(old,actor,expectedVersion,String(extra));
+  const changed=await q.query(`UPDATE trades SET status=$1,version=$2,current_revision=$3,accepted_revision=$4,steam_offer_id=$5,protected_until=$6,steam_verification=$7,last_steam_observation_at=$8,steam_outcome=$9,updated_at=now() WHERE id=$10 AND version=$11 RETURNING id`,[t.status,t.version,t.revision.number,t.acceptedRevision,t.steamOfferId??null,t.protectedUntil??null,t.steamVerification??null,t.lastSteamObservationAt??null,t.steamOutcome??null,id,old.version]);if(!changed.length)fail(409,'VERSION_CONFLICT','Trade changed; reload');
+  const eventKinds={revise:'REVISION_SENT',accept:'AGREEMENT_REACHED',decline:'DECLINED_WEB',withdraw:'WITHDRAWN_WEB',link:'STEAM_OFFER_REPORTED'};
+  if(kind==='accept')await this.closeCompetingOffers(q,t);
+  await this.event(q,t,actor,eventKinds[kind],kind==='link'?'Steam offer reported by participant — not verified':kind==='accept'?'Both players accepted the same revision':kind==='revise'?'New revision requires acceptance':kind==='decline'?'Offer declined in SkinTandem':'Offer withdrawn in SkinTandem');return t;
+ })}
+ /** Invalidate current inventory and fence responses that began before the trade outcome.
+  * Called only under the trade write gate. Never infer ownership or Steam outcome.
+  * RATE_LIMITED is retained so closure cannot evade upstream backoff.
+  */
+ private async invalidateTradeInventory(q:SQL,t:Trade,realOnly:boolean){
+  const ids=[...t.revision.offeredAssetIds,...t.revision.requestedAssetIds];
+  await q.query("UPDATE steam_inventory_sync SET last_result=CASE WHEN last_result='RATE_LIMITED' THEN last_result ELSE 'REFRESH_REQUIRED' END,attempt_id=NULL,lease_until=NULL WHERE user_id=ANY($1::text[])",[[t.initiatorId,t.recipientId]]);
+  await q.query("UPDATE inventory_items SET tradable=false,listed=false WHERE id=ANY($1::text[])"+(realOnly?" AND source='steam'":""),[ids]);
+  await q.query("UPDATE listings SET status='closed' WHERE asset_id IN (SELECT id FROM inventory_items WHERE id=ANY($1::text[])"+(realOnly?" AND source='steam'":"")+")",[ids]);
+ }
+ /** Participant-only local closure, no Steam result or reputation signal. */
+ async changeClosure(actor:string,id:string,kind:'request'|'withdraw'|'confirm',expectedVersion:number,attested=false){
+  if(kind!=='withdraw'&&attested!==true)fail(422,'CLOSURE_ATTESTATION_REQUIRED','Check Steam and confirm that no offer for this agreement remains open.');
+  return this.db.transaction(async q=>{
+   await this.lockTradeWrites(q);
+   const old=await this.load(q,id,actor,true);
+   const [clock]=await q.query<{clock:Date}>('SELECT clock_timestamp() AS clock');
+   const now=new Date(clock!.clock).toISOString();
+   const t=kind==='request'?requestUnverifiedClosure(old,actor,expectedVersion,now):kind==='withdraw'?withdrawUnverifiedClosure(old,actor,expectedVersion):confirmUnverifiedClosure(old,actor,expectedVersion,now);
+   const changed=await q.query('UPDATE trades SET status=$1,version=$2,closure_requested_by=$3,closure_requested_at=$4,updated_at=now() WHERE id=$5 AND version=$6 RETURNING id',[t.status,t.version,t.closureRequest?.requestedBy??null,t.closureRequest?.requestedAt??null,id,old.version]);
+   if(!changed.length)fail(409,'VERSION_CONFLICT','Trade changed; reload');
+   if(kind==='confirm'){
+    // Demo items are fictional and may be offered again; actual items must be resynced.
+    await this.invalidateTradeInventory(q,t,true);
+    await q.query('DELETE FROM trade_reservations WHERE trade_id=$1',[id]);
+   }
+   const eventKind=kind==='request'?'CLOSURE_REQUESTED':kind==='withdraw'?'CLOSURE_WITHDRAWN':old.closureRequest?.requestedBy===actor?'CLOSED_UNVERIFIED_AFTER_WAIT':'CLOSED_UNVERIFIED_BY_BOTH';
+   const message=kind==='request'?'A trader requested closure in SkinTandem. Check Steam before confirming.':kind==='withdraw'?'Closure request withdrawn. The agreement remains active.':'Agreement closed in SkinTandem only. Steam result unverified; sync inventory before trading again.';
+   await this.event(q,t,actor,eventKind,message,{source:'USER_REPORTED',confirmedNoOpenOffer:kind==='withdraw'?null:true,closureRequestedBy:(t.closureRequest??old.closureRequest)?.requestedBy??null,closureRequestedAt:(t.closureRequest??old.closureRequest)?.requestedAt??null});
+   return t;
+  });
+ }
+ /**
+  * INTERNAL ONLY: called after an authorized server-side adapter has resolved
+  * external Steam IDs and original asset IDs to immutable platform IDs.
+  * Never expose this to HTTP clients or use a user report as authorization.
+  * No live producer exists in this MVP. The integration gate remains closed.
+  */
+ async reconcileTrustedSteamObservation(id:string,observation:SteamObservation){
+  if(observation.source!=='AUTHORIZED_SOURCE')return {applied:false};
+  return this.db.transaction(async q=>{
+   await this.lockTradeWrites(q);
+   const [trade]=await q.query('SELECT initiator_id FROM trades WHERE id=$1 FOR UPDATE',[id]);if(!trade)return {applied:false};
+   const old=await this.load(q,id,String(trade.initiator_id),true);
+   const t=applySteamObservation(old,old.version,observation);if(t===old)return {applied:false};
+   await q.query(`UPDATE trades SET status=$1,version=$2,steam_verification=$3,last_steam_observation_at=$4,steam_outcome=$5,protected_until=$6,closure_requested_by=NULL,closure_requested_at=NULL,updated_at=now() WHERE id=$7 AND version=$8`,[t.status,t.version,t.steamVerification,t.lastSteamObservationAt,t.steamOutcome??null,t.protectedUntil??null,id,old.version]);
+   // A transfer invalidates the old ownership snapshot. Until a fresh authorized
+   // inventory sync, never publish these assets under their former owners again.
+   if(t.status==='TRADE_PROTECTION')await this.invalidateTradeInventory(q,t,false);
+   if(['DECLINED','WITHDRAWN','EXPIRED','FINAL','REVERSED'].includes(t.status)){
+    // Even a declined offer does not prove inventory is fresh.
+    await this.invalidateTradeInventory(q,t,false);
+    await q.query('DELETE FROM trade_reservations WHERE trade_id=$1',[id]);
+   }
+   const messages:Partial<Record<TradeStatus,[string,string]>>={
+    DECLINED:['STEAM_DECLINED','Offer declined on Steam'],
+    WITHDRAWN:['STEAM_CANCELED','Offer canceled on Steam'],
+    EXPIRED:['STEAM_EXPIRED','Offer expired on Steam'],
+    MISMATCH:['STEAM_MISMATCH','Steam offer does not match the agreed items'],
+    TRADE_PROTECTION:['STEAM_COMPLETED','Exchange verified; trade protection active'],
+    FINAL:['STEAM_FINAL','Exchange verified as final'],
+    REVERSED:['STEAM_REVERSED','Exchange reversed on Steam; initiator not established'],
+   };
+   const [kind,message]=messages[t.status]??['STEAM_OFFER_VERIFIED','Steam offer verified as pending'];
+   await this.event(q,t,null,kind,message);
+   return {applied:true,trade:t};
+  });
+ }
+ async messages(actor:string,id:string){await this.load(this.db,id,actor);return this.db.query("SELECT id,sender_id,CASE WHEN moderation_status='HIDDEN' THEN NULL ELSE body END AS body,moderation_status='HIDDEN' AS hidden,created_at FROM messages WHERE trade_id=$1 ORDER BY created_at,id LIMIT 100",[id])}
+ async message(actor:string,id:string,body:string){return this.db.transaction(async q=>{const t=await this.load(q,id,actor,true);await assertCanTrade(q,actor);assertParticipant(t,actor);const [row]=await q.query('INSERT INTO messages(id,trade_id,sender_id,body) VALUES($1,$2,$3,$4) RETURNING id,sender_id,body,false AS hidden,created_at',[uuid(),id,actor,body]);return row})}
+ async notifications(actor:string){return this.db.query('SELECT id,trade_id,kind,message,created_at,read_at FROM notifications WHERE user_id=$1 ORDER BY created_at DESC,id LIMIT 100',[actor])}
+ async markRead(actor:string,id:string){const [row]=await this.db.query('UPDATE notifications SET read_at=COALESCE(read_at,now()) WHERE id=$1 AND user_id=$2 RETURNING id,read_at',[id,actor]);if(!row)fail(404,'NOT_FOUND','Notification not found');return row}
+}

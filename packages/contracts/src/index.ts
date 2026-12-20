@@ -1,0 +1,82 @@
+import { z } from 'zod';
+
+// All monetary values are integer EUR cents. String identifiers preserve Steam uint64 IDs.
+export const Id = z.string().min(1).max(100).regex(/^[A-Za-z0-9_-]+$/);
+export const AssetIds = z.array(Id).min(1).max(20).refine(ids => new Set(ids).size === ids.length, 'Duplicate asset ID');
+export const Category = z.enum(['knife','glove','rifle','pistol','sniper','other']);
+export const RevisionInput = z.object({ offeredAssetIds:AssetIds, requestedAssetIds:AssetIds }).strict();
+export const CreateTradeInput = RevisionInput.extend({ recipientId:Id }).strict();
+export const ExpectedVersion = z.object({ expectedVersion:z.number().int().positive() }).strict();
+export const ReviseTradeInput = RevisionInput.extend({ expectedVersion:z.number().int().positive() }).strict();
+export const UnverifiedClosureInput = ExpectedVersion.extend({confirmedNoOpenOffer:z.literal(true)}).strict();
+export const LinkOfferInput = ExpectedVersion.extend({offerId:z.string().regex(/^[1-9][0-9]{0,19}$/)}).strict();
+export const MessageInput = z.object({body:z.string().trim().min(1).max(500)}).strict();
+export const ListingInput = z.object({assetId:Id,wants:z.discriminatedUnion('kind',[
+ z.object({kind:z.literal('open')}).strict(),
+ z.object({kind:z.literal('category'),category:Category}).strict(),
+ z.object({kind:z.literal('item'),title:z.string().trim().min(2).max(160)}).strict(),
+ z.object({kind:z.literal('range'),minMinor:z.number().int().nonnegative(),maxMinor:z.number().int().positive()}).strict()
+])}).strict().superRefine((v,ctx)=>{if(v.wants.kind==='range'&&v.wants.maxMinor<v.wants.minMinor)ctx.addIssue({code:'custom',path:['wants','maxMinor'],message:'Maximum must be at least minimum'})});
+const wearLimits={FN:[0,.07],MW:[.07,.15],FT:[.15,.38],WW:[.38,.45],BS:[.45,1]} as const;
+export const RequestInput = z.object({target:z.discriminatedUnion('kind',[
+ z.object({kind:z.literal('any')}).strict(),z.object({kind:z.literal('category'),category:Category}).strict(),z.object({kind:z.literal('skin'),title:z.string().trim().min(2).max(160)}).strict()
+]), offeredAssetIds:AssetIds, wear:z.enum(['FN','MW','FT','WW','BS']).nullable().default(null), phase:z.string().min(1).max(40).nullable().default(null),maxFloat:z.number().min(0).max(1).optional(),tolerance:z.number().int().min(0).max(100).default(10)}).strict()
+ .transform(v=>({...v,maxFloat:v.maxFloat??(v.wear?wearLimits[v.wear][1]:1)}))
+ .superRefine((v,ctx)=>{
+  // The wear predicate still filters exact conditions, so accepting the common
+  // inclusive maximum (e.g. FN <= 0.07) cannot leak an item from the next wear.
+  if(v.wear&&(v.maxFloat<wearLimits[v.wear][0]||v.maxFloat>wearLimits[v.wear][1]))ctx.addIssue({code:'custom',path:['maxFloat'],message:'Float and condition must agree'});
+  if(v.phase&&(v.target.kind!=='skin'||!/\|\s*(?:Gamma )?Doppler$/i.test(v.target.title)))ctx.addIssue({code:'custom',path:['phase'],message:'Select a specific Doppler skin for phase filtering'});
+  if(v.phase&&v.target.kind==='skin'){const phases=['Phase 1','Phase 2','Phase 3','Phase 4',...(/\|\s*Gamma Doppler$/i.test(v.target.title)?['Emerald']:['Ruby','Sapphire','Black Pearl'])];if(!phases.includes(v.phase))ctx.addIssue({code:'custom',path:['phase'],message:'Unsupported phase for skin'})}
+ });
+export type CreateTradeDto=z.infer<typeof CreateTradeInput>;
+export type ReviseTradeDto=z.infer<typeof ReviseTradeInput>;
+export type ListingDto=z.infer<typeof ListingInput>;
+export type RequestDto=z.infer<typeof RequestInput>;
+
+// Moderation (0.5). Reports and disputes are claims for human review, never Steam evidence.
+const ModerationText = z.string().trim().min(1).max(1000);
+export const ReportReason = z.enum(['SCAM_ATTEMPT','PHISHING_LINK','IMPERSONATION','HARASSMENT','SPAM','MISLEADING_LISTING','OTHER']);
+export const ReportInput = z.object({
+ targetKind:z.enum(['USER','MESSAGE','LISTING']),
+ targetId:Id,
+ reason:ReportReason,
+ note:ModerationText.optional(),
+}).strict().superRefine((v,ctx)=>{if(v.reason==='OTHER'&&!v.note)ctx.addIssue({code:'custom',path:['note'],message:'Describe the problem'})});
+export const DisputeInput = z.object({
+ reason:z.enum(['ITEMS_NOT_RECEIVED','WRONG_ITEMS','TRADE_REVERSED','COUNTERPARTY_UNRESPONSIVE','OTHER']),
+ note:ModerationText,
+}).strict();
+export const ResolveReportInput = z.object({
+ decision:z.enum(['ACTIONED','DISMISSED']),
+ note:ModerationText,
+ hideMessage:z.boolean().default(false),
+}).strict().superRefine((v,ctx)=>{if(v.hideMessage&&v.decision!=='ACTIONED')ctx.addIssue({code:'custom',path:['hideMessage'],message:'Only an actioned report can hide a message'})});
+export const ResolveDisputeInput = z.object({decision:z.enum(['RESOLVED','DISMISSED']),note:ModerationText}).strict();
+export type ReportDto=z.infer<typeof ReportInput>;
+export type DisputeDto=z.infer<typeof DisputeInput>;
+export type ResolveReportDto=z.infer<typeof ResolveReportInput>;
+export type ResolveDisputeDto=z.infer<typeof ResolveDisputeInput>;
+
+// Sanctions (0.6). The moderator chooses; restrictions are always temporary (1–90 days).
+export const SanctionInput = z.object({
+ userId:Id,
+ kind:z.enum(['WARNING','LISTING_REMOVED','RESTRICTED']),
+ note:ModerationText,
+ days:z.number().int().min(1).max(90).optional(),
+ listingId:Id.optional(),
+ reportId:Id.optional(),
+ disputeId:Id.optional(),
+}).strict().superRefine((v,ctx)=>{
+ if(v.kind==='RESTRICTED'&&v.days===undefined)ctx.addIssue({code:'custom',path:['days'],message:'Choose 1 to 90 days'});
+ if(v.kind!=='RESTRICTED'&&v.days!==undefined)ctx.addIssue({code:'custom',path:['days'],message:'Only restrictions have a duration'});
+ if((v.kind==='LISTING_REMOVED')!==(v.listingId!==undefined))ctx.addIssue({code:'custom',path:['listingId'],message:'A listing is required only to remove a listing'});
+ if(v.reportId&&v.disputeId)ctx.addIssue({code:'custom',path:['disputeId'],message:'Link a report or a dispute, not both'});
+});
+export const NoteInput = z.object({note:ModerationText}).strict();
+export const ResolveAppealInput = z.object({decision:z.enum(['UPHELD','REVOKED']),note:ModerationText}).strict();
+export type SanctionDto=z.infer<typeof SanctionInput>;
+export type ResolveAppealDto=z.infer<typeof ResolveAppealInput>;
+
+// Steam trading setup (0.8). Shape is validated by steam-adapter's parseTradeUrl; this only bounds input.
+export const TradeUrlInput = z.object({url:z.string().trim().min(1).max(200)}).strict();

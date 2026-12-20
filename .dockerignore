@@ -1,0 +1,12 @@
+**/node_modules
+**/.next
+build
+.local-db
+.git
+infra/deploy/.env.production
+*.tsbuildinfo
+.env
+.env.*
+**/.env
+**/.env.*
+infra/deploy/.staging

@@ -1,0 +1,86 @@
+'use client';
+import {useCallback,useEffect,useState} from 'react';
+import {type Api,type ModerationQueue,type QueueReport,type QueueDispute,type DisputeCase,type SanctionsOverview,money,nameOf,rememberName} from '../api-types';
+import {REPORT_REASONS,DISPUTE_REASONS,SANCTION_LABELS,SanctionDialog} from './ModerationDialogs';
+
+const when=(v:string)=>new Date(v).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+const kindLabel:Record<string,string>={USER:'Trader',MESSAGE:'Chat message',LISTING:'Listing'};
+
+function Decision({options,allowHide,canResolve,busy,onSubmit,blockedReason='This case involves you. Another moderator must review it.',noteLabel='Decision note (kept in the audit log; for disputes it is sent to both traders)'}:{options:[string,string][];allowHide?:boolean;canResolve:boolean;busy:boolean;onSubmit:(decision:string,note:string,hide:boolean)=>void;blockedReason?:string;noteLabel?:string}){
+ const [note,setNote]=useState(''),[hide,setHide]=useState(false);
+ if(!canResolve)return <p className="small muted conflict-note">{blockedReason}</p>;
+ return <div className="decision">
+  <label className="field">{noteLabel}<textarea rows={2} maxLength={1000} value={note} onChange={e=>setNote(e.target.value)}/></label>
+  {allowHide&&<label className="switchrow"><input type="checkbox" checked={hide} onChange={e=>setHide(e.target.checked)}/> Hide this message from the chat</label>}
+  <div className="decision-actions">{options.map(([value,label],i)=><button key={value} className={'btn sm '+(i===0?'primary':'outline')} disabled={busy||!note.trim()||(hide&&i!==0)} onClick={()=>onSubmit(value,note.trim(),hide&&i===0)}>{label}</button>)}</div>
+ </div>;
+}
+
+function ReportCard({r,busy,onResolve,onSanction}:{r:QueueReport;busy:boolean;onResolve:(id:string,decision:string,note:string,hide:boolean)=>void;onSanction:(r:QueueReport)=>void}){
+ return <article className="panel mod-card"><div className="mod-card-head"><span className="status warning">{REPORT_REASONS[r.reason]||r.reason}</span><small>{kindLabel[r.target_kind]} · {when(r.created_at)}{r.open_reports_on_target>1?` · ${r.open_reports_on_target} open reports on this`:''}</small></div>
+  <p><strong>{r.subject_name}</strong> reported by {r.reporter_name}</p>
+  {r.target_kind==='MESSAGE'&&<blockquote className={'mod-quote'+(r.message_status==='HIDDEN'?' hidden':'')}>{r.message_body}{r.message_status==='HIDDEN'&&<small> (already hidden)</small>}</blockquote>}
+  {r.target_kind==='LISTING'&&<p className="small">Listing: {r.listing_title||'no longer active'}</p>}
+  {r.note&&<p className="small">Reporter: “{r.note}”</p>}
+  {r.canResolve&&<div><button className="btn sm outline" onClick={()=>onSanction(r)}>Sanction {r.subject_name}</button></div>}
+  <Decision options={[['ACTIONED','Take action'],['DISMISSED','Dismiss']]} allowHide={r.target_kind==='MESSAGE'&&r.message_status!=='HIDDEN'} canResolve={r.canResolve} busy={busy} onSubmit={(d,n,h)=>onResolve(r.id,d,n,h)}/>
+ </article>;
+}
+
+function DisputeCaseView({api,id,onBack,onDone,onFlash}:{api:Api;id:string;onBack:()=>void;onDone:()=>void;onFlash:(m:string)=>void}){
+ const [sanctioning,setSanctioning]=useState<string|null>(null),[c,setC]=useState<DisputeCase|null>(null),[err,setErr]=useState(''),[busy,setBusy]=useState(false);
+ useEffect(()=>{let live=true;api<DisputeCase>('/admin/disputes/'+id).then(x=>{rememberName(x.trade.initiator_id,x.trade.initiator_name);rememberName(x.trade.recipient_id,x.trade.recipient_name);if(live)setC(x)}).catch(e=>{if(live)setErr(e instanceof Error?e.message:'Case unavailable')});return()=>{live=false}},[api,id]);
+ async function resolve(decision:string,note:string){setBusy(true);setErr('');try{await api(`/admin/disputes/${id}/resolve`,'POST',{decision,note});onDone()}catch(e){setErr(e instanceof Error?e.message:'Resolution failed')}finally{setBusy(false)}}
+ if(!c)return <>{err?<div className="safety-notice" role="alert">{err}</div>:<div className="empty">Loading case…</div>}</>;
+ const side=(owner:string)=>c.items.filter(i=>i.snapshot_owner_id===owner);
+ return <><div className="breadcrumb"><button onClick={onBack}>← Moderation</button><span> / Dispute</span></div>
+  <div className="pagehead"><div><h1>Dispute</h1><p>{nameOf(c.trade.initiator_id)} ↔ {nameOf(c.trade.recipient_id)} · opened by {nameOf(c.dispute.opened_by)} · {DISPUTE_REASONS[c.dispute.reason]||c.dispute.reason}</p></div></div>
+  {err&&<div className="safety-notice" role="alert">{err}</div>}
+  <section className="panel panelbody mod-case">
+   <p>“{c.dispute.note}”</p>
+   <p className="small">Trade status <strong>{c.trade.status}</strong> · Steam {c.trade.steam_verification==='VERIFIED'?'verified by an authorized source':c.trade.steam_verification==='REPORTED'?'offer ID reported by a user (unverified)':'not linked'}{c.trade.steam_offer_id?` · offer ${c.trade.steam_offer_id}`:''}</p>
+   <div className="mod-sides">{[c.trade.initiator_id,c.trade.recipient_id].map(owner=><div key={owner}><h3>{nameOf(owner)} gives</h3>{side(owner).map(i=><p key={i.asset_id} className="small">{i.snapshot_title} · {money(i.snapshot_price_minor)} est.</p>)}</div>)}</div>
+   <h3>Chat ({c.messages.length})</h3>
+   <div className="mod-chat">{c.messages.length?c.messages.map(m=><p key={m.id} className={m.moderation_status==='HIDDEN'?'hidden':''}><small>{nameOf(m.sender_id)} · {when(m.created_at)}{m.moderation_status==='HIDDEN'?' · hidden':''}</small>{m.body}</p>):<p className="small muted">No messages.</p>}</div>
+   {c.canResolve&&<div className="decision-actions">{[c.trade.initiator_id,c.trade.recipient_id].map(u=><button key={u} className="btn sm outline" onClick={()=>setSanctioning(u)}>Sanction {nameOf(u)}</button>)}</div>}
+   {sanctioning&&<SanctionDialog api={api} userId={sanctioning} userName={nameOf(sanctioning)} disputeId={id} onClose={()=>setSanctioning(null)} onDone={msg=>{setSanctioning(null);onFlash(msg)}}/>}
+   {c.dispute.status==='OPEN'?<Decision options={[['RESOLVED','Resolve'],['DISMISSED','Dismiss']]} canResolve={c.canResolve} busy={busy} onSubmit={(d,n)=>void resolve(d,n)}/>:<p className="small">Closed: {c.dispute.resolution_note}</p>}
+   <p className="small muted">Closing a dispute never changes the trade, Steam verification or reputation. Both traders receive the decision note.</p>
+  </section></>;
+}
+
+function SanctionsView({api,onFlash}:{api:Api;onFlash:(m:string)=>void}){
+ const [o,setO]=useState<SanctionsOverview|null>(null),[err,setErr]=useState(''),[busy,setBusy]=useState(false);
+ const load=useCallback(async()=>{try{setO(await api<SanctionsOverview>('/admin/sanctions'));setErr('')}catch(e){setErr(e instanceof Error?e.message:'Unavailable')}},[api]);
+ useEffect(()=>{void load()},[load]);
+ async function act(path:string,body:unknown,msg:string){setBusy(true);setErr('');try{await api(path,'POST',body);onFlash(msg);await load()}catch(e){setErr(e instanceof Error?e.message:'Action failed')}finally{setBusy(false)}}
+ if(!o)return <>{err?<div className="safety-notice" role="alert">{err}</div>:<div className="empty">Loading…</div>}</>;
+ return <>{err&&<div className="safety-notice" role="alert">{err}</div>}
+  <h2 className="mod-section">Open appeals ({o.appeals.length})</h2>
+  {o.appeals.length?<div className="mod-list">{o.appeals.map(a=><article key={a.id} className="panel mod-card"><div className="mod-card-head"><span className="status warning">{SANCTION_LABELS[a.kind]}</span><small>appealed {when(a.created_at)}</small></div>
+   <p><strong>{a.user_name}</strong> · issued by {a.issued_by_name}{a.ends_at?` · until ${when(a.ends_at)}`:''}</p><p className="small">Sanction: “{a.sanction_note}”</p><p className="small">Appeal: “{a.note}”</p>
+   <Decision options={[['REVOKED','Lift sanction'],['UPHELD','Keep sanction']]} canResolve={a.canResolve} busy={busy} blockedReason="You issued this sanction. Another moderator must decide the appeal." noteLabel="Decision note (sent to the trader; kept in the audit log)" onSubmit={(d,n)=>void act(`/admin/appeals/${a.id}/resolve`,{decision:d,note:n},d==='REVOKED'?'Appeal accepted. Sanction lifted.':'Appeal reviewed. Sanction kept.')}/>
+  </article>)}</div>:<div className="empty compact">No open appeals.</div>}
+  <h2 className="mod-section">Active sanctions ({o.sanctions.length})</h2>
+  {o.sanctions.length?<div className="mod-list">{o.sanctions.map(s=><article key={s.id} className="panel mod-card"><div className="mod-card-head"><span className="status warning">{SANCTION_LABELS[s.kind]}</span><small>{when(s.created_at)}{s.ends_at?` → ${when(s.ends_at)}`:''}</small></div>
+   <p><strong>{s.user_name}</strong> · issued by {s.issued_by_name}</p><p className="small">“{s.note}”</p>
+   <Decision options={[['REVOKE','Revoke']]} canResolve={s.canRevoke} busy={busy} blockedReason={s.appeal_open?'An appeal is open. Decide the appeal instead.':'This sanction is on your account. Another moderator must review it.'} noteLabel="Reason for revoking (sent to the trader)" onSubmit={(_d,n)=>void act(`/admin/sanctions/${s.id}/revoke`,{note:n},'Sanction revoked.')}/>
+  </article>)}</div>:<div className="empty compact">No active sanctions.</div>}
+ </>;
+}
+
+export default function Moderation({api}:{api:Api}){
+ const [q,setQ]=useState<ModerationQueue|null>(null),[err,setErr]=useState(''),[busy,setBusy]=useState(false),[view,setView]=useState<'reports'|'disputes'|'sanctions'>('reports'),[sanctioning,setSanctioning]=useState<QueueReport|null>(null),[caseId,setCaseId]=useState<string|null>(null),[flash,setFlash]=useState('');
+ const load=useCallback(async()=>{try{const queue=await api<ModerationQueue>('/admin/queue');queue.reports.forEach(r=>{rememberName(r.reporter_id,r.reporter_name);rememberName(r.subject_user_id,r.subject_name)});queue.disputes.forEach(d=>{rememberName(d.initiator_id,d.initiator_name);rememberName(d.recipient_id,d.recipient_name);rememberName(d.opened_by,d.opened_by_name)});setQ(queue);setErr('')}catch(e){setErr(e instanceof Error?e.message:'Queue unavailable')}},[api]);
+ useEffect(()=>{void load()},[load]);
+ async function resolveReport(id:string,decision:string,note:string,hideMessage:boolean){setBusy(true);setErr('');try{const r=await api<{resolvedReports:number;messageHidden:boolean}>(`/admin/reports/${id}/resolve`,'POST',{decision,note,hideMessage});setFlash(`${r.resolvedReports} ${r.resolvedReports===1?'report':'reports'} closed${r.messageHidden?' · message hidden':''}.`);await load()}catch(e){setErr(e instanceof Error?e.message:'Resolution failed')}finally{setBusy(false)}}
+ if(caseId)return <DisputeCaseView api={api} id={caseId} onBack={()=>setCaseId(null)} onFlash={setFlash} onDone={()=>{setCaseId(null);setFlash('Dispute closed. Both traders were notified.');void load()}}/>;
+ return <><div className="pagehead"><div><h1>Moderation</h1><p>Reports and disputes are claims to review, not Steam evidence. Decisions are logged.</p></div><button className="btn outline" onClick={()=>void load()}>Refresh</button></div>
+  {err&&<div className="safety-notice" role="alert">{err}</div>}
+  {flash&&<div className="mod-flash" role="status">{flash}</div>}
+  <div className="segment trade-tabs" role="tablist" aria-label="Moderation queue"><button role="tab" aria-selected={view==='reports'} className={view==='reports'?'active':''} onClick={()=>setView('reports')}>Reports <span>{q?.reports.length??0}</span></button><button role="tab" aria-selected={view==='disputes'} className={view==='disputes'?'active':''} onClick={()=>setView('disputes')}>Disputes <span>{q?.disputes.length??0}</span></button><button role="tab" aria-selected={view==='sanctions'} className={view==='sanctions'?'active':''} onClick={()=>setView('sanctions')}>Sanctions</button></div>
+  {sanctioning&&<SanctionDialog api={api} userId={sanctioning.subject_user_id} userName={sanctioning.subject_name} reportId={sanctioning.id} listingId={sanctioning.target_kind==='LISTING'&&sanctioning.listing_title?sanctioning.target_id:undefined} listingTitle={sanctioning.listing_title} onClose={()=>setSanctioning(null)} onDone={msg=>{setSanctioning(null);setFlash(msg+' The report was closed as actioned.');void load()}}/>}
+  {view==='sanctions'?<SanctionsView api={api} onFlash={setFlash}/>:!q?<div className="empty">Loading queue…</div>:view==='reports'?(q.reports.length?<div className="mod-list">{q.reports.map(r=><ReportCard key={r.id} r={r} busy={busy} onResolve={(id,d,n,h)=>void resolveReport(id,d,n,h)} onSanction={setSanctioning}/>)}</div>:<div className="empty"><h2>No open reports</h2></div>)
+   :(q.disputes.length?<div className="mod-list">{q.disputes.map((d:QueueDispute)=><button key={d.id} className="panel mod-card mod-dispute-row" onClick={()=>setCaseId(d.id)}><div className="mod-card-head"><span className="status warning">{DISPUTE_REASONS[d.reason]||d.reason}</span><small>{when(d.created_at)}</small></div><p><strong>{nameOf(d.initiator_id)} ↔ {nameOf(d.recipient_id)}</strong> · opened by {d.opened_by_name} · trade {d.trade_status}</p><p className="small">“{d.note}”</p><span className="textbtn">Open case ›</span></button>)}</div>:<div className="empty"><h2>No open disputes</h2></div>)}
+ </>;
+}

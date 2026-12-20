@@ -1,0 +1,9 @@
+-- First accepted agreement wins; competing still-open offers close as SUPERSEDED.
+ALTER TABLE trades DROP CONSTRAINT trades_status_check;
+ALTER TABLE trades ADD CONSTRAINT trades_status_check CHECK (status IN (
+ 'SENT','COUNTERED','AGREED','PENDING_ON_STEAM','TRADE_PROTECTION','FINAL',
+ 'WITHDRAWN','DECLINED','EXPIRED','REVERSED','MISMATCH','CLOSED_UNVERIFIED','SUPERSEDED'));
+ALTER TABLE trade_events DROP CONSTRAINT trade_events_status_check;
+ALTER TABLE trade_events ADD CONSTRAINT trade_events_status_check CHECK (status IN (
+ 'SENT','COUNTERED','AGREED','PENDING_ON_STEAM','TRADE_PROTECTION','FINAL',
+ 'WITHDRAWN','DECLINED','EXPIRED','REVERSED','MISMATCH','CLOSED_UNVERIFIED','SUPERSEDED'));

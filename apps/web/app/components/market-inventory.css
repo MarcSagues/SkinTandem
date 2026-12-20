@@ -1,0 +1,61 @@
+/* Integration-specific controls, keeping the approved SkinTandem visual language. */
+.market-content{min-width:0}
+.market-page .category-rail{grid-template-columns:repeat(7,minmax(0,1fr))}
+.market-page .category{gap:4px;padding-inline:5px}
+.market-page .category img{width:43px}
+.market-page .mobile-filter-footer{display:none}
+.market-page .market-toolbar .sort{max-width:180px}
+.market-page .filtertag .icon,.market-page .want-match .icon{width:13px;height:13px}
+.market-page .viewgroup button{display:inline-grid;place-items:center}
+.skin-visual-button{width:100%;text-align:left}
+.skin-title-button{width:100%;text-align:left}
+.skin-title-button:hover{color:var(--accent)}
+.skin-image-empty{display:grid;place-items:center;text-align:center;padding:8px;font-size:12px;color:var(--soft)}
+.mt-field{margin-top:13px}
+.market-inventories{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:13px}
+.mi-trader-total{display:flex;justify-content:space-between;align-items:center;gap:7px}
+.mi-trader-total strong{font-family:var(--display);font-size:23px}
+.mi-inv-card-actions{flex-wrap:wrap}
+.mi-listing-actions{display:flex;gap:4px}
+.mi-listing-actions .btn.sm{min-height:33px;padding:5px 8px;font-size:12px}
+.inventory-toolbar .segment small{display:inline;font-size:12px;color:var(--soft);margin-left:2px}
+.inventory-toolbar .sort{max-width:180px}
+.mi-feedback{padding:10px 12px;border-left:2px solid currentColor;background:var(--surface-2);margin-bottom:12px;font-size:14px}
+.mi-listing-preview{display:flex;gap:14px;align-items:center;background:var(--surface-2);padding:10px}
+.mi-listing-preview .price{margin:8px 0}
+.mi-preview-visual{flex:0 0 108px;min-width:0}
+.mi-preview-visual .itemvisual{height:83px;padding:15px 4px 3px}
+.mi-preview-visual .itemvisual .wear{font-size:10px}
+.mi-preview-visual .visual-meta{top:3px;left:5px}
+.mi-listing-form{display:grid;gap:15px}
+.mi-wants-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mi-wants-choice{display:flex;align-items:center;gap:10px;border:1px solid var(--border-light);padding:10px;cursor:pointer;background:var(--surface-2)}
+.mi-wants-choice.selected{border-color:var(--accent);background:#352c1e}
+.mi-wants-choice input{flex:none}
+.mi-wants-choice span{min-width:0}
+.mi-wants-choice small{display:block;font-size:11px;margin-top:3px}
+.mi-listing-form .rangefields{gap:10px}
+.mi-listing-form .mi-feedback{margin:0}
+@media(max-width:1000px){.market-page .category-rail{display:flex}.market-page .category{padding-inline:9px}}
+@media(max-width:700px){
+ .market-page .mobile-filter-footer{display:block}
+ .market-page .category{padding-inline:12px}
+ .market-page .market-toolbar .sort{max-width:128px;min-width:118px;padding-left:10px;padding-right:26px;background-position:right 8px center}
+ .market-page .market-toolbar .segment button{padding-inline:8px}
+ .market-page .quick-available{white-space:normal}
+ .market-inventories{grid-template-columns:1fr}
+ .inventory-toolbar .segment{flex:1;min-width:0}
+ .inventory-toolbar .segment button{padding:7px 5px}
+ .inventory-toolbar .sort{max-width:123px;min-width:85px}
+ .mi-inv-card-actions .mi-listing-actions{width:100%}
+ .mi-inv-card-actions .mi-listing-actions button{flex:1}
+ .mi-wants-choice{padding:8px;gap:6px}
+ .mi-listing-preview{gap:8px}
+ .mi-preview-visual{flex-basis:88px}
+}
+/* Steam inventory sync (0.10) */
+.sync-panel{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;margin-bottom:16px}
+.sync-panel>div:first-child{display:grid;gap:3px}
+.sync-panel small{color:var(--muted);font-size:12px}
+.sync-panel .mi-feedback{flex-basis:100%;margin:0}
+.no-price{color:var(--muted);font-size:13px;font-weight:500}

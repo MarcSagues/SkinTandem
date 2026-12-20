@@ -1,0 +1,55 @@
+'use client';
+import {useCallback,useEffect,useState} from 'react';
+import {type Api,type TradingSetupStatus,type Handoff} from '../api-types';
+
+const STEAM_PRIVACY_URL='https://steamcommunity.com/my/tradeoffers/privacy';
+
+/** Steam trading setup: Trade URL (offers without being Steam friends) + inventory visibility. */
+export function TradingSetupPanel({api,onChanged}:{api:Api;onChanged?:()=>void}){
+ const [s,setS]=useState<TradingSetupStatus|null>(null),[url,setUrl]=useState(''),[busy,setBusy]=useState(false),[err,setErr]=useState(''),[ok,setOk]=useState('');
+ const load=useCallback(async()=>{try{setS(await api<TradingSetupStatus>('/me/trading-setup'));setErr('')}catch(e){setErr(e instanceof Error?e.message:'Unavailable')}},[api]);
+ useEffect(()=>{void load()},[load]);
+ async function save(){setBusy(true);setErr('');setOk('');try{await api('/me/trading-setup/trade-url','PUT',{url});setUrl('');setOk('Trade URL saved.');await load();onChanged?.()}catch(e){setErr(e instanceof Error?e.message:'Could not save')}finally{setBusy(false)}}
+ async function remove(){setBusy(true);setErr('');setOk('');try{await api('/me/trading-setup/trade-url','DELETE');setOk('Trade URL removed. You cannot list or trade until you add one.');await load();onChanged?.()}catch(e){setErr(e instanceof Error?e.message:'Could not remove')}finally{setBusy(false)}}
+ if(!s)return err?<div className="safety-notice" role="alert">{err}</div>:<p>Loading…</p>;
+ const t=s.tradeUrl;
+ return <div className="trading-setup">
+  <section className="setup-step"><div className="setup-step-head"><h3>1. Steam Trade URL</h3><span className={'status '+(t.configured?'success':'warning')}>{t.configured?'Saved':'Required'}</span></div>
+   <p className="small">Lets the other trader send you an offer on Steam without being Steam friends. Required to list skins, post requests and trade.</p>
+   {t.configured&&<p className="small mono setup-masked">{t.maskedUrl}</p>}
+   {t.configured&&<p className="small">{t.boundToVerifiedSteam?'Linked to your verified Steam account.':'Not linked to a verified Steam account (demo). It is never shown to anyone.'}</p>}
+   <ol className="small setup-howto"><li>Open <a href={STEAM_PRIVACY_URL} target="_blank" rel="noopener noreferrer">Steam › Trade Offers › Who can send me Trade Offers?</a></li><li>Under “Third-Party Sites”, copy the full Trade URL (with <span className="mono">partner=</span> and <span className="mono">token=</span>).</li><li>Paste it here. Only the trader who sends you an agreed offer receives it. Never post it in chat.</li></ol>
+   <label className="field">{t.configured?'Replace Trade URL':'Trade URL'}<input className="input mono" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://steamcommunity.com/tradeoffer/new/?partner=…&token=…" autoComplete="off" spellCheck={false} maxLength={200}/></label>
+   <div className="decision-actions"><button className="btn sm primary" disabled={busy||!url.trim()} onClick={()=>void save()}>Save Trade URL</button>{t.configured&&<button className="btn sm outline" disabled={busy} onClick={()=>void remove()}>Remove</button>}</div>
+  </section>
+  <section className="setup-step"><div className="setup-step-head"><h3>2. Public Steam inventory</h3><span className="status">{s.inventory.visibility==='PUBLIC'?'Public':s.inventory.visibility==='NOT_PUBLIC'?'Not public':'Not checked'}</span></div>
+   <p className="small">Your Trade URL does not make your inventory visible. In Steam, set <strong>Edit Profile › Privacy Settings › Inventory</strong> to <strong>Public</strong> so your skins can sync. We check it when your inventory syncs from Steam; that sync is not available in this demo.</p>
+  </section>
+  {err&&<div className="safety-notice" role="alert">{err}</div>}
+  {ok&&<div className="mod-flash" role="status">{ok}</div>}
+ </div>;
+}
+
+export function TradingSetupDialog({api,onClose,onChanged}:{api:Api;onClose:()=>void;onChanged:()=>void}){
+ useEffect(()=>{const h=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose()};window.addEventListener('keydown',h);return()=>window.removeEventListener('keydown',h)},[onClose]);
+ return <div className="modalback" onClick={onClose}><section className="modal" role="dialog" aria-modal="true" aria-label="Steam trading setup" onClick={e=>e.stopPropagation()}><div className="modalhead"><h2>Steam trading setup</h2><button className="iconbtn" aria-label="Close" onClick={onClose}>×</button></div><div className="modalbody"><TradingSetupPanel api={api} onChanged={onChanged}/></div><div className="modalfoot"><button className="btn primary" onClick={onClose}>Done</button></div></section></div>;
+}
+
+const REASONS:Record<string,(other:string)=>string>={
+ OTHER_SENDS:o=>`${o} sends the offer from Steam. Check the exact items there before accepting.`,
+ RECIPIENT_NOT_VERIFIED:o=>`${o}'s Trade URL is saved but not linked to a verified Steam account (local demo), so it stays hidden.`,
+ RECIPIENT_NOT_CONFIGURED:o=>`${o} removed their Trade URL. Ask them in chat to add it again in their Steam trading setup.`,
+ RECIPIENT_LINK_INVALID:o=>`${o}'s Trade URL no longer matches their verified Steam account. Ask them to update it.`,
+ NOT_AGREED:()=>'Available once both players accept the same revision.',
+ CLOSURE_PENDING:()=>'Handoff paused while closure is requested.',
+ OFFER_REPORTED:()=>'An offer was already reported. Review it in Steam instead of creating another.',
+};
+
+/** Opens the recipient's Steam trade offer page, only for the sender and only with a verified link. */
+export function SteamHandoffAction({api,tradeId,otherName,version}:{api:Api;tradeId:string;otherName:string;version:number}){
+ const [result,setResult]=useState<{tradeId:string;version:number;handoff:Handoff}|null>(null);
+ useEffect(()=>{let live=true;api<Handoff>(`/trades/${tradeId}/handoff`).then(x=>{if(live)setResult({tradeId,version,handoff:x})}).catch(()=>{if(live)setResult(null)});return()=>{live=false}},[api,tradeId,version]);
+ const h=result?.tradeId===tradeId&&result.version===version?result.handoff:null;
+ if(h?.available&&h.url)return <><a className="btn primary full" href={h.url} target="_blank" rel="noopener noreferrer">Open trade offer on Steam</a><p className="small">Opens {otherName}'s trade window on Steam (SteamID {h.recipientSteamId64}). Add exactly the agreed items below; Steam does not pre-fill them.</p></>;
+ return <><button className="btn primary full" disabled>Open trade offer on Steam</button>{h&&h.reason&&<p className="small handoff-reason">{REASONS[h.reason]?.(otherName)}</p>}</>;
+}

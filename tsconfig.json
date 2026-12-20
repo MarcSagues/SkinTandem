@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "NodeNext", "moduleResolution": "NodeNext", "strict": true,
+    "experimentalDecorators": true, "emitDecoratorMetadata": true, "esModuleInterop": true,
+    "skipLibCheck": true, "noUncheckedIndexedAccess": true, "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true, "rootDir": ".", "outDir": "build", "types": ["node"]
+  },
+  "include": ["apps/api/src/**/*.ts", "apps/api/test/**/*.ts", "packages/**/*.ts"],
+  "exclude": ["node_modules", "build", "apps/web"]
+}

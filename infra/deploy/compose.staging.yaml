@@ -1,0 +1,96 @@
+# Isolated, local-only Steam-mode rehearsal. Use start-staging.cmd on Windows.
+name: skintandem-staging
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: skintandem
+      POSTGRES_USER: skintandem
+      POSTGRES_PASSWORD: ${STAGING_DB_PASSWORD:?run start-staging.cmd first}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U skintandem -d skintandem']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  api:
+    build: {context: ../.., dockerfile: infra/deploy/api.Dockerfile}
+    restart: unless-stopped
+    depends_on: {postgres: {condition: service_healthy}}
+    environment:
+      AUTH_MODE: steam
+      HOST: 0.0.0.0
+      PORT: '4000'
+      DATABASE_URL: postgresql://skintandem:${STAGING_DB_PASSWORD}@postgres:5432/skintandem
+      TRADE_LINK_KEY: ${STAGING_TRADE_LINK_KEY:?run start-staging.cmd first}
+      WEB_ORIGIN: https://skintandem-staging.lvh.me
+      STEAM_REALM: https://skintandem-staging.lvh.me
+      STEAM_CALLBACK_URL: https://skintandem-staging.lvh.me/api/v1/auth/steam/callback
+      TRUST_PROXY: '1'
+      INSPECTION_SOURCE: disabled
+      LOG_FORMAT: json
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4000/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  web:
+    build:
+      context: ../..
+      dockerfile: infra/deploy/web.Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: https://skintandem-staging.lvh.me/api/v1
+    restart: unless-stopped
+    depends_on: {api: {condition: service_healthy}}
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [web, api]
+    # OpenID adapter intentionally forbids non-standard HTTPS ports.
+    ports: ['127.0.0.1:443:443']
+    volumes:
+      - ./Caddyfile.staging:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+  smoke:
+    profiles: ['smoke']
+    image: node:22-alpine
+    command: ['node', '/checks/staging-smoke.mjs']
+    environment:
+      STAGING_SMOKE_TARGET: caddy
+      STAGING_SMOKE_CA: /checks/root.crt
+    volumes:
+      - ../../scripts/staging-smoke.mjs:/checks/staging-smoke.mjs:ro
+      - ./.staging/root.crt:/checks/root.crt:ro
+  # The suite creates and drops databases. Never use the staging database for it.
+  qa-postgres:
+    profiles: ['qa']
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: skintandem_qa
+      POSTGRES_PASSWORD: ${STAGING_QA_PASSWORD:?run start-staging.cmd first}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U skintandem_qa -d postgres']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [qa]
+  qa:
+    profiles: ['qa']
+    build: {context: ../.., dockerfile: infra/deploy/api.Dockerfile}
+    depends_on: {qa-postgres: {condition: service_healthy}}
+    environment:
+      TEST_DATABASE_URL: postgresql://skintandem_qa:${STAGING_QA_PASSWORD}@qa-postgres:5432/postgres
+    command: ['sh', '-ec', 'node --import tsx --test --test-concurrency=1 packages/trade-domain/test/*.test.ts apps/api/test/*.test.ts']
+    networks: [qa]
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
+networks:
+  qa:
+    internal: true

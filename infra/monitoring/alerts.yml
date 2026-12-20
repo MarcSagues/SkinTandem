@@ -1,0 +1,58 @@
+# Prometheus alerting rules for the SkinTandem API (MVP 0.7). Starting thresholds for a private beta:
+# tune them with real traffic. Metrics come from GET /metrics (Bearer METRICS_TOKEN).
+groups:
+  - name: skintandem-api
+    rules:
+      - alert: SkinTandemApiDown
+        expr: up{job="skintandem-api"} == 0
+        for: 2m
+        labels: {severity: page}
+        annotations:
+          summary: API not scrapeable for 2 minutes
+          runbook: docs/runbook.md#api-down-or-not-ready
+      - alert: SkinTandemHigh5xxRate
+        expr: |
+          sum(rate(skintandem_http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(skintandem_http_requests_total[5m])), 0.001) > 0.02
+        for: 10m
+        labels: {severity: page}
+        annotations:
+          summary: More than 2% of requests fail with 5xx
+          runbook: docs/runbook.md#errors-5xx
+      - alert: SkinTandemSlowRequests
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(skintandem_http_request_duration_seconds_bucket{route!="unmatched"}[10m]))) > 1
+        for: 15m
+        labels: {severity: ticket}
+        annotations:
+          summary: p95 latency above 1 s
+          runbook: docs/runbook.md#latency
+      - alert: SkinTandemDbConnectionsDropped
+        expr: increase(skintandem_db_idle_client_errors_total[10m]) > 5
+        labels: {severity: ticket}
+        annotations:
+          summary: PostgreSQL is terminating pooled connections
+          runbook: docs/runbook.md#database-connections
+      - alert: SkinTandemRateLimitSpike
+        expr: sum by (bucket) (rate(skintandem_rate_limited_total[5m])) > 1
+        for: 10m
+        labels: {severity: ticket}
+        annotations:
+          summary: 'Sustained rate limiting on bucket {{ $labels.bucket }}'
+          runbook: docs/runbook.md#rate-limit-spikes
+  - name: skintandem-moderation
+    rules:
+      - alert: SkinTandemModerationBacklog
+        expr: skintandem_moderation_oldest_open_seconds > 86400
+        for: 30m
+        labels: {severity: ticket}
+        annotations:
+          summary: 'Oldest open {{ $labels.kind }} case is older than 24 h'
+          runbook: docs/runbook.md#moderation-backlog
+      - alert: SkinTandemMismatchedTrades
+        expr: sum(skintandem_trades{status="MISMATCH"}) > 0
+        for: 1h
+        labels: {severity: ticket}
+        annotations:
+          summary: Trades blocked by a Steam mismatch need review
+          runbook: docs/runbook.md#mismatched-trades

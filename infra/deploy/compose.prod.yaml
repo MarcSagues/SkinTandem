@@ -1,0 +1,76 @@
+# Production (Steam sign-in). Only Caddy is published (80/443); PostgreSQL, API and web stay internal.
+# Start: docker compose -f infra/deploy/compose.prod.yaml --env-file infra/deploy/.env.production up -d --build
+# Every URL is derived from DOMAIN, so web, realm and callback always share one HTTPS origin.
+name: skintandem
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: skintandem
+      POSTGRES_USER: skintandem
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/setup-production.sh first}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U skintandem -d skintandem']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  api:
+    build: {context: ../.., dockerfile: infra/deploy/api.Dockerfile}
+    restart: unless-stopped
+    depends_on: {postgres: {condition: service_healthy}}
+    environment:
+      AUTH_MODE: steam
+      HOST: 0.0.0.0
+      PORT: '4000'
+      DATABASE_URL: postgresql://skintandem:${POSTGRES_PASSWORD}@postgres:5432/skintandem
+      TRADE_LINK_KEY: ${TRADE_LINK_KEY:?run scripts/setup-production.sh first}
+      WEB_ORIGIN: https://${DOMAIN:?set DOMAIN}
+      STEAM_REALM: https://${DOMAIN}
+      STEAM_CALLBACK_URL: https://${DOMAIN}/api/v1/auth/steam/callback
+      # One hop: Caddy. Caddy replaces any client-supplied X-Forwarded-For with the real client address.
+      TRUST_PROXY: '1'
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      INSPECTION_SOURCE: ${INSPECTION_SOURCE:-disabled}
+      CS2_SPACE_API_KEY: ${CS2_SPACE_API_KEY:-}
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4000/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  pricing:
+    profiles: ['pricing']
+    build: {context: ../.., dockerfile: infra/deploy/api.Dockerfile}
+    restart: unless-stopped
+    depends_on: {api: {condition: service_healthy}}
+    environment:
+      PRICE_SOURCE: ${PRICE_SOURCE:-disabled}
+      DATABASE_URL: postgresql://skintandem:${POSTGRES_PASSWORD}@postgres:5432/skintandem
+    command: ['node', '--import', 'tsx', 'apps/api/src/pricing/worker.ts']
+  web:
+    build:
+      context: ../..
+      dockerfile: infra/deploy/web.Dockerfile
+      args:
+        # Baked into the browser bundle at build time.
+        NEXT_PUBLIC_API_BASE_URL: https://${DOMAIN}/api/v1
+    restart: unless-stopped
+    depends_on: {api: {condition: service_healthy}}
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [web, api]
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      DOMAIN: ${DOMAIN}
+      CADDY_LOCAL_CERTS: ${CADDY_LOCAL_CERTS:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

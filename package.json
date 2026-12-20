@@ -1,0 +1,44 @@
+{
+  "name": "skintandem-mvp",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "scripts": {
+    "dev": "cross-env DEMO_MODE=1 node --import tsx apps/api/src/main.ts",
+    "dev:web": "pnpm --filter @skintandem/web dev",
+    "build": "tsc -p tsconfig.json && pnpm --filter @skintandem/web build",
+    "typecheck": "tsc --noEmit -p tsconfig.json && pnpm --filter @skintandem/web typecheck",
+    "test": "node --import tsx --test --test-concurrency=1 packages/trade-domain/test/*.test.ts apps/api/test/*.test.ts",
+    "test:steam": "node --import tsx --test packages/steam-adapter/test/*.test.ts",
+    "test:pricing": "node --import tsx --test packages/pricing/test/*.test.ts",
+    "test:db": "node --test infra/db/test-schema.mjs",
+    "test:all": "pnpm test && pnpm test:steam && pnpm test:pricing && pnpm test:db && pnpm test:web && pnpm test:staging",
+    "dev:api": "cross-env DEMO_MODE=1 node --import tsx apps/api/src/main.ts",
+    "test:web": "node --import tsx --test apps/web/test/*.test.ts",
+    "test:pg": "node --import tsx --test --test-concurrency=1 packages/trade-domain/test/*.test.ts apps/api/test/*.test.ts",
+    "pricing:worker": "node --import tsx apps/api/src/pricing/worker.ts",
+    "test:staging": "node --test scripts/staging-smoke.test.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.4.0",
+    "@nestjs/common": "11.2.14",
+    "@nestjs/core": "11.2.14",
+    "@nestjs/platform-express": "11.2.14",
+    "@nestjs/swagger": "11.4.8",
+    "pg": "8.23.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.3",
+    "@types/node": "24.7.2",
+    "@types/pg": "8.15.5",
+    "cross-env": "10.1.0",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  }
+}

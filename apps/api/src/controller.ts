@@ -1,0 +1,52 @@
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Inject } from '@nestjs/common';
+import { ApiTags, ApiCookieAuth } from '@nestjs/swagger';
+import { z } from 'zod';
+import { MarketplaceService } from './service.ts';
+import { fail } from './errors.ts';
+import { MIGRATIONS } from './db.ts';
+import { Actor, Anonymous } from './auth.ts';
+import { RateLimit } from './rate-limit.ts';
+import { CreateTradeInput, ReviseTradeInput, ExpectedVersion, LinkOfferInput, UnverifiedClosureInput, ListingInput, RequestInput, MessageInput, Category, Id } from '../../../packages/contracts/src/index.ts';
+export const SERVICE='MARKETPLACE_SERVICE';
+const parse=<T>(schema:z.ZodType<T>,input:unknown):T=>{const parsed=schema.safeParse(input);if(!parsed.success)fail(422,'INVALID_INPUT',parsed.error.issues.map(x=>`${x.path.join('.')||'body'}: ${x.message}`).join('; '));return parsed.data};
+@ApiTags('SkinTandem MVP · demo')
+@ApiCookieAuth('session')
+@Controller('api/v1')
+export class ApiController {
+ constructor(@Inject(SERVICE) private readonly svc:MarketplaceService){}
+ @Anonymous() @RateLimit(false) @Get('health/live') live(){return {status:'ok',mode:'local-demo'}}
+ @Anonymous() @RateLimit(false) @Get('health/ready') async ready(){
+  // Ready only when the database answers and every migration this build expects is applied.
+  const applied=new Set((await this.svc.db.query<{version:string}>('SELECT version FROM schema_migrations')).map(r=>r.version));
+  const missing=MIGRATIONS.filter(m=>!applied.has(m));if(missing.length)fail(503,'NOT_READY','Database schema is not up to date');
+  return {status:'ready',schema:MIGRATIONS[MIGRATIONS.length-1],steamVerification:false}}
+ @Get('me') async me(@Actor() actor:string){return this.svc.me(await this.svc.actor(actor))}
+ @Get('me/inventory') async inventory(@Actor() actor:string){return this.svc.inventory(await this.svc.actor(actor))}
+ @Get('traders/:id') async trader(@Actor() actor:string,@Param('id')id:string){await this.svc.actor(actor);return this.svc.traderProfile(parse(Id,id))}
+ @Get('traders/:id/inventory') async traderInventory(@Actor() actor:string,@Param('id')id:string,@Query('tradeId')tradeId?:string){return this.svc.traderInventory(await this.svc.actor(actor),parse(Id,id),tradeId===undefined?undefined:parse(Id,tradeId))}
+ @Get('catalog') async catalog(@Actor()actor:string,@Query('q')q?:string){await this.svc.actor(actor);return this.svc.catalog(q?parse(z.string().max(100),q):'')}
+ @Get('listings') async market(@Actor() actor:string,@Query('category')cat?:string,@Query('q')q?:string,@Query('acceptsOwn')own?:string){return this.svc.market(await this.svc.actor(actor),cat?parse(Category,cat):undefined,q,own==='true')}
+ @Post('listings') async postListing(@Actor() actor:string,@Body()body:unknown){return this.svc.createListing(await this.svc.actor(actor),parse(ListingInput,body))}
+ @Delete('listings/:id') async hide(@Actor() actor:string,@Param('id')id:string){return this.svc.hideListing(await this.svc.actor(actor),parse(Id,id))}
+ @Post('requests') async request(@Actor()actor:string,@Body()body:unknown){return this.svc.createRequest(await this.svc.actor(actor),parse(RequestInput,body))}
+ @Get('requests') async requests(@Actor()actor:string){return this.svc.requests(await this.svc.actor(actor))}
+ @Get('requests/community') async community(@Actor() actor:string){return this.svc.community(await this.svc.actor(actor))}
+ @Patch('requests/:id') async editRequest(@Actor() actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.editRequest(await this.svc.actor(actor),parse(Id,id),parse(RequestInput,body))}
+ @Patch('requests/:id/active') async activeRequest(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.setRequestActive(await this.svc.actor(actor),parse(Id,id),parse(z.object({active:z.boolean()}).strict(),body).active)}
+ @Get('requests/:id/matches') async matches(@Actor()actor:string,@Param('id')id:string){return this.svc.matches(await this.svc.actor(actor),parse(Id,id))}
+ @RateLimit('tradeCreate') @Post('trades') async send(@Actor()actor:string,@Body()body:unknown){return this.svc.send(await this.svc.actor(actor),parse(CreateTradeInput,body))}
+ @Get('trades') async trades(@Actor()actor:string){return this.svc.listTrades(await this.svc.actor(actor))}
+ @Get('trades/:id') async detail(@Actor()actor:string,@Param('id')id:string){return this.svc.detail(await this.svc.actor(actor),parse(Id,id))}
+ @Post('trades/:id/revisions') async revise(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){const dto=parse(ReviseTradeInput,body);return this.svc.change(await this.svc.actor(actor),parse(Id,id),'revise',dto.expectedVersion,dto)}
+ @Post('trades/:id/accept') async accept(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.change(await this.svc.actor(actor),parse(Id,id),'accept',parse(ExpectedVersion,body).expectedVersion)}
+ @Post('trades/:id/decline') async decline(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.change(await this.svc.actor(actor),parse(Id,id),'decline',parse(ExpectedVersion,body).expectedVersion)}
+ @Post('trades/:id/withdraw') async withdraw(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.change(await this.svc.actor(actor),parse(Id,id),'withdraw',parse(ExpectedVersion,body).expectedVersion)}
+ @Post('trades/:id/steam-offer') async link(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){const d=parse(LinkOfferInput,body);return this.svc.change(await this.svc.actor(actor),parse(Id,id),'link',d.expectedVersion,d.offerId)}
+ @RateLimit('tradeCreate') @Post('trades/:id/closure/request') async requestClosure(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){const d=parse(UnverifiedClosureInput,body);return this.svc.changeClosure(await this.svc.actor(actor),parse(Id,id),'request',d.expectedVersion,d.confirmedNoOpenOffer)}
+ @Post('trades/:id/closure/withdraw') async withdrawClosure(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.changeClosure(await this.svc.actor(actor),parse(Id,id),'withdraw',parse(ExpectedVersion,body).expectedVersion)}
+ @Post('trades/:id/closure/confirm') async confirmClosure(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){const d=parse(UnverifiedClosureInput,body);return this.svc.changeClosure(await this.svc.actor(actor),parse(Id,id),'confirm',d.expectedVersion,d.confirmedNoOpenOffer)}
+ @Get('trades/:id/messages') async messages(@Actor()actor:string,@Param('id')id:string){return this.svc.messages(await this.svc.actor(actor),parse(Id,id))}
+ @RateLimit('message') @Post('trades/:id/messages') async message(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.message(await this.svc.actor(actor),parse(Id,id),parse(MessageInput,body).body)}
+ @Get('notifications') async notifications(@Actor()actor:string){return this.svc.notifications(await this.svc.actor(actor))}
+ @Patch('notifications/:id/read') async read(@Actor()actor:string,@Param('id')id:string){return this.svc.markRead(await this.svc.actor(actor),parse(Id,id))}
+}

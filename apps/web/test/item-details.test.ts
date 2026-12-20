@@ -1,0 +1,15 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {formatItemFloat,itemDetailText,safeInspectLink} from '../app/api-types';
+test('item details retain precision and zero values; missing values are not invented',()=>{
+ assert.equal(formatItemFloat(0.0123456789),'0.01234568');
+ assert.equal(formatItemFloat(1e-10),'1.000000e-10');
+ assert.equal(formatItemFloat(null),'');
+ assert.equal(itemDetailText({wear:'FN',phase:'Ruby',float:0,paint_seed:0}),'FN · Ruby · Float 0.00000000 · Pattern #0');
+ assert.equal(itemDetailText({wear:'FN',phase:null,float:null,paint_seed:null}),'FN');
+});
+test('inspect link allows only the bounded CS2 preview action',()=>{
+ const link='steam://run/730//+csgo_econ_action_preview%200123456789ABCDEF';
+ assert.equal(safeInspectLink(link),link);
+ for(const bad of ['https://example.com','steam://run/730//+quit','javascript:alert(1)',link+'Z',link+'0',link+'?x=1'])assert.equal(safeInspectLink(bad),null);
+});

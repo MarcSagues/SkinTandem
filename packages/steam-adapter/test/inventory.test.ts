@@ -1,0 +1,162 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { SteamInventoryClient, parseInventoryPage, inventoryPageUrl, steamIconUrl, type InventoryFetch } from '../src/inventory.ts';
+
+const STEAM_ID = '76561198000000001';
+const ICON = '-9a81dlWLwJ2UUGcVs_nsVtzdOEdtWwKGZZLQHTxDZ7I56KU0Zwwo4NUX4oFJZEHLbXH5ApeO4YmlhxYQknCRvCo04DEVlxkKgpot7HxfDhjxszJemkV09-5lpKKqPrxN7LEmyVQ7MEpiLuSrYmnjQO3-UdsZGHyd4_Bd1RvNQ7T_FDrw-_ng5Pu75iY1zI97bhLsvQz';
+const tag = (category: string, internal_name: string) => ({ category, internal_name, localized_category_name: category, localized_tag_name: internal_name });
+/** Shapes copied from Steam's real CS2 inventory responses (fields trimmed). */
+const desc = (classid: string, market_hash_name: string, type: string, exterior: string | null, tradable = 1) => ({
+  appid: 730, classid, instanceid: '0', currency: 0, icon_url: ICON, tradable, marketable: 1, name: market_hash_name, market_hash_name,
+  tags: [tag('Type', type), ...(exterior ? [tag('Exterior', exterior)] : []), tag('Rarity', 'Rarity_Ancient_Weapon')],
+});
+const asset = (assetid: string, classid: string) => ({ appid: 730, contextid: '2', assetid, classid, instanceid: '0', amount: '1' });
+const page = (assets: unknown[], descriptions: unknown[], extra: Record<string, unknown> = {}) =>
+  ({ assets, descriptions, total_inventory_count: assets.length, success: 1, rwgrsn: -2, ...extra });
+
+const SAMPLE = page(
+  [asset('30000000001', '1'), asset('30000000002', '2'), asset('30000000003', '3'), asset('30000000004', '4'), asset('30000000005', '5')],
+  [
+    desc('1', '★ Karambit | Doppler (Factory New)', 'CSGO_Type_Knife', 'WearCategory0'),
+    desc('2', '★ Sport Gloves | Vice (Field-Tested)', 'Type_Hands', 'WearCategory2'),
+    desc('3', 'StatTrak™ AK-47 | Redline (Minimal Wear)', 'CSGO_Type_Rifle', 'WearCategory1', 0),
+    desc('4', 'Kilowatt Case', 'CSGO_Type_WeaponCase', null),
+    desc('5', 'AWP | Asiimov (Battle-Scarred)', 'CSGO_Type_SniperRifle', 'WearCategory4'),
+  ]);
+
+test('parses a real-shaped CS2 page: title without exterior, category from Type, wear code, trade lock', () => {
+  const p = parseInventoryPage(SAMPLE)!;
+  assert.equal(p.total, 5); assert.equal(p.more, false);
+  assert.deepEqual(p.items.map(i => [i.title, i.category, i.wear, i.tradable]), [
+    ['★ Karambit | Doppler', 'knife', 'FN', true],
+    ['★ Sport Gloves | Vice', 'glove', 'FT', true],
+    ['StatTrak™ AK-47 | Redline', 'rifle', 'MW', false],
+    ['Kilowatt Case', 'other', 'No wear', true],
+    ['AWP | Asiimov', 'sniper', 'BS', true],
+  ]);
+  assert.equal(p.items[0]!.marketHashName, '★ Karambit | Doppler (Factory New)');
+  assert.equal(p.items[0]!.iconPath, ICON);
+  assert.equal(steamIconUrl(ICON), `https://community.cloudflare.steamstatic.com/economy/image/${ICON}/256fx256f`);
+  assert.equal(steamIconUrl('../x'), null);
+});
+
+test('an empty inventory has no assets key and is a valid, empty result', () => {
+  assert.deepEqual(parseInventoryPage({ total_inventory_count: 0, success: 1, rwgrsn: -2 }), { items: [], total: 0, more: false, lastAssetId: undefined });
+});
+
+test('malformed pages are rejected whole, never partially accepted', () => {
+  for (const bad of [
+    null, [], { success: 0, total_inventory_count: 0 }, { success: 1 },
+    page([asset('1', '9')], [desc('1', 'X', 'CSGO_Type_Rifle', null)]),               // asset without description
+    page([{ ...asset('1', '1'), appid: 440 }], [desc('1', 'X', 'CSGO_Type_Rifle', null)]), // another game
+    page([asset('01', '1')], [desc('1', 'X', 'CSGO_Type_Rifle', null)]),              // non-canonical asset id
+    page([asset('1', '1')], [{ ...desc('1', '', 'CSGO_Type_Rifle', null) }]),          // no market name
+    page([], [], { more_items: 1 }),                                                  // more without cursor
+  ]) assert.equal(parseInventoryPage(bad), null, JSON.stringify(bad)?.slice(0, 80));
+  // An unsafe icon path is dropped, the item is kept.
+  const p = parseInventoryPage(page([asset('1', '1')], [{ ...desc('1', 'X', 'CSGO_Type_Rifle', null), icon_url: '../../evil' }]))!;
+  assert.equal(p.items[0]!.iconPath, null);
+});
+
+test('URL is the fixed CS2 endpoint; SteamID and cursor are validated', () => {
+  assert.equal(inventoryPageUrl(STEAM_ID), `https://steamcommunity.com/inventory/${STEAM_ID}/730/2?l=english&count=2000`);
+  assert.equal(inventoryPageUrl(STEAM_ID, '123'), `https://steamcommunity.com/inventory/${STEAM_ID}/730/2?l=english&count=2000&start_assetid=123`);
+  assert.throws(() => inventoryPageUrl('76561198000000001/../../x'));
+  assert.throws(() => inventoryPageUrl(STEAM_ID, '1&count=1'));
+});
+
+function fakeFetch(responses: Array<{ status: number; body: string } | Error>) {
+  const calls: Array<{ url: string; init: Parameters<InventoryFetch>[1] }> = [];
+  const impl: InventoryFetch = async (url, init) => {
+    calls.push({ url, init });
+    const next = responses.shift();
+    if (!next) throw new Error('unexpected call');
+    if (next instanceof Error) throw next;
+    return { status: next.status, headers: { get: () => null }, text: async () => next.body };
+  };
+  return { calls, impl };
+}
+
+test('client: follows Steam pagination with last_assetid and returns the whole inventory', async () => {
+  const first = page([asset('11', '1')], [desc('1', 'AK-47 | Redline (Field-Tested)', 'CSGO_Type_Rifle', 'WearCategory2')], { more_items: 1, last_assetid: '11', total_inventory_count: 2 });
+  const second = page([asset('12', '2')], [desc('2', 'Kilowatt Case', 'CSGO_Type_WeaponCase', null)], { total_inventory_count: 2 });
+  const f = fakeFetch([{ status: 200, body: JSON.stringify(first) }, { status: 200, body: JSON.stringify(second) }]);
+  const r = await new SteamInventoryClient(f.impl).fetchInventory(STEAM_ID);
+  assert.equal(r.kind, 'OK');
+  assert.deepEqual(r.kind === 'OK' && r.items.map(i => i.assetId), ['11', '12']);
+  assert.equal(new URL(f.calls[1]!.url).searchParams.get('start_assetid'), '11');
+  assert.equal(f.calls[0]!.init.redirect, 'manual');
+  assert.equal(f.calls[0]!.init.method, 'GET');
+});
+
+test('client: private, rate limited, errors and oversize inventories map to explicit outcomes', async () => {
+  const run = async (...responses: Array<{ status: number; body: string } | Error>) =>
+    (await new SteamInventoryClient(fakeFetch(responses).impl).fetchInventory(STEAM_ID)).kind;
+  assert.equal(await run({ status: 403, body: 'null' }), 'PRIVATE');
+  assert.equal(await run({ status: 200, body: 'null' }), 'PRIVATE');
+  assert.equal(await run({ status: 429, body: '' }), 'RATE_LIMITED');
+  assert.equal(await run({ status: 500, body: '' }), 'UNAVAILABLE');
+  assert.equal(await run({ status: 302, body: '' }), 'UNAVAILABLE');
+  assert.equal(await run({ status: 200, body: '<html>' }), 'UNAVAILABLE');
+  assert.equal(await run(new Error('ECONNRESET')), 'UNAVAILABLE');
+  // A second page that fails makes the whole sync fail: no truncated inventory.
+  const more = JSON.stringify(page([asset('11', '1')], [desc('1', 'X', 'CSGO_Type_Rifle', null)], { more_items: 1, last_assetid: '11', total_inventory_count: 2 }));
+  assert.equal(await run({ status: 200, body: more }, { status: 429, body: '' }), 'RATE_LIMITED');
+  assert.equal(await run(...Array.from({ length: 5 }, () => ({ status: 200, body: more }))), 'UNAVAILABLE', 'more than 5 pages is refused');
+  assert.equal((await new SteamInventoryClient(fakeFetch([]).impl).fetchInventory('123')).kind, 'UNAVAILABLE');
+});
+
+test('client: times out with its own timer and reports UNAVAILABLE', async () => {
+  const hang: InventoryFetch = (_url, init) => new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason)));
+  const started = Date.now();
+  assert.equal((await new SteamInventoryClient(hang, 50).fetchInventory(STEAM_ID)).kind, 'UNAVAILABLE');
+  assert.ok(Date.now() - started < 2000);
+});
+
+test('client rejects missing assets, changed totals, duplicate asset IDs and repeated/invalid cursors',async()=>{
+ const goodDesc=desc('1','AK-47 | Redline (Field-Tested)','CSGO_Type_Rifle','WearCategory2');
+ const first=page([asset('11','1')],[goodDesc],{more_items:1,last_assetid:'11',total_inventory_count:2});
+ const run=async(...pages:unknown[])=>(await new SteamInventoryClient(fakeFetch(pages.map(body=>({status:200,body:JSON.stringify(body)}))).impl).fetchInventory(STEAM_ID)).kind;
+ assert.equal(await run(page([],[],{total_inventory_count:1})),'UNAVAILABLE');
+ assert.equal(await run(first,page([asset('12','1')],[goodDesc],{total_inventory_count:3})),'UNAVAILABLE');
+ assert.equal(await run(first,page([asset('11','1')],[goodDesc],{total_inventory_count:2})),'UNAVAILABLE');
+ assert.equal(await run(first,page([],[],{total_inventory_count:2})),'UNAVAILABLE');
+ assert.equal(await run(page([asset('11','1')],[goodDesc],{more_items:1,last_assetid:'12',total_inventory_count:2})),'UNAVAILABLE');
+ assert.equal(await run(page([{...asset('11','1'),amount:'2'}],[goodDesc])),'UNAVAILABLE');
+ assert.equal(await run(page([asset('18446744073709551616','1')],[goodDesc])),'UNAVAILABLE');
+ assert.equal(await run(page([asset('11','1')],[{...goodDesc,tradable:undefined}])),'UNAVAILABLE');
+ assert.throws(()=>inventoryPageUrl('76561190000000001'));
+});
+test('native streaming response is bounded even without Content-Length',async()=>{
+ const stream=new ReadableStream<Uint8Array>({start(controller){controller.enqueue(new Uint8Array(8*1024*1024));controller.enqueue(new Uint8Array(1));controller.close()}});
+ const client=new SteamInventoryClient(async()=>({status:200,headers:{get:()=>null},body:stream,text:async()=>{throw Error('must not buffer')}}));
+ assert.deepEqual(await client.fetchInventory(STEAM_ID),{kind:'UNAVAILABLE'});
+});
+
+test('live-shaped single-page public visibility gap: 174 reported, 171 visible, 168 descriptions', async () => {
+  const assets = Array.from({length:171}, (_,i) => asset(String(30000000001+i),String((i%168)+1)));
+  const descriptions = Array.from({length:168}, (_,i) => desc(
+    String(i+1),'AK-47 | Redline (Field-Tested)','CSGO_Type_Rifle','WearCategory2',i===0?0:1));
+  const body = page(assets,descriptions,{total_inventory_count:174});
+  const f = fakeFetch([{status:200,body:JSON.stringify(body)}]);
+  const result = await new SteamInventoryClient(f.impl).fetchInventory(STEAM_ID);
+  assert.equal(result.kind,'OK');
+  assert.equal(f.calls.length,1);
+  assert.equal(result.kind==='OK'&&result.items.length,171);
+  assert.equal(result.kind==='OK'&&result.total,174);
+  assert.equal(result.kind==='OK'&&result.items.filter(x=>x.tradable).length,169);
+});
+
+test('visibility gap exception is narrowly bounded: no empty, oversized, malformed or short paginated snapshots', async () => {
+  const d=desc('1','X','CSGO_Type_Rifle',null);
+  const a=asset('11','1');
+  const first=page([a],[d],{more_items:1,last_assetid:'11',total_inventory_count:3});
+  const run=async(...bodies:unknown[])=>(await new SteamInventoryClient(
+    fakeFetch(bodies.map(body=>({status:200,body:JSON.stringify(body)}))).impl
+  ).fetchInventory(STEAM_ID)).kind;
+  assert.equal(await run(page([],[],{total_inventory_count:3})),'UNAVAILABLE');
+  assert.equal(await run(page([a],[d],{total_inventory_count:2001})),'UNAVAILABLE');
+  assert.equal(await run(page([a],[],{total_inventory_count:3})),'UNAVAILABLE');
+  assert.equal(await run(first,page([asset('12','1')],[d],{total_inventory_count:3})),'UNAVAILABLE');
+  assert.equal(await run(page([a],[d],{total_inventory_count:3,more_items:0})),'OK');
+});

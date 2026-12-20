@@ -1,0 +1,25 @@
+# Automatic HTTPS (Let's Encrypt) for {$DOMAIN}. Web and API share one origin, so the
+# SameSite=Strict session cookie and CORS need nothing else.
+# Local test (DOMAIN=skintandem.lvh.me): CADDY_LOCAL_CERTS=local_certs makes Caddy sign the
+# certificate with its own local CA instead of asking Let's Encrypt. Empty in production.
+{
+	{$CADDY_LOCAL_CERTS}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	# Only /api/* reaches the API. /metrics and /docs are therefore never public.
+	handle /api/* {
+		reverse_proxy {$API_UPSTREAM:api:4000}
+	}
+	handle {
+		reverse_proxy {$WEB_UPSTREAM:web:3000}
+	}
+}

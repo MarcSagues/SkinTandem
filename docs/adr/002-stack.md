@@ -1,0 +1,4 @@
+# ADR-002 — local-first implementation stack and first acceptance
+Status: accepted for MVP development; production infrastructure pending Marc's review.
+
+Use direct SQL with pg and versioned migrations instead of Prisma to make transactional invariants explicit. Use PGlite for deterministic local HTTP and database integration tests. Keep NestJS, Next.js and strict TypeScript. Defer distributed workers, Redis and separate services until demand or an approved Steam provider justifies them. Use a short lifecycle writer gate in the local MVP when accepting overlapping offers; reservations remain an independent DB uniqueness invariant. Test standalone Postgres concurrency before beta, then design a narrower locking strategy as needed. This is not a production auth, pricing or Steam integration decision.

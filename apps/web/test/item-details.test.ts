@@ -34,3 +34,21 @@ test('inspection views accept certificate links and public render keys only',asy
  assert.equal(url.searchParams.get('inspect'),'steam://rungame/730/76561202255233023/+csgo_econ_action_preview 0123456789ABCDEF');
  assert.equal(itemDetailText({paint_index:618,attachments:{stickers:[],charms:[{name:'Cat',icon:null}]}}),'Finish #618 · Charm: Cat');
 });
+
+// S10-D: the inspector opens the exact item in CS2 (masked steam:// link Steam itself uses) instead of the
+// inspekt.gg landing route, which stalled on "Opening … in the studio".
+test('inspector offers «Inspect in game» with the masked CS2 link and a copy button; no inspekt.gg landing link',async()=>{
+ const React=await import('react');
+ (globalThis as {React?:unknown}).React=React; // pnpm test:web compiles with the root tsconfig (classic JSX).
+ const {renderToStaticMarkup}=await import('react-dom/server');
+ const {Inspector}=await import('../app/components/ItemPreview');
+ const link='steam://run/730//+csgo_econ_action_preview%2094844C691D0453958CA8B40D9DBC92A490AC2F4B1B7C97D42097FCB4E483F7635D18';
+ const html=renderToStaticMarkup(React.createElement(Inspector,{item:{title:'M4A1-S | Fade',wear:'FN',inspect_link:link},image:'/assets/fade.png',close:()=>{}}));
+ assert.match(html,/href="steam:\/\/rungame\/730\/76561202255233023\/\+csgo_econ_action_preview%2094844C691D0453958CA8B40D9DBC92A490AC2F4B1B7C97D42097FCB4E483F7635D18"[^>]*>Inspect in game</);
+ assert.match(html,/>Copy inspect link</);
+ assert.doesNotMatch(html,/inspekt\.gg\/steam:/,'the stalled landing route is gone');
+ const none=renderToStaticMarkup(React.createElement(Inspector,{item:{title:'Kilowatt Case',wear:'No wear',inspect_link:null},image:'/assets/x.png',close:()=>{}}));
+ assert.doesNotMatch(none,/Inspect in game|Copy inspect link/,'cases and capsules have no inspect link');
+ const unsafe=renderToStaticMarkup(React.createElement(Inspector,{item:{title:'X',wear:'FT',inspect_link:'javascript:alert(1)'},image:'/assets/x.png',close:()=>{}}));
+ assert.doesNotMatch(unsafe,/javascript:|Inspect in game/);
+});

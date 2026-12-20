@@ -26,13 +26,24 @@ function PriceStatus({feed,inventory,phaseLookup}:{feed?:PricingStatus|null;inve
  return <><Notice n={priceNotice(feed,when)}/>{coverage&&<Notice n={coverage}/>}</>;
 }
 
+/**
+ * S10-C: a single inventory action. «Sync with Steam» already reloads the inventory afterwards, so «Refresh inventory»
+ * only appears when Steam sync is not usable (demo mode, no Trade URL, status unavailable). Nothing while the status loads.
+ */
+export function inventoryAction(mode:string,syncAvailable:boolean|null):'sync'|'refresh'|'none'{
+ if(mode!=='steam')return 'refresh';
+ return syncAvailable===null?'none':syncAvailable?'sync':'refresh';
+}
+
 /** Steam inventory sync (0.10): on demand, after the Trade URL, from the Public Steam inventory. */
-function SteamSync({api,refresh,onOpenSetup,inventory}:{api:Api;refresh:()=>Promise<void>;onOpenSetup?:()=>void;inventory:Item[]}){
+function SteamSync({api,refresh,onOpenSetup,inventory,onAvailability}:{api:Api;refresh:()=>Promise<void>;onOpenSetup?:()=>void;inventory:Item[];onAvailability?:(available:boolean)=>void}){
  const [s,setS]=useState<SyncStatus|null>(null),[busy,setBusy]=useState(false),[msg,setMsg]=useState<{tone:'green'|'red';text:string}|null>(null);
  const load=async()=>{try{setS(await api<SyncStatus>('/me/inventory/sync'))}catch{setS(null)}};
+ useEffect(()=>{if(s)onAvailability?.(s.available)},[s,onAvailability]);
  useEffect(()=>{
   let active=true;
-  const check=async()=>{try{const next=await api<SyncStatus>('/me/inventory/sync');if(active)setS(next)}catch{/* Keep the last status during a temporary outage. */}};
+  let first=true;
+  const check=async()=>{try{const next=await api<SyncStatus>('/me/inventory/sync');if(active)setS(next)}catch{/* Keep the last status during a temporary outage. */if(active&&first)onAvailability?.(false)}finally{first=false}};
   void check();const timer=setInterval(()=>{if(!document.hidden)void check()},30000);
   return()=>{active=false;clearInterval(timer)};
  },[api]);
@@ -63,6 +74,7 @@ const formFor=(item:Item):ListingForm=>({
 function fieldCents(input:string){const value=Number(input);return input.trim()&&Number.isFinite(value)?Math.round(value*100):NaN}
 
 export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryProps){
+ const [syncAvailable,setSyncAvailable]=useState<boolean|null>(null);
  const mode=useMode();
  const [query,setQuery]=useState(''),[status,setStatus]=useState<'all'|'listed'|'hidden'|'locked'>('all'),[order,setOrder]=useState<'value-high'|'value-low'|'name'>('value-high');
  const [editing,setEditing]=useState<Item|null>(null),[form,setForm]=useState<ListingForm|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[feedback,setFeedback]=useState(''),[catalog,setCatalog]=useState<string[]>([]);
@@ -101,8 +113,8 @@ export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryP
   return <div className="stat"><small>{label}{partial?' · Partial':''}</small><strong>{c.priced?money(c.subtotal):'—'}</strong>{c.priced<c.total&&<small>{c.priced} of {c.total} priced</small>}</div>;
  };
  return <section className="inventory-page">
-  <div className="pagehead"><div><h1>Inventory</h1><p>Choose which skins are available to trade.</p></div><div className="actions"><button className="btn" onClick={()=>{setBusy(true);setFeedback('');setError('');void refresh().then(()=>setFeedback('Inventory refreshed.')).catch(err=>setError(err instanceof Error?err.message:'Unable to refresh.')).finally(()=>setBusy(false))}} disabled={busy}>Refresh inventory</button></div></div>
-  {mode==='steam'&&<SteamSync api={api} refresh={refresh} onOpenSetup={onOpenSetup} inventory={inventory}/>}<div className="invstats">
+  <div className="pagehead"><div><h1>Inventory</h1><p>Choose which skins are available to trade.</p></div><div className="actions">{inventoryAction(mode,syncAvailable)==='refresh'&&<button className="btn" onClick={()=>{setBusy(true);setFeedback('');setError('');void refresh().then(()=>setFeedback('Inventory refreshed.')).catch(err=>setError(err instanceof Error?err.message:'Unable to refresh.')).finally(()=>setBusy(false))}} disabled={busy}>Refresh inventory</button>}</div></div>
+  {mode==='steam'&&<SteamSync api={api} refresh={refresh} onOpenSetup={onOpenSetup} inventory={inventory} onAvailability={setSyncAvailable}/>}<div className="invstats">
    {estimateStat(inventory,'Inventory estimate')}
    {estimateStat(listed,'Listed estimate')}
    <div className="stat"><small>Tradable skins</small><strong>{tradable.length}</strong></div>

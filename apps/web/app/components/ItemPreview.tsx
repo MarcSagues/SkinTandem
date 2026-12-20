@@ -39,7 +39,15 @@ export function PreviewButton({item,image}:Props){
   {open&&createPortal(<Inspector item={item} image={image} close={()=>setOpen(false)}/>,document.body)}
  </>;
 }
-function Inspector({item,image,close}:Props&{close:()=>void}){
+/** S10-D: copy the item certificate (never an account or asset ID) for any external viewer. */
+function CopyInspectLink({link}:{link:string}){
+ const [state,setState]=useState<'idle'|'copied'|'failed'>('idle');
+ useEffect(()=>{if(state==='idle')return;const t=setTimeout(()=>setState('idle'),2000);return()=>clearTimeout(t)},[state]);
+ return <button type="button" onClick={()=>{if(!navigator.clipboard){setState('failed');return}navigator.clipboard.writeText(link).then(()=>setState('copied'),()=>setState('failed'))}}>
+  {state==='copied'?'Link copied':state==='failed'?'Copy failed':'Copy inspect link'}</button>;
+}
+
+export function Inspector({item,image,close}:Props&{close:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null);
  const [view,setView]=useState<'catalog'|'front'|'back'>('catalog');
  const [zoom,setZoom]=useState(false);
@@ -63,7 +71,10 @@ function Inspector({item,image,close}:Props&{close:()=>void}){
     {(['catalog','front','back'] as const).map(v=>(v==='catalog'?image:renders)&&<button type="button" key={v} aria-pressed={view===v} onClick={()=>{
      if(view!==v||state==='failed'){setView(v);setState('loading');setZoom(false)}
     }}>{v==='catalog'?'Catalog':v==='front'?'Front side':'Back side'}</button>)}
-    {link&&<a target="_blank" rel="noopener noreferrer" href={'https://inspekt.gg/'+link}>3D ↗</a>}
+    {/* S10-D: the inspekt.gg landing route stalled on "Opening … in the studio" and its studio needs an internal id we
+        do not have. Open the exact item in CS2 instead (the same masked steam:// link Steam itself uses). */}
+    {link&&<a href={link} title="Opens this exact item in CS2. Requires the game installed.">Inspect in game</a>}
+    {link&&<CopyInspectLink link={link}/>}
    </nav>
    <div ref={stage} className={'st-stage'+(zoom?' is-zoomed':'')}>
     {src&&state!=='failed'&&<img key={src} src={src} alt={item.title+' · '+view} onLoad={()=>setState('ready')} onError={()=>setState('failed')} referrerPolicy={view==='catalog'?'no-referrer':'strict-origin'}/>}

@@ -348,3 +348,31 @@ test('CSFloat uses one quote per exact phase, expires and never silently falls b
  await db.exec("UPDATE csfloat_quotes SET observed_at=now()-interval '16 minutes'");
  assert.equal((await get())[0]?.price_minor,0);
 }));
+
+test('pricing reports the failing endpoint and only recovers early on the first keyed retry after anonymous denial',()=>fixture(async db=>{
+ const {CSFloatRefresh}=await import('../src/pricing/csfloat.ts');
+ const {FeedError}=await import('../../../packages/pricing/src/csfloat.ts');
+ const sync=new InventorySyncService(db,new SteamInventoryClient(async()=>fake(200,response(['101']))),opts);
+ assert.equal((await sync.sync(ACTOR)).result,'OK');
+ const rate=async()=>({date:'2026-12-18',rate:1.2});
+ const quote=async()=>({usd:1200,eur:1000});
+ const deny=async():Promise<never>=>{throw new FeedError('ACCESS_DENIED',1800,403)};
+ const keyed=new CSFloatRefresh(db,{hasKey:true,rate,quote});
+ assert.equal(await new CSFloatRefresh(db,{rate:deny,quote}).refresh(),'ACCESS_DENIED');
+ let info=(await sync.status(ACTOR)).pricing!;
+ assert.equal(info.failureStage,'ecb');assert.equal(info.httpStatus,403);assert.equal(info.keyMissing,null);
+ assert.equal(await keyed.refresh(),'COOLDOWN');
+ await db.exec("UPDATE pricing_refresh SET next_attempt_at=now()");
+ const anon=new CSFloatRefresh(db,{rate,quote:deny,hasKey:false});
+ assert.equal(await anon.refresh(),'ACCESS_DENIED');
+ info=(await sync.status(ACTOR)).pricing!;
+ assert.equal(info.failureStage,'csfloat');assert.equal(info.keyMissing,true);
+ assert.equal(await anon.refresh(),'COOLDOWN');
+ assert.equal(await keyed.refresh(),'OK');
+ info=(await sync.status(ACTOR)).pricing!;
+ assert.equal(info.failureStage,null);assert.equal(info.keyMissing,null);assert.equal(info.quoteCount,1);
+ await db.exec("UPDATE pricing_refresh SET next_attempt_at=now(); UPDATE csfloat_quotes SET observed_at=now()-interval '14 minutes'");
+ assert.equal(await new CSFloatRefresh(db,{hasKey:true,rate,quote:deny}).refresh(),'ACCESS_DENIED');
+ assert.equal((await sync.status(ACTOR)).pricing!.keyMissing,false);
+ assert.equal(await keyed.refresh(),'COOLDOWN');
+}));

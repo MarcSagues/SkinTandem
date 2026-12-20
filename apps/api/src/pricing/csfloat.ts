@@ -4,7 +4,7 @@ import {CSFloatClient,FeedError,validTarget,type Target,type Estimate,type FX} f
 
 // One bounded batch across the whole installation. No HTTP inside a transaction.
 export class CSFloatRefresh{
- constructor(private readonly db:Database,private readonly client:Pick<CSFloatClient,'quote'|'rate'>){}
+ constructor(private readonly db:Database,private readonly client:Pick<CSFloatClient,'quote'|'rate'>&{readonly hasKey?:boolean}){}
  async refresh(){
   const token=randomUUID();
   const claim=await this.db.query(
@@ -12,8 +12,10 @@ export class CSFloatRefresh{
     VALUES('csfloat',$1,now()+interval '75 seconds',now()+interval '30 seconds',now())
     ON CONFLICT(provider) DO UPDATE SET attempt_id=$1,lease_until=EXCLUDED.lease_until,
      next_attempt_at=EXCLUDED.next_attempt_at,last_attempt_at=now()
-    WHERE pricing_refresh.next_attempt_at<=now() AND (pricing_refresh.lease_until IS NULL OR pricing_refresh.lease_until<=now())
-    RETURNING provider`,[token]);
+    WHERE (pricing_refresh.next_attempt_at<=now() OR
+      ($2::boolean AND pricing_refresh.last_result='ACCESS_DENIED' AND pricing_refresh.failure_stage='csfloat' AND pricing_refresh.key_missing IS TRUE))
+     AND (pricing_refresh.lease_until IS NULL OR pricing_refresh.lease_until<=now())
+    RETURNING provider`,[token,this.client.hasKey===true]);
   if(!claim.length)return 'COOLDOWN';
   const targets=await this.db.query<Target>(`WITH wanted AS (
     SELECT steam_market_hash_name AS name,COALESCE(phase,'') AS variant,
@@ -26,10 +28,12 @@ export class CSFloatRefresh{
    WHERE c.observed_at IS NULL OR c.observed_at<=now()-interval '13 minutes'
    ORDER BY c.observed_at ASC NULLS FIRST,w.listed DESC,w.name,w.variant LIMIT 10`);
   let failure:FeedError|undefined;
+  let stage:'ecb'|'csfloat'='ecb';
   const quotes:{target:Target;value:Estimate|null;fx:FX}[]=[];
   try{
    if(targets.length){
     const fx=await this.client.rate();
+    stage='csfloat';
     for(const target of targets.filter(validTarget)){
      quotes.push({target,value:await this.client.quote(target,fx),fx});
     }
@@ -47,10 +51,12 @@ export class CSFloatRefresh{
    }
    const result=failure?.kind??'OK';
    await q.query(`UPDATE pricing_refresh SET attempt_id=NULL,lease_until=NULL,last_result=$1,
+     failure_stage=$4,failure_http=$5,key_missing=$6,
      last_success_at=CASE WHEN $3::boolean THEN now() ELSE last_success_at END,
      quote_count=(SELECT count(*) FROM csfloat_quotes WHERE price_minor IS NOT NULL AND observed_at>=now()-interval '15 minutes'),
      next_attempt_at=GREATEST(next_attempt_at,now()+make_interval(secs=>$2::int)) WHERE provider='csfloat'`,
-     [result,failure?.delay??0,quotes.length>0]);
+     [result,failure?.delay??0,quotes.length>0,failure?stage:null,failure?.status??null,
+      failure?.kind==='ACCESS_DENIED'&&stage==='csfloat'?!this.client.hasKey:null]);
    return result;
   });
  }

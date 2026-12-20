@@ -38,16 +38,16 @@ export function estimate(body:unknown,target:Target,fx:FX):Estimate|null{
  return positive(eur)?{usd,eur}:null;
 }
 export class FeedError extends Error{
- constructor(readonly kind:'UNAVAILABLE'|'RATE_LIMITED'|'ACCESS_DENIED',readonly delay:number){super(kind)}
+ constructor(readonly kind:'UNAVAILABLE'|'RATE_LIMITED'|'ACCESS_DENIED',readonly delay:number,readonly status?:number){super(kind)}
 }
 async function read(response:Response,limit:number){
  if(response.status!==200||!response.body){
   await response.body?.cancel();
   const after=response.headers.get('retry-after');
   const seconds=after&&/^\d+$/.test(after)?Number(after):Math.ceil((Date.parse(after??'')-Date.now())/1000);
-  if(response.status===429)throw new FeedError('RATE_LIMITED',Math.min(86400,Math.max(60,seconds||900)));
-  if([401,403].includes(response.status))throw new FeedError('ACCESS_DENIED',1800);
-  throw new FeedError('UNAVAILABLE',120);
+  if(response.status===429)throw new FeedError('RATE_LIMITED',Math.min(86400,Math.max(60,seconds||900)),429);
+  if([401,403].includes(response.status))throw new FeedError('ACCESS_DENIED',1800,response.status);
+  throw new FeedError('UNAVAILABLE',120,response.status);
  }
  const reader=response.body.getReader(),decoder=new TextDecoder();
  let text='',size=0;
@@ -62,6 +62,7 @@ async function read(response:Response,limit:number){
 export class CSFloatClient{
  private cached?:{fx:FX;until:number};
  constructor(private readonly key='',private readonly request:typeof fetch=fetch){}
+ get hasKey(){return Boolean(this.key.trim())}
  async rate(){
   if(this.cached&&this.cached.until>Date.now())return this.cached.fx;
   const xml=await read(await this.request(ECB,{redirect:'error',signal:AbortSignal.timeout(5000)}),65536);
@@ -75,7 +76,7 @@ export class CSFloatClient{
   url.search=new URLSearchParams({market_hash_name:target.name,type:'buy_now',sort_by:'lowest_price',limit:'10'}).toString();
   if(target.index!==null)url.searchParams.set('paint_index',String(target.index));
   const headers:Record<string,string>={Accept:'application/json'};
-  if(this.key)headers.Authorization=this.key;
+  if(this.hasKey)headers.Authorization=this.key.trim();
   const response=await this.request(url,{headers,redirect:'error',signal:AbortSignal.timeout(5000)});
   return estimate(JSON.parse(await read(response,1024*1024)),target,fx);
  }

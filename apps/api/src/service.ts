@@ -180,6 +180,7 @@ export class MarketplaceService {
    const changedStickers=await q.query(`SELECT 1 FROM revision_assets a JOIN inventory_items i ON i.id=a.asset_id
     WHERE a.trade_id=$1 AND a.revision=$2 AND (a.snapshot_stickers IS DISTINCT FROM i.stickers
       OR a.snapshot_attachments#>>'{charms,0,name}' IS DISTINCT FROM i.attachments#>>'{charms,0,name}'
+      OR (i.attachments#>>'{charms,0,name}'='Applied charm' AND a.snapshot_attachments#>>'{charms,0,icon}' IS DISTINCT FROM i.attachments#>>'{charms,0,icon}')
       OR a.snapshot_paint_index IS DISTINCT FROM i.paint_index) LIMIT 1`,[id,t.revision.number]);
    if(changedStickers.length)fail(409,'STICKERS_CHANGED','Stickers, charm or finish changed. Review the items and send a new revision before accepting.');
    for(const r of rows){const a=await q.query('INSERT INTO trade_reservations(asset_id,trade_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING asset_id',[r.id,id]);if(!a.length)fail(409,'ASSET_RESERVED','An item was reserved by another agreement')}}

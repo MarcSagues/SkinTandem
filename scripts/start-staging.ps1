@@ -1,6 +1,6 @@
 # Windows PowerShell 5.1 / PowerShell 7. Local Docker Desktop only.
 [CmdletBinding()]
-param([switch]$RunPgTests, [switch]$Stop, [switch]$WithPrices, [switch]$WithCSFloat, [switch]$WithoutPrices)
+param([switch]$RunPgTests, [switch]$Stop, [switch]$WithPrices, [switch]$WithCSFloat, [switch]$ConfigureCSFloat, [switch]$WithoutPrices)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -10,6 +10,8 @@ $certDir = Join-Path $deploy '.staging'
 $cert = Join-Path $certDir 'root.crt'
 $pricingFlag = Join-Path $certDir 'skinport.enabled'
 $floatFlag = Join-Path $certDir 'csfloat.enabled'
+$operatorKeyFile = Join-Path $certDir 'csfloat.dpapi'
+$previousOperatorKey = $env:STAGING_CSFLOAT_API_KEY
 $domain = 'skintandem-staging.lvh.me'
 $dockerArgs = @('compose','--project-name','skintandem-staging','--env-file',$envFile,'-f',(Join-Path $deploy 'compose.staging.yaml'))
 
@@ -37,6 +39,10 @@ try {
   # Shell variables take precedence over --env-file. Refuse to override persistent credentials.
   foreach ($name in @('STAGING_DB_PASSWORD','STAGING_TRADE_LINK_KEY','STAGING_QA_PASSWORD')) {
     if (Test-Path "Env:$name") { throw "Unset the shell variable $name before starting staging." }
+  }
+  if ($ConfigureCSFloat) {
+    if ($Stop) { throw 'Choose configuration or stop.' }
+    $WithCSFloat = $true
   }
   if (($WithPrices -and $WithCSFloat) -or ($WithoutPrices -and ($WithPrices -or $WithCSFloat))) { throw 'Choose only one pricing option.' }
   if ($Stop) {
@@ -69,6 +75,28 @@ try {
   }
   $useFloat = $WithCSFloat -or (-not $WithPrices -and (Test-Path -LiteralPath $floatFlag -PathType Leaf))
   $env:STAGING_PRICE_SOURCE = if ($useFloat) { 'csfloat' } else { 'skinport' }
+  if ($useFloat -and -not $WithoutPrices -and ($ConfigureCSFloat -or (Test-Path -LiteralPath $operatorKeyFile -PathType Leaf))) {
+    # Only the operator's CSFloat key belongs here. The encrypted file is bound to this Windows account.
+    if ($ConfigureCSFloat) {
+      Write-Host 'Use your CSFloat operator API key only. Never enter a Steam key. Stored encrypted for this Windows user.'
+      $secret = Read-Host -Prompt 'CSFloat API key (hidden)' -AsSecureString
+    } else {
+      $secret = ConvertTo-SecureString -String ([System.IO.File]::ReadAllText($operatorKeyFile))
+    }
+    try {
+      $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
+      try {
+        $env:STAGING_CSFLOAT_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer).Trim()
+      } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
+      if (-not $env:STAGING_CSFLOAT_API_KEY -or $env:STAGING_CSFLOAT_API_KEY -notmatch '^[!-~]{1,2048}$') {
+        throw 'Empty or invalid operator key. No new key saved.'
+      }
+      if ($ConfigureCSFloat) {
+        New-Item -ItemType Directory -Force -Path $certDir | Out-Null
+        [System.IO.File]::WriteAllText($operatorKeyFile, (ConvertFrom-SecureString -SecureString $secret))
+      }
+    } finally { $secret.Dispose() }
+  }
   Invoke-Docker ($dockerArgs + @('config','--quiet'))
   Write-Host 'Starting isolated staging (HTTPS loopback port 443). Existing projects are not stopped.'
   New-Item -ItemType Directory -Force -Path $certDir | Out-Null
@@ -118,4 +146,6 @@ try {
   Write-Host $_.Exception.Message -ForegroundColor Red
   Write-Host 'If port 443 is occupied, stop only the identified local project yourself; do not delete any volumes.'
   exit 1
+} finally {
+  $env:STAGING_CSFLOAT_API_KEY = $previousOperatorKey
 }

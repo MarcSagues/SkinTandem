@@ -1,5 +1,9 @@
 # AGENTS.md — SkinTandem
 
+## Shared work with Claude
+
+Read [docs/product/COORDINATION.md](docs/product/COORDINATION.md) at the current remote main and inspect open branches and PRs. Run `node scripts/work.mjs Codex` to see Codex tasks or use `Claude` for Claude Code. The original backlog sets scope. The shared board and the latest task branch handoff determine current status. Respect a single writer per task, use separate worktrees and leave reproducible evidence for the other agent. No implicit access to the other agent's conversation.
+
 ## Mission / product rules
 Build a CS2 skin-for-skin P2P negotiation marketplace. Never hold money, skins, Steam credentials, session cookies or personal API keys. No real-money settlement, premium subscription, external payment integration or automatic Steam trading in MVP. Negotiate in our website; the participants manually create/accept the trade in Steam. No exact UI copy of other services. Treat prices as estimates. See docs/product/PLANNING.md and docs/product/backlog.json.
 

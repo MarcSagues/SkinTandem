@@ -1,4 +1,6 @@
-# SkinSwap P2P — Plan de producto e implementación con agentes IA
+# SkinTandem — Plan de producto e implementación con agentes IA
+
+> Para el estado de trabajo y los relevos entre agentes, consulta el [tablero operativo](COORDINATION.md). Este documento conserva la propuesta original.
 **Versión:** 1.0 · 19 de diciembre de 2026 · Nombre provisional
 **Responsable de producto y arquitectura:** Marc
 **Objetivo:** una beta privada con negociación web completa e intercambio bilateral manual en Steam.

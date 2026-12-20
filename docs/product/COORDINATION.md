@@ -1,0 +1,66 @@
+# SkinTandem · Trabajo compartido entre Claude y Codex
+
+Marc dirige el producto. El objetivo de la beta es pasar de «tengo esta skin» a un intercambio acordado sin tener que venderla ni buscar a cada trader fuera de la web. El intercambio se ejecuta manualmente en Steam. La interfaz sigue en inglés.
+
+Este tablero en la rama principal recoge las prioridades y el estado actual. Cada fila deriva de un ticket del [plan original](backlog.json). Sus estados de 2026 son históricos. El código de la rama de trabajo y sus pruebas muestran lo que falta por integrar. Una conversación privada o una copia local antigua no actualiza el tablero.
+
+## Primera sesión
+
+1. Lee [AGENTS.md](../../AGENTS.md), consulta la rama remota y revisa cambios locales, ramas y PR abiertos. Ejecuta `git fetch origin --prune`, `git status --short --branch` y `git log -1 --oneline origin/main`. Si tienes solo conector de GitHub, consulta el SHA de main y los archivos en ese SHA. No sobrescribas trabajo local.
+2. Lee el tablero de `origin/main` y ejecuta `node scripts/work.mjs` en la copia actualizada. Si no tienes el repositorio, pide acceso antes de asumir que ves el mismo código.
+3. En una sesión nueva, Claude empieza por **S10-A** y Codex por **S08-B** si siguen disponibles. Ambos trabajan en los mismos problemas de inventario y precio desde capas distintas. El propietario implementa y el otro revisa. Marc puede reasignar una fila. Una asignación no significa que haya una sesión ejecutándose.
+
+## Tablero
+
+| ID | Prioridad | Estado | Responsable | Depende | Archivos de trabajo | Resultado verificable |
+| --- | --- | --- | --- | --- | --- | --- |
+| S08-A | P0 | VERIFY | Codex | - | packages/pricing/, apps/api/src/pricing/, scripts/start-staging.ps1 | Confirmar en staging que el estado separa BCE y CSFloat. Obtener un precio EUR de tres anuncios válidos o identificar el bloqueo exacto sin exponer claves. |
+| S07-A | P0 | VERIFY | Codex | - | packages/steam-adapter/, apps/api/src/inventory-sync.ts | Resincronizar un arma conocida con amuleto. Verificar su nombre o icono en la tarjeta y la revisión. Un amuleto suelto no cuenta. |
+| S10-A | P0 | READY | Claude | - | apps/web/app/components/ItemPreview.tsx, apps/web/app/components/market-inventory.css, apps/web/test/artwork.test.ts | Probar a 375 y 1440 px un arma con cuatro stickers repetidos y un amuleto, otra con cinco y otra sin accesorios. No tapar el botón, conservar el zoom y el foco al cerrar. Adjuntar capturas con datos ficticios. |
+| S08-B | P0 | READY | Codex | - | apps/api/src/pricing/, packages/pricing/, apps/api/test/pricing-queue.test.ts | Evitar que una variante inválida bloquee las siguientes. Probar tres variantes, la primera falla y las otras reciben cotización. Un 401, 403 o 429 detiene el lote y respeta la pausa global. |
+| S10-B | P0 | READY | Claude | - | apps/web/app/components/Inventory.tsx, apps/web/app/pricing-status.ts, apps/web/test/pricing-status.test.ts | Revisar mensajes con cotización parcial, error BCE, falta de acceso, límite y fase desconocida. Dar una acción clara sin pedir claves a jugadores. Mantener el subtotal solo de ítems con precio. |
+| S14-A | P0 | READY | Codex | - | apps/api/test/trade-journey.test.ts | Probar propuesta, contraoferta y doble aceptación concurrente con las mismas skins. Solo una reserva gana. Las otras propuestas quedan sustituidas sin penalización. |
+| S24-A | P1 | READY | Claude | - | apps/web/app/components/LookingFor.tsx, apps/web/test/requests.test.ts | Auditar solicitudes Any, Any knife y Any glove. Verificar coincidencia en ambos sentidos y que Make offer precarga el ítem correcto en móvil. |
+| S17-A | P1 | WAIT | Claude | S14-A | apps/web/app/components/TradeRoom.tsx, apps/web/test/handoff.test.ts | Revisar entrega manual en Steam, lista exacta de objetos y avisos. Nunca presentar un cierre declarado como rechazo de Steam. |
+| S18-A | P1 | WAIT | Codex | S07-A, S08-A, S10-A, S10-B, S08-B | docs/qa/inventory.md | Recorrer dos usuarios, inventarios, anuncios y propuestas. Documentar cobertura de precios, fase y amuleto, caducidad y fallos de terceros sin identificadores. |
+| S23-A | P1 | WAIT | Codex | S14-A, S17-A, S18-A, S24-A | docs/qa/beta.md | Revisar seguridad, privacidad, métricas y rollback antes de recomendar la beta a Marc. Sin despliegue automático. |
+| S16-A | P2 | BLOCKED | Codex | - | docs/adr/ | Hace falta una fuente autorizada para observar un rechazo, acreditar oferta, actores e ítems y notificarlo. No inferirlo por desaparición del inventario. |
+
+**Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
+
+## Cómo compartir una tarea sin perder trabajo
+
+- Una rama remota por fila, por ejemplo `work/S10-A`. Antes de tocar archivos, mira `git ls-remote --heads origin refs/heads/work/S10-A` y las PR. Si ya existe, lee su último cambio y su relevo. Si está ocupada, revisa sin editar o elige otra fila.
+- Para una tarea nueva usa una copia separada, por ejemplo `git worktree add -b work/S10-A ../SkinTandem-S10-A origin/main`. En esa copia cambia solo la fila a ACTIVE, registra el SHA base y el alcance en el relevo de la rama y publica la reserva con un commit y `git push -u origin work/S10-A`. Si el remoto ha avanzado, vuelve a leerlo. No uses push forzado. El tablero de main puede seguir diciendo READY hasta integrar. La reserva remota tiene prioridad. La CI comprueba los IDs, dependencias, ciclos y solapamientos de archivos de tareas ACTIVE dentro de cada versión del tablero. Los cambios sin publicar y el trabajo en otras ramas requieren comprobación aparte.
+- Para repartir un mismo ticket crea filas hermanas con archivos disjuntos, como S10-A y S10-B. Pacta antes tipos, campos opcionales, errores y fixtures. Solo un autor modifica cada migración, contrato, archivo compartido o lockfile a la vez. Si el alcance cambia, actualiza primero la reserva.
+- Para continuar exactamente donde paró el otro agente, este publica el trabajo parcial y registra el relevo con el próximo responsable. El nuevo autor parte de la punta de la misma rama y comprueba su SHA antes de escribir. Si dos sesiones siguen activas, mantén un solo escritor. No copies el proyecto entre chats.
+- Al acabar, actualiza solo tu fila y el relevo, abre una PR si procede y enlaza las pruebas. El otro agente revisa el diff frente a main y anota defectos reproducibles. Actualiza la base antes de integrar, conserva las filas de otros y sigue las reglas de integración de AGENTS.md. La revisión de una PR propia no sustituye la revisión externa.
+
+### Relevo mínimo por rama
+
+Usa `docs/product/handoffs/<ID>.md` si la tarea continúa en otra sesión. Una PR puede enlazar ese archivo. Identifica el último commit de código antes del commit de documentación.
+
+- ID, estado, autor, siguiente responsable, rama, SHA base y último SHA de código.
+- Archivos modificados y cambios de contrato. Qué se comprobó y qué falla.
+- Comandos exactos, resultados y enlace a CI. Separa fixtures, navegador y staging real.
+- Bloqueo, pasos para reproducir sin secretos y siguiente acción concreta.
+
+## Relevo inicial · Base 7ad224a
+
+- **S08-A**. Marc vio «CSFloat · Access denied» en la versión 0.19. Dos dependencias compartían el mismo error. La migración 015 añade etapa, HTTP y estado de clave sin registrar el secreto. Hay pruebas con 403 del BCE y de CSFloat, reintento con clave y pausa tras rechazo autenticado. Falta observar la etapa en Docker Desktop. Si es el BCE, no cambiar credenciales. Si CSFloat deniega la consulta anónima, seguir la [guía del operador](../staging.md#csfloat-and-item-previews-019).
+- **S07-A**. Faltaba un amuleto aplicado. El importador admite un bloque keychain_info con imagen CDN aunque no incluya la etiqueta inglesa. Prueba sintética con imagen sin nombre y stickers malformados. Falta resincronizar el arma de Marc. Si persiste, documentar una muestra mínima sin identificadores. No inventar el nombre del amuleto.
+- **S10-A**. Claude puede probar la presentación con datos ficticios desde ahora, sin pedir acceso a Steam. El componente Artwork consume stickers y attachments. Los iconos sin URL usan iniciales. La imagen de catálogo no certifica la posición de los accesorios.
+- **S08-B**. Codex puede reproducir un lote que falla fuera del bucle de variantes en apps/api/src/pricing/csfloat.ts. Aislar solo errores propios de un ítem y conservar límites globales. Revisar la regla de tres comparables y no cambiar su semántica.
+
+## Contratos para este ciclo
+
+- [API](../api.md) y [staging](../staging.md) contienen el detalle. El inventario se sincroniza manualmente. El worker de precios es independiente. Las consultas de estado nunca fuerzan llamadas externas.
+- Precios en céntimos EUR. Un precio desconocido se muestra como pendiente o no disponible. El precio base no incluye la prima de accesorios. Nunca mezclar fases ni sustituir CSFloat silenciosamente.
+- Conservar varias propuestas con un mismo activo. La primera aceptación válida de la revisión actual reserva el activo. El proponente nunca acepta su propia revisión. Un cambio de accesorios requiere revisión nueva.
+- Sin custodia, acciones de Steam automáticas, claves de jugadores ni secretos en Git, mensajes o capturas. Los pagos, préstamos y promociones de pago quedan fuera del ciclo.
+
+## Pruebas y próxima decisión
+
+Ejecuta `pnpm test:steam`, `pnpm test:pricing` o `pnpm test:web` según el alcance. Para integración usa `pnpm typecheck`, `pnpm test:all` y `pnpm build`. La CI ejecuta además `pnpm test:pg` con PostgreSQL independiente. Si falla un proveedor real, guarda solo la etapa, el código HTTP y la hora. Para un amuleto ausente basta una muestra saneada de la descripción y el nombre del arma. Marca VERIFY hasta comprobar la corrección.
+
+El objetivo de beta es que dos personas encuentren una oferta compatible, acuerden la misma revisión y abran el intercambio manual sin perder el control de sus skins. Marc decide el lanzamiento tras S23-A.

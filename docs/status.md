@@ -1,3 +1,7 @@
+# MVP 0.20 · Shared work and inventory follow-up
+
+The [shared board](product/COORDINATION.md) tracks live issues and the next owner. Steam sign-in and inventory sync are in place. The 0.19 rollout added CSFloat EUR estimates, optional external previews and accessory images. Marc reported access denied during pricing and an absent applied charm. Neither live issue is closed. Version 0.20 separates ECB and listings errors, supports operator configuration on Windows and recognizes image-only keychain blocks. Recheck both in staging.
+
 # Checkpoint 2026-12-20 — MVP 0.18 (inventory pricing and applied stickers)
 
 Marc confirmed a successful live Steam inventory import after the 0.16 visibility fix.

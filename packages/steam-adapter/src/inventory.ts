@@ -128,7 +128,7 @@ function toItem(assetId: string, d: Record<string, unknown>): SteamInventoryItem
   const wear = WEARS[str(tag('Exterior')?.internal_name) ?? ''] ?? 'No wear';
   const title = marketHashName.replace(/ \((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)$/, '');
   const icon = typeof d.icon_url === 'string' && ICON_PATH.test(d.icon_url) ? d.icon_url : null;
-  const attachments = wear!=='No wear' && !['CSGO_Type_Knife','Type_Hands'].includes(typeTag)
+  const attachments = (wear!=='No wear'||/ \((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)$/.test(marketHashName)) && !['CSGO_Type_Knife','Type_Hands','CSGO_Tool_Sticker','CSGO_Tool_Keychain'].includes(typeTag)
     ? accessories(d.descriptions) : undefined;
   const stickers=attachments?.stickers.map(x=>x.name);
   return Object.freeze({

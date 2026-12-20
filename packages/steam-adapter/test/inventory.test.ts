@@ -187,3 +187,16 @@ test('Steam card artwork preserves duplicate stickers and charm, ignores spoofed
  assert.deepEqual(read(icon),{stickers:[{name:'NiP',icon},{name:'NiP',icon}],charms:[{name:'Cat',icon:charm}]});
  assert.deepEqual(read(icon.replace('.com/','.com.evil.test/'))?.stickers.map(x=>x.icon),[null,null]);
 });
+
+test('image-only keychain metadata survives malformed stickers without turning a loose charm into an attachment',()=>{
+ const icon='https://shared.fastly.steamstatic.com/apps/730/icons/econ/keychains/cat.abc.png';
+ const raw='<div id="keychain_info"><center><img src="'+icon+'"></center></div>';
+ const read=(html:string,gun=true)=>parseInventoryPage(page([asset('10','1')],[{
+  ...desc('1',gun?'AK-47 | Redline (Field-Tested)':'Charm | Cat',gun?'CSGO_Type_Rifle':'CSGO_Tool_Keychain',null),
+  descriptions:[{value:'Sticker: &lt;bad&gt;'},{type:'html',value:html}]}]))!.items[0]!;
+ assert.deepEqual(read(raw).attachments?.charms,[{name:'Applied charm',icon}]);
+ assert.equal(read(raw.replace('<img','<img title="Charm | Mini AK"')).attachments?.charms[0]?.name,'Mini AK');
+ assert.equal(read(raw.replace('steamstatic.com','steamstatic.com.evil.example')).attachments,undefined);
+ assert.equal(read(raw.replace('keychain_info','lore')).attachments,undefined);
+ assert.equal(read(raw,false).attachments,undefined);
+});

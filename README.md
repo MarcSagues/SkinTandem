@@ -1,4 +1,6 @@
-# SkinTandem — MVP 0.19
+# SkinTandem — MVP 0.20
+
+[Claude and Codex work board](docs/product/COORDINATION.md) · [Local staging](docs/staging.md) · [API](docs/api.md)
 
 P2P CS2 skin-for-skin marketplace. Negotiate on SkinTandem, then complete the trade manually on Steam. No custody, legal tender, wallet, deposits, or automatic Steam actions. This repository is a local development checkpoint, not a production-ready public platform.
 

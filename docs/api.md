@@ -147,7 +147,7 @@ Eligible states are AGREED or PENDING_ON_STEAM without verified evidence. Reques
 
 Real inventories are marked stale after a close and older in-flight syncs fenced (`REFRESH_REQUIRED` in sync status; existing 429 result retains its cooldown). Real agreed items and listings are unavailable until a new full inventory read; no auto-relisting. Demo assets are fictional and can be reused. No reputation effect.
 
-## Sticker and catalog metadata (0.18)
+## Accessories and price diagnostics (0.20)
 
 Inventory, trader inventory and listings include `stickers: string[] | null`.
 The original repeat count and order of labels are preserved. Null means no
@@ -157,6 +157,8 @@ Revisions retain their own `snapshot_stickers`. Accept returns 409
 `STICKERS_CHANGED` if refreshed data differs, before reserving any items.
 
 `GET /me/inventory/sync` also returns `pricing`, null before the first worker
-claim, otherwise `{result,lastSuccessAt,refreshing,fresh,quoteCount}` for the
-shared Skinport catalog. Individual estimates require exact identity, stock
+claim, otherwise `{provider,result,lastSuccessAt,refreshing,fresh,quoteCount,failureStage,httpStatus,keyMissing,retryAt}`.
+The CSFloat worker reports the failed dependency (`ecb` or `csfloat`) and HTTP status when available. `keyMissing` distinguishes anonymous and authenticated denials only. No raw error, credential, or provider body is returned. The shared feed also supports legacy Skinport mode. Individual estimates require exact identity, stock
 and a fresh source timestamp. The status route never initiates a catalog fetch.
+
+When present, the optional attachments object contains arrays of stickers and charms, each with a display name and a nullable Steam CDN icon. A verified keychain image without a usable label has the display name “Applied charm”. Treat that label as unknown identity. Changing such an image invalidates acceptance. Never infer the exact position on the weapon from the order of thumbnails.

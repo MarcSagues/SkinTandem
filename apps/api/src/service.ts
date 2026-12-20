@@ -252,8 +252,27 @@ export class MarketplaceService {
    return {applied:true,trade:t};
   });
  }
- async messages(actor:string,id:string){await this.load(this.db,id,actor);return this.db.query("SELECT id,sender_id,CASE WHEN moderation_status='HIDDEN' THEN NULL ELSE body END AS body,moderation_status='HIDDEN' AS hidden,created_at FROM messages WHERE trade_id=$1 ORDER BY created_at,id LIMIT 100",[id])}
- async message(actor:string,id:string,body:string){return this.db.transaction(async q=>{const t=await this.load(q,id,actor,true);await assertCanTrade(q,actor);assertParticipant(t,actor);const [row]=await q.query('INSERT INTO messages(id,trade_id,sender_id,body) VALUES($1,$2,$3,$4) RETURNING id,sender_id,body,false AS hidden,created_at',[uuid(),id,actor,body]);return row})}
+ // The cursor is an opaque message ID belonging to this trade. A composite timestamp/ID
+ // order guarantees stable page boundaries even when multiple messages share a timestamp.
+ async messages(actor:string,id:string,before?:string){
+  await this.load(this.db,id,actor);
+  if(before&&!(await this.db.query('SELECT id FROM messages WHERE trade_id=$1 AND id=$2',[id,before])).length)fail(404,'NOT_FOUND','Message not found');
+  const cursor=before?' AND (created_at,id)<(SELECT created_at,id FROM messages WHERE trade_id=$1 AND id=$2)':'';
+  return this.db.query(`SELECT * FROM (
+   SELECT id,sender_id,CASE WHEN moderation_status='HIDDEN' THEN NULL ELSE body END AS body,moderation_status='HIDDEN' AS hidden,created_at
+   FROM messages WHERE trade_id=$1${cursor} ORDER BY created_at DESC,id DESC LIMIT 100
+  ) AS page ORDER BY created_at,id`,before?[id,before]:[id]);
+ }
+ async message(actor:string,id:string,body:string){return this.db.transaction(async q=>{
+  const t=await this.load(q,id,actor,true);await assertCanTrade(q,actor);assertParticipant(t,actor);
+  const [row]=await q.query('INSERT INTO messages(id,trade_id,sender_id,body) VALUES($1,$2,$3,$4) RETURNING id,sender_id,body,false AS hidden,created_at',[uuid(),id,actor,body]);
+  const recipient=t.initiatorId===actor?t.recipientId:t.initiatorId;
+  // The trade row lock serializes chat sends. Keep at most one unread message
+  // alert per recipient/trade; never include private chat text in the inbox.
+  const unread=await q.query("UPDATE notifications SET created_at=GREATEST(created_at,now()) WHERE user_id=$1 AND trade_id=$2 AND kind='MESSAGE_RECEIVED' AND read_at IS NULL RETURNING id",[recipient,id]);
+  if(!unread.length)await q.query('INSERT INTO notifications(id,user_id,trade_id,kind,message) VALUES($1,$2,$3,$4,$5)',[uuid(),recipient,id,'MESSAGE_RECEIVED','New message in your negotiation']);
+  return row;
+ })}
  async notifications(actor:string){return this.db.query('SELECT id,trade_id,kind,message,created_at,read_at FROM notifications WHERE user_id=$1 ORDER BY created_at DESC,id LIMIT 100',[actor])}
- async markRead(actor:string,id:string){const [row]=await this.db.query('UPDATE notifications SET read_at=COALESCE(read_at,now()) WHERE id=$1 AND user_id=$2 RETURNING id,read_at',[id,actor]);if(!row)fail(404,'NOT_FOUND','Notification not found');return row}
+ async markRead(actor:string,id:string){const [row]=await this.db.query('UPDATE notifications SET read_at=COALESCE(read_at,GREATEST(created_at,now())) WHERE id=$1 AND user_id=$2 RETURNING id,read_at',[id,actor]);if(!row)fail(404,'NOT_FOUND','Notification not found');return row}
 }

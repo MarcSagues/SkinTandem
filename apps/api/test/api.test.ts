@@ -202,3 +202,32 @@ test('HTTP closure: explicit attestation, participant/version checks, waiting ta
   assert.equal((await req('/trades','alice','POST',{recipientId:'bob',offeredAssetIds:['a-knife'],requestedAssetIds:['b-gloves']})).status,201);
  }finally{await close()}
 });
+
+test('chat inbox: recipient-only coalesced alerts, read ownership and new alerts after reading',async()=>{
+ const {app,close}=await makeApp(await testConfig());
+ try{
+  await app.listen(0,'127.0.0.1');const req=sessionClient(await app.getUrl()+'/api/v1');
+  const t=await req('/trades','alice','POST',{recipientId:'bob',offeredAssetIds:['a-knife'],requestedAssetIds:['b-gloves']});assert.equal(t.status,201);
+  const id=t.data.id,path='/trades/'+id+'/messages';
+  const empty=await req(path,'bob');assert.equal(empty.status,200);assert.deepEqual(empty.data,[]);
+  const sends=await Promise.all(['Private offer details','Would you consider another skin?'].map(body=>req(path,'alice','POST',{body})));
+  assert.deepEqual(sends.map(r=>r.status),[201,201]);
+  const alerts=async(actor:string)=>(await req('/notifications',actor)).data.filter((n:any)=>n.kind==='MESSAGE_RECEIVED');
+  const bobAlerts=await alerts('bob');assert.equal(bobAlerts.length,1);const notice=bobAlerts[0];
+  assert.equal(notice.trade_id,id);assert.equal(notice.read_at,null);assert.equal(notice.message,'New message in your negotiation');
+  assert.equal((await alerts('alice')).length,0);assert.equal((await alerts('charlie')).length,0);
+  assert.equal((await req('/notifications/'+notice.id+'/read','alice','PATCH')).status,404);
+  assert.equal((await req(path,'charlie')).status,404);
+  assert.equal((await req(path+'?before='+sends[0]!.data.id,'charlie')).status,404);
+  assert.equal((await req(path+'?before=invalid%20cursor','bob')).status,422);
+  assert.equal((await req(path+'?before=missing','bob')).status,404);
+  const messages=await req(path,'bob');assert.equal(messages.status,200);assert.equal(messages.data.length,2);
+  const older=await req(path+'?before='+messages.data[1].id,'bob');assert.equal(older.status,200);assert.deepEqual(older.data,[messages.data[0]]);
+  assert.equal((await req('/notifications/'+notice.id+'/read','bob','PATCH')).status,200);
+  assert.equal((await req(path,'alice','POST',{body:'New message after reading'})).status,201);
+  const after=await alerts('bob');assert.equal(after.length,2);assert.equal(after.filter((n:any)=>!n.read_at).length,1);assert.notEqual(after.find((n:any)=>!n.read_at).id,notice.id);
+  assert.equal((await req(path,'bob','POST',{body:'Thanks!'})).status,201);
+  assert.equal((await alerts('alice')).length,1);
+  assert.equal((await req('/trades/'+id,'bob')).data.version,1,'chat must not invalidate an agreement revision');
+ }finally{await close()}
+});

@@ -1,3 +1,24 @@
+# Checkpoint 2026-12-20 — MVP 0.17 (negotiation chat)
+
+- **Private notifications:** a sent message atomically creates or refreshes one unread
+  alert for the counterparty, not the sender. The trade lock serializes concurrent sends;
+  after reading, the next message creates a new alert. Notifications contain no message text.
+- **Chat history:** the participant-only endpoint returns the latest 100 chronologically;
+  an exclusive same-trade message ID cursor loads earlier pages, with timestamp/ID ordering.
+  Hidden messages stay redacted. Older/Newer navigation, retry and latest-message scrolling
+  preserve the negotiation revision independently. Opening a message alert selects Chat on
+  mobile and desktop. Existing in-app polling is retained; no push delivery or outbox worker.
+- **Validation:** `pnpm test:all` passed (155 passed, 8 skipped, 0 failures: 78 API/domain,
+  34 Steam adapter, 14 pricing, 12 DB, 11 web and 6 staging). `pnpm typecheck` and final
+  `pnpm build` passed. The added HTTP and pagination regressions cover concurrent sends,
+  alert ownership/read behavior, 205 equal-time messages, hidden content and foreign cursors.
+  The mobile alert-open scenario was added to the optional browser smoke script and syntax
+  checked, but no working Chromium was available. Standalone PostgreSQL tests are delegated
+  to CI. No migrations, dependencies, new provider calls or automated Steam actions.
+- **Next:** Marc has migrated to the GitHub clone but has not yet retested live inventory sync.
+  Rehearse inventory and negotiation with two consenting Steam accounts before beta. Keep
+  unverified Steam outcomes clearly separate from confirmed evidence.
+
 # Checkpoint 2026-12-20 — MVP 0.16 (live inventory public-visibility fix)
 
 Marc signed in on local staging and submitted a redacted diagnostic: HTTP 200, success 1,

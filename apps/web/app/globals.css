@@ -773,3 +773,5 @@ small,.small{font-size:13px}
 .closure-check input { flex: 0 0 auto; margin: 3px 0 0; accent-color: var(--accent); }
 .closure-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 700px) { .closure-buttons .btn { flex: 1 1 100%; } }
+
+.chat-pagination{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:8px 14px;border-bottom:1px solid var(--rule)}.chat-pagination>div{display:flex;gap:12px;flex-wrap:wrap}.chat-pagination button:disabled{opacity:.5;cursor:default}.chat-error{padding:10px 14px;color:var(--muted);font-size:12px;border-bottom:1px solid var(--rule)}

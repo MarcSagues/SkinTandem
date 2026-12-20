@@ -28,7 +28,7 @@ Base `http://127.0.0.1:4000/api/v1`. For authenticated calls use the HttpOnly ap
 | POST /trades/:id/decline | Decline received revision |
 | POST /trades/:id/withdraw | Withdraw one's sent revision |
 | POST /trades/:id/steam-offer | Report ID; does not verify Steam |
-| GET, POST /trades/:id/messages | Participant-only chat |
+| GET /trades/:id/messages?before=..., POST /trades/:id/messages | Participant-only chat; optional older-message cursor |
 | GET /notifications, PATCH /notifications/:id/read | Own notifications |
 
 Example request:
@@ -44,6 +44,16 @@ Send:
 Accept/decline/withdraw: `{"expectedVersion":1}`. All revisions' sides use the ORIGINAL initiator's perspective. A stale version, duplicate reservation or invalid transition returns 409. Multiple open offers for the same asset are allowed; losers close as SUPERSEDED when the first is accepted. No user can send a Steam observation by HTTP. Steam offer IDs remain strings.
 
 The demo offer picker requires an authenticated local-demo application session and never exposes locked inventory or assets reserved by unrelated trades. If a valid participant-only tradeId is supplied, its own reservations remain visible for editing a reopened agreement. Unlisted demo fixture assets are intentionally offer-discoverable; production must implement explicit consent for inventory visibility. Catalog data is seed-only (not a complete CS2 catalog); search tolerates simple spelling mistakes. A supplied wear without maxFloat defaults to that wear’s upper bound; explicit contradictory values are rejected. A request involving an unavailable reserved item reports offerUnavailable instead of silently matching a reduced offer. Unknown reversals, Steam account age and member date are null rather than fabricated.
+
+Chat reads return an array of at most 100 messages in chronological order, newest
+page by default. To load the previous page, supply the oldest displayed message ID
+as `before`; the cursor is exclusive and must belong to the same trade. Ordering
+uses `(created_at, id)` to break timestamp ties. Invalid input is 422; missing or
+foreign cursors and non-participants return 404. Hidden messages retain their IDs
+and positions but have a null body. Posting a message atomically creates or refreshes
+one unread `MESSAGE_RECEIVED` inbox alert for the counterparty (no message content
+in the alert). A further message after the alert is read creates a new alert.
+This does not change trade version, status, reservations, or verification.
 
 Trade summaries include counterparty_name, offered_count, requested_count, offered_minor, requested_minor (original initiator perspective). The web client presents balances from the current viewer's perspective.
 

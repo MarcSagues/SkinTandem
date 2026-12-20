@@ -1,4 +1,4 @@
-# SkinTandem — MVP 0.16
+# SkinTandem — MVP 0.17
 
 P2P CS2 skin-for-skin marketplace. Negotiate on SkinTandem, then complete the trade manually on Steam. No custody, legal tender, wallet, deposits, or automatic Steam actions. This repository is a local development checkpoint, not a production-ready public platform.
 
@@ -72,6 +72,15 @@ valid, nonempty terminal page with a reported total within one page may now expo
 a smaller number of assets; only returned, tradable items can be listed. The gap is
 shown as not visible, not evidence of an item transfer or reversal. Incomplete
 pagination, malformed and empty-positive responses are still refused.
+
+## Negotiation chat (0.17)
+
+New messages create an in-app notification for the other trader. Repeated unread
+messages in the same room are combined into a single alert; opening it takes
+you directly to Chat on desktop or mobile. The room loads the newest 100 messages,
+with Older / Newer navigation for long conversations. Alerts contain no chat
+text, do not change the agreement revision, and use existing authenticated polling.
+No push notification service or external Steam activity is introduced.
 
 ## Validate
 

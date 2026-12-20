@@ -200,3 +200,22 @@ test('image-only keychain metadata survives malformed stickers without turning a
  assert.equal(read(raw.replace('keychain_info','lore')).attachments,undefined);
  assert.equal(read(raw,false).attachments,undefined);
 });
+
+test('Sticker Slab charms import with their sticker artwork, named as slabs and never as stickers',()=>{
+ // Markup shape copied from a real Steam inventory (S07-B): the slab image lives under econ/stickers/.
+ const slab='https://cdn.steamstatic.com/apps/730/icons/econ/stickers/cph2024/koi_holo_1355_37.29bbbd953ac950cd.png';
+ const sticker='https://cdn.steamstatic.com/apps/730/icons/econ/stickers/cph2024/koi_holo.010f83d08f5517dc.png';
+ const block=(src:string,label:string)=>'<br><div id="keychain_info" class="keychain_info" style="border: 2px solid rgb(102, 102, 102); border-radius: 6px; width=100%; margin:4px; padding:8px;"><center><img width=64 height=48 src="'+src+'" title="'+label+'"><br>'+label+'</center></div>';
+ const read=(...descriptions:unknown[])=>parseInventoryPage(page([asset('10','1')],[{...desc('1','AK-47 | Neon Rider (Field-Tested)','CSGO_Type_Rifle','WearCategory2'),descriptions}]))!.items[0]!;
+ const item=read(
+  {type:'html',name:'sticker_info',value:'<br><div id="sticker_info" name="sticker_info" title="Sticker"><center><img width=64 height=48 src="'+sticker+'"><br>Sticker: KOI (Holo) | Copenhagen 2024</center></div>'},
+  {type:'html',name:'keychain_info',value:block(slab,'Sticker Slab: KOI (Holo) | Copenhagen 2024')});
+ assert.deepEqual(item.attachments,{stickers:[{name:'KOI (Holo) | Copenhagen 2024',icon:sticker}],charms:[{name:'Sticker Slab: KOI (Holo) | Copenhagen 2024',icon:slab}]});
+ assert.deepEqual(item.stickers,['KOI (Holo) | Copenhagen 2024']);
+ // A slab alone still counts as an attachment; a regular charm keeps working next to the same markup.
+ assert.deepEqual(read({type:'html',name:'keychain_info',value:block(slab,'Sticker Slab: KOI (Holo) | Copenhagen 2024')}).attachments?.charms.map(x=>x.icon),[slab]);
+ const charm='https://cdn.steamstatic.com/apps/730/icons/econ/keychains/missinglink/kc_cat.42fb7016d479.png';
+ assert.deepEqual(read({type:'html',name:'keychain_info',value:block(charm,"Charm: Lil&#39; Cat")}).attachments?.charms,[{name:"Lil' Cat",icon:charm}]);
+ // Sticker artwork outside keychain_info never becomes a charm.
+ assert.equal(read({type:'html',name:'sticker_info',value:'<img src="'+slab+'"><br>Sticker Slab: KOI'}).attachments,undefined);
+});

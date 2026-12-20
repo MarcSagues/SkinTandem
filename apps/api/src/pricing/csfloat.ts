@@ -1,6 +1,10 @@
 import {randomUUID} from 'node:crypto';
 import type {Database} from '../db.ts';
-import {CSFloatClient,FeedError,validTarget,type Target,type Estimate,type FX} from '../../../../packages/pricing/src/csfloat.ts';
+import {CSFloatClient,FeedError,validTarget,stopsBatch,type Target,type Estimate,type FX} from '../../../../packages/pricing/src/csfloat.ts';
+
+// S08-B: at most BATCH quotes per run, picked from a wider window so invalid variants (rejected by validTarget,
+// never quoted, never written) cannot fill the batch and starve valid ones.
+const BATCH=10,CANDIDATES=200;
 
 // One bounded batch across the whole installation. No HTTP inside a transaction.
 export class CSFloatRefresh{
@@ -26,19 +30,30 @@ export class CSFloatRefresh{
     GROUP BY 1,2,3)
    SELECT w.name,w.variant,w.index FROM wanted w LEFT JOIN csfloat_quotes c ON c.market_hash_name=w.name AND c.variant=w.variant
    WHERE c.observed_at IS NULL OR c.observed_at<=now()-interval '13 minutes'
-   ORDER BY c.observed_at ASC NULLS FIRST,w.listed DESC,w.name,w.variant LIMIT 10`);
-  let failure:FeedError|undefined;
+   ORDER BY c.observed_at ASC NULLS FIRST,w.listed DESC,w.name,w.variant LIMIT ${CANDIDATES}`);
+  const batch=targets.filter(validTarget).slice(0,BATCH);
+  let failure:FeedError|undefined,itemFailure:FeedError|undefined,answered=0;
   let stage:'ecb'|'csfloat'='ecb';
   const quotes:{target:Target;value:Estimate|null;fx:FX}[]=[];
   try{
-   if(targets.length){
+   if(batch.length){
     const fx=await this.client.rate();
     stage='csfloat';
-    for(const target of targets.filter(validTarget)){
-     quotes.push({target,value:await this.client.quote(target,fx),fx});
+    for(const target of batch){
+     try{quotes.push({target,value:await this.client.quote(target,fx),fx});answered++}
+     catch(e){
+      // 401/403/429: stop here and respect the global pause. Quotes already obtained are kept.
+      if(stopsBatch(e)){failure=e;break}
+      // Anything else concerns this variant only (404, 5xx, malformed or oversized body): record it as
+      // "no price now" (never a stale price) so it rotates to the back of the queue, and go on.
+      itemFailure=e instanceof FeedError?e:new FeedError('UNAVAILABLE',120);
+      quotes.push({target,value:null,fx});
+     }
     }
    }
   }catch(e){failure=e instanceof FeedError?e:new FeedError('UNAVAILABLE',120)}
+  // Every variant failed on its own: report the provider as unavailable, without blocking the next run.
+  if(!failure&&itemFailure&&!answered)failure=itemFailure;
   return this.db.transaction(async q=>{
    const active=await q.query("SELECT provider FROM pricing_refresh WHERE provider='csfloat' AND attempt_id=$1 AND lease_until>now() FOR UPDATE",[token]);
    if(!active.length)return 'SUPERSEDED';
@@ -55,7 +70,7 @@ export class CSFloatRefresh{
      last_success_at=CASE WHEN $3::boolean THEN now() ELSE last_success_at END,
      quote_count=(SELECT count(*) FROM csfloat_quotes WHERE price_minor IS NOT NULL AND observed_at>=now()-interval '15 minutes'),
      next_attempt_at=GREATEST(next_attempt_at,now()+make_interval(secs=>$2::int)) WHERE provider='csfloat'`,
-     [result,failure?.delay??0,quotes.length>0,failure?stage:null,failure?.status??null,
+     [result,failure?.delay??0,answered>0,failure?stage:null,failure?.status??null,
       failure?.kind==='ACCESS_DENIED'&&stage==='csfloat'?!this.client.hasKey:null]);
    return result;
   });

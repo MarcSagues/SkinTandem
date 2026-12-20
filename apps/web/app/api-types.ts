@@ -1,4 +1,5 @@
 import {fadeLabel} from './fade';
+import {missingPriceReason} from './pricing-status';
 export type Api = <T>(path:string,method?:string,body?:unknown)=>Promise<T>;
 export type Decoration={name:string;icon:string|null};
 export type Attachments={stickers:Decoration[];charms:Decoration[]};
@@ -16,6 +17,7 @@ export const itemDetailText=(item:ItemDetails & {wear?:string|null;title?:string
 export const safeInspectLink=(value:ItemDetails['inspect_link'])=>typeof value==='string'&&value.length<=4200&&/^steam:\/\/run\/730\/\/\+csgo_econ_action_preview%20(?:[0-9A-F]{2}){8,2048}$/.test(value)?value:null;
 export const metadataTooltip=(item:ItemDetails)=>[item.float_source?'Float: '+item.float_source:null,item.seed_source?'Pattern: '+item.seed_source:null,item.finish_source?'Finish: '+item.finish_source:null].filter(Boolean).join(' · ')||'Item details';
 export interface Item extends ItemDetails {
+ price_state?:string|null;quote_listings?:number|null;
  id:string;owner_id:string;title:string;category:string;wear:string;phase:string|null;price_minor:number;tradable:boolean;listed:boolean;float:string|number|null;price_known?:boolean;icon_path?:string|null;sync_required?:boolean;
  source?:string;sampled_at?:string;price_source?:string|null;price_observed_at?:string|null;catalog_key?:string;reserved?:boolean;listing_id?:string|null;wanted_kind?:string|null;wanted_category?:string|null;wanted_title?:string|null;wanted_min_minor?:number|null;wanted_max_minor?:number|null;
 }
@@ -39,8 +41,8 @@ const knownNames=new Map<string,string>();
 export const rememberName=(id:string|null|undefined,name:string|null|undefined)=>{if(id&&name)knownNames.set(id,name)};
 const DEMO_NAMES:Record<string,string>={mod:'Morgan (moderator)',mod2:'Riley (moderator)'};
 export const nameOf=(id:string)=>knownNames.get(id)??DEMO_NAMES[id]??(/^[a-z]{2,20}$/.test(id)?id.charAt(0).toUpperCase()+id.slice(1):'Trader');
-export const estimateTooltip=(x:{source?:string|null;sampled_at?:string|null;price_source?:string|null;price_observed_at?:string|null;price_known?:boolean;price_minor?:number})=>{
- if(x.price_known===false||x.price_minor===0)return 'Price estimate unavailable';
+export const estimateTooltip=(x:{title?:string;source?:string|null;sampled_at?:string|null;price_source?:string|null;price_observed_at?:string|null;price_known?:boolean;price_minor?:number;phase?:string|null;price_state?:string|null;quote_listings?:number|null})=>{
+ if(x.price_known===false||x.price_minor===0)return (x.title!==undefined&&missingPriceReason({...x,title:x.title,price_minor:x.price_minor??0}))||'Price estimate unavailable';
  const source=x.price_source??(x.source==='demo'?'demo':null);
  const time=x.price_observed_at??(x.source==='demo'?x.sampled_at:null);
  const date=time?new Date(time):null;

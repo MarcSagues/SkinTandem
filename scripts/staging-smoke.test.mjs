@@ -15,7 +15,7 @@ const location = 'https://steamcommunity.com/openid/login?' + new URLSearchParam
 });
 const binding = 'skintandem_steam_binding=fixture; Path=/api/v1/auth/steam; HttpOnly; Secure; SameSite=Lax';
 const responses = {
-  '/api/v1/health/ready': reply(200,{ status:'ready', schema:'015_price_diagnostics', steamVerification:false }),
+  '/api/v1/health/ready': reply(200,{ status:'ready', schema:'016_price_tiers', steamVerification:false }),
   '/': reply(200,'<html><body>SkinTandem</body></html>', {
     'content-type':'text/html', 'x-content-type-options':'nosniff', 'x-frame-options':'DENY'
   }),
@@ -41,7 +41,7 @@ test('valid local staging contract passes, no redirect is followed', async () =>
 });
 test('stale migration or unexpected Steam verification fails closed', async () => {
   await assert.rejects(runSmoke(fake({'/api/v1/health/ready':reply(200,{status:'ready',schema:'old',steamVerification:false})}),options), /Unexpected schema/);
-  await assert.rejects(runSmoke(fake({'/api/v1/health/ready':reply(200,{status:'ready',schema:'015_price_diagnostics',steamVerification:true})}),options), /Unexpected schema/);
+  await assert.rejects(runSmoke(fake({'/api/v1/health/ready':reply(200,{status:'ready',schema:'016_price_tiers',steamVerification:true})}),options), /Unexpected schema/);
 });
 test('demo mode, anonymous inventory or exposed private routes fail closed', async () => {
   await assert.rejects(runSmoke(fake({'/api/v1/auth/demo':reply(200,{})}),options),/Demo login/);

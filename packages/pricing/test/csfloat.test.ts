@@ -38,3 +38,20 @@ test('ECB conversion respects weekends, expiry and provider isolation',async()=>
  await assert.rejects(provider.quote(t,fx),e=>e instanceof FeedError&&e.delay===1200);
  assert.equal(calls,2);
 });
+
+test('S08-C: CSFloat quota headers (epoch or seconds) and the 5 % reserve',async()=>{
+ const {readRate,quotaLow,listingCount}=await import('../src/csfloat.ts');
+ const now=Date.parse('2026-12-20T22:00:00Z');
+ const h=(o:Record<string,string>)=>({get:(k:string)=>o[k]??null});
+ assert.deepEqual(readRate(h({'x-ratelimit-limit':'2000','x-ratelimit-remaining':'1234','x-ratelimit-reset':String(now/1000+600)}),now),{limit:2000,remaining:1234,resetAt:'2026-12-20T22:10:00.000Z'});
+ assert.equal(readRate(h({'x-ratelimit-limit':'200','x-ratelimit-remaining':'10','x-ratelimit-reset':'60'}),now)?.resetAt,'2026-12-20T22:01:00.000Z');
+ for(const bad of [{} as Record<string,string>,{'x-ratelimit-limit':'10','x-ratelimit-remaining':'11','x-ratelimit-reset':'60'},{'x-ratelimit-limit':'0','x-ratelimit-remaining':'0','x-ratelimit-reset':'60'},{'x-ratelimit-limit':'10','x-ratelimit-remaining':'-1','x-ratelimit-reset':'60'},{'x-ratelimit-limit':'10','x-ratelimit-remaining':'5','x-ratelimit-reset':String(now/1000+30*86400)}])
+  assert.equal(readRate(h(bad),now),null,JSON.stringify(bad));
+ const at=new Date(now+60_000).toISOString();
+ assert.equal(quotaLow({limit:100,remaining:5,resetAt:at},now),true);
+ assert.equal(quotaLow({limit:100,remaining:6,resetAt:at},now),false);
+ assert.equal(quotaLow({limit:20,remaining:2,resetAt:at},now),true,'at least 2 kept on small quotas');
+ assert.equal(quotaLow({limit:100,remaining:0,resetAt:new Date(now-1000).toISOString()},now),false,'after the reset the window is open again');
+ assert.equal(quotaLow(null,now),false);
+ assert.equal(listingCount({data:[]},{name:'AK-47 | Redline (Field-Tested)',variant:'',index:null}),0);
+});

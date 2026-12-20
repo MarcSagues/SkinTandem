@@ -88,3 +88,27 @@ test('full or empty coverage shows no partial notice; phase detection matches th
  assert.equal(needsPhase({title:'Karambit | Doppler',phase:'Ruby'}),false);
  assert.equal(needsPhase({title:'AK-47 | Redline',phase:null}),false);
 });
+
+test('S08-C: every missing price has a reason, and the CSFloat quota is visible to the operator',async()=>{
+ const {priceCoverage,coverageNotice,missingPriceReason,quotaText,priceNotice}=await import('../app/pricing-status');
+ const item=(title:string,price_state:string|null,price_minor=0,quote_listings:number|null=null)=>({title,price_state,price_minor,price_known:price_minor>0,quote_listings});
+ const items=[item('AK-47 | A','priced',1000),item('Sticker | B','thin',0,2),item('AK-47 | C','error'),item('Sealed Graffiti | D','pending'),item('★ Karambit | Doppler','phase')];
+ const c=priceCoverage(items);
+ assert.deepEqual({...c,subtotal:undefined},{total:5,priced:1,phaseUnknown:1,noQuote:3,subtotal:undefined,thin:1,failed:1,pending:1});
+ const n=coverageNotice(c,false)!;
+ assert.match(n.text,/1 of 5 items have an estimate/);
+ assert.match(n.text,/1 has fewer than 3 buy-now listings on CSFloat/);
+ assert.match(n.text,/1 could not be quoted and will be retried within 30 minutes/);
+ assert.match(n.text,/1 is waiting for a quote; every tradable item is quoted at least once a day/);
+ assert.equal(missingPriceReason(items[0]!),null);
+ assert.equal(missingPriceReason(items[1]!),'No estimate: only 2 buy-now listings on CSFloat (3 needed).');
+ assert.equal(missingPriceReason(item('X','thin',0,1)),'No estimate: only 1 buy-now listing on CSFloat (3 needed).');
+ assert.match(missingPriceReason(items[4]!)!,/phase is unknown/);
+ // Older API responses without price_state keep the previous wording.
+ assert.match(coverageNotice(priceCoverage([item('AK-47 | A',null,1000),item('AK-47 | C',null)]),false)!.text,/1 has no current quote yet/);
+ const feed={provider:'csfloat' as const,result:'OK' as const,lastSuccessAt:'2026-12-20T22:00:00Z',fresh:true,refreshing:false,quoteCount:5,quota:{limit:2000,remaining:1234,resetAt:'2026-12-20T23:40:00Z'}};
+ assert.equal(quotaText(feed,()=> '23:40'),'CSFloat quota: 1,234 of 2,000 left · resets 23:40');
+ assert.equal(priceNotice(feed,()=> '23:40').operator,'CSFloat quota: 1,234 of 2,000 left · resets 23:40');
+ assert.equal(quotaText({...feed,quota:null}),null);
+ assert.match(priceNotice({...feed,result:'RATE_LIMITED',retryAt:'2026-12-20T23:40:00Z'},()=> '23:40').operator!,/CSFloat quota: 1,234 of 2,000 left/);
+});

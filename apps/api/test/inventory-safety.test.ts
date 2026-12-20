@@ -345,7 +345,10 @@ test('CSFloat uses one quote per exact phase, expires and never silently falls b
  assert.deepEqual(rows.map(x=>x.price_minor),[100000,100000,0]);
  assert.match(String(rows[0]?.price_source),/^CSFloat/);
  await db.query("INSERT INTO skinport_catalog VALUES($1,'Phase 2',250000,now(),1)",[name]);
- await db.exec("UPDATE csfloat_quotes SET observed_at=now()-interval '16 minutes'");
+ // S08-C: a CSFloat estimate is valid for 26 hours; after that it expires and Skinport never fills in.
+ await db.exec("UPDATE csfloat_quotes SET observed_at=now()-interval '25 hours'");
+ assert.equal((await get())[0]?.price_minor,100000);
+ await db.exec("UPDATE csfloat_quotes SET observed_at=now()-interval '27 hours'");
  assert.equal((await get())[0]?.price_minor,0);
 }));
 
@@ -371,7 +374,7 @@ test('pricing reports the failing endpoint and only recovers early on the first 
  assert.equal(await keyed.refresh(),'OK');
  info=(await sync.status(ACTOR)).pricing!;
  assert.equal(info.failureStage,null);assert.equal(info.keyMissing,null);assert.equal(info.quoteCount,1);
- await db.exec("UPDATE pricing_refresh SET next_attempt_at=now(); UPDATE csfloat_quotes SET observed_at=now()-interval '14 minutes'");
+ await db.exec("UPDATE pricing_refresh SET next_attempt_at=now(); UPDATE csfloat_quotes SET observed_at=now()-interval '6 hours 1 minute'");
  assert.equal(await new CSFloatRefresh(db,{hasKey:true,rate,quote:deny}).refresh(),'ACCESS_DENIED');
  assert.equal((await sync.status(ACTOR)).pricing!.keyMissing,false);
  assert.equal(await keyed.refresh(),'COOLDOWN');

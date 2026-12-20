@@ -22,7 +22,8 @@ function artwork(tag:string,kind:keyof Accessories,marked=false):string|null{
  if(url.includes('\\')||/[?#\s]/.test(url))return null;
  if(marked&&/^\/economy\/image\/[a-z0-9_-]{1,2048}(?:\/[0-9fx]{1,15})?$/i.test(path))return url;
  if(!/^\/apps\/730\/icons\/econ\/(?:stickers|keychains?|charms?)\/[a-z0-9_./-]+\.png$/i.test(path))return null;
- return /\/econ\/stickers\//i.test(path)===(kind==='stickers')?url:null;
+ // A Sticker Slab is a charm whose artwork lives under stickers/: accept it only inside keychain_info.
+ return /\/econ\/stickers\//i.test(path)===(kind==='stickers')||(kind==='charms'&&marked)?url:null;
 }
 function cleanName(value:string){
  const name=decodeLabel(value).trim();
@@ -43,11 +44,14 @@ export function accessories(descriptions:unknown):Accessories|undefined{
   const images=raw.match(/<img\b[^<>]*>/gi)??[];
   const batch:Accessories={stickers:[],charms:[]};
   for(const line of lines.split(/\r?\n/)){
-   const match=/^\s*(stickers?|charms?|keychains?)\s*[:|]\s*(.+?)\s*$/i.exec(line);
+   const match=/^\s*(sticker\s+slabs?|stickers?|charms?|keychains?)\s*[:|]\s*(.+?)\s*$/i.exec(line);
    if(!match)continue;
-   const kind=/^sticker/i.test(match[1]!)?'stickers':'charms';
+   // "Sticker Slab: <sticker>" is how Steam labels a slab charm; keep the prefix so it is not read as a sticker.
+   const slab=/^sticker\s+slab/i.test(match[1]!);
+   if(slab&&!charmBlock)continue;
+   const kind=/^sticker/i.test(match[1]!)&&!slab?'stickers':'charms';
    for(const part of kind==='stickers'?match[2]!.split(/,\s+/):[match[2]!]){
-    const name=cleanName(part);
+    const name=cleanName(slab?'Sticker Slab: '+part:part);
     if(!name){invalid.add(kind);break}
     batch[kind].push({name,icon:null});
    }

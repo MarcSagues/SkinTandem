@@ -25,6 +25,16 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S18-A | P1 | WAIT | Codex | S07-A, S08-A, S10-A, S10-B, S08-B | docs/qa/inventory.md | Recorrer dos usuarios, inventarios, anuncios y propuestas. Documentar cobertura de precios, fase y amuleto, caducidad y fallos de terceros sin identificadores. |
 | S23-A | P1 | WAIT | Codex | S14-A, S17-A, S18-A, S24-A | docs/qa/beta.md | Revisar seguridad, privacidad, métricas y rollback antes de recomendar la beta a Marc. Sin despliegue automático. |
 | S16-A | P2 | BLOCKED | Codex | - | docs/adr/ | Hace falta una fuente autorizada para observar un rechazo, acreditar oferta, actores e ítems y notificarlo. No inferirlo por desaparición del inventario. |
+| S10-C | P0 | READY | Claude | - | apps/web/app/components/Inventory.tsx, apps/web/test/inventory-actions.test.ts | Unificar «Sync with Steam» y «Refresh inventory» en un único botón. Mismo resultado y mensajes de S10-B. Sin cambios de API. |
+| S10-D | P0 | READY | Claude | - | apps/web/app/preview.ts, apps/web/app/components/ItemPreview.tsx, apps/web/test/item-details.test.ts | El botón de inspeccionar en el juego no funciona. Steam entrega `steam://run/730//+csgo_econ_action_preview%20<hex>` y la web lo reescribe a otro formato. Reproducir, corregir y explicar los 29 ítems sin enlace. |
+| S07-B | P0 | READY | Claude | - | packages/steam-adapter/src/stickers.ts, packages/steam-adapter/test/inventory.test.ts, apps/web/app/components/Market.tsx | Los amuletos no aparecen con la cuenta de Marc aunque los stickers sí. Solo 1 de 143 ítems guarda amuleto (USP-S Printstream). Encontrar qué amuletos faltan o no se muestran y corregir importación o presentación. |
+| S07-C | P0 | BLOCKED | Claude | - | docs/adr/, packages/steam-adapter/src/inspect-link.ts, packages/steam-adapter/test/inspect-link.test.ts | Decisión de Marc: decodificar el enlace de inspección que ya entrega el inventario público (paint_index, seed, stickers con posición, amuletos). Sin endpoints privados ni servidores de inspección. Con paint_index, la fase Doppler y Gamma Doppler sale del catálogo de acabados, nunca del seed ni del float. |
+| S07-D | P1 | READY | Claude | - | packages/steam-adapter/src/fade.ts, packages/steam-adapter/test/fade.test.ts, apps/web/app/api-types.ts | Porcentaje de Fade para armas y cuchillos Fade (incluidos Amber y Acid Fade) desde el paint seed que ya entrega Steam. Documentar el algoritmo y su licencia. Sin seed, mostrar «Fade % no disponible». |
+| S09-A | P1 | READY | Claude | - | packages/contracts/, infra/db/migrations/, apps/api/src/service.ts, apps/api/test/listing-pricing.test.ts | Precio de anuncio = estimación × (1 + margen %). Descuento máximo aceptado por anuncio: una propuesta no se puede enviar si su valor estimado queda por debajo del precio × (1 − descuento %); por encima, lo que quiera el comprador. Valores por defecto en ajustes. Decidir qué pasa si algún ítem de la propuesta no tiene precio. |
+| S10-E | P1 | WAIT | Claude | S09-A | apps/web/app/components/Inventory.tsx, apps/web/app/components/BulkList.tsx, apps/web/test/bulk-list.test.ts | Seleccionar todo o parte del inventario y anunciarlo de golpe con el margen % por defecto, sin poner el precio de cada arma. Mostrar precio resultante y mínimo aceptado antes de confirmar. |
+| S24-B | P1 | READY | Claude | - | apps/web/app/components/LookingFor.tsx, apps/web/app/request-target.ts, apps/web/test/requests.test.ts | En las solicitudes, la fase forma parte del nombre de la skin (por ejemplo «M9 Bayonet Doppler (Phase 2)» o «Gamma Doppler (Emerald)») con su imagen, en lugar de un selector de fase aparte. |
+| S06-A | P2 | READY | Claude | - | apps/web/app/components/Settings.tsx, apps/web/app/theme.ts, apps/web/app/globals.css | Página de ajustes: modo oscuro, claro y varios temas de color, sin romper la identidad visual ni el contraste AA; margen y descuento por defecto (los usa S09-A y S10-E). |
+| S10-F | P2 | WAIT | Claude | S07-C | apps/web/app/components/ItemPreview.tsx, apps/web/app/components/market-inventory.css | Vista grande horizontal con los stickers en su posición real. Si S07-C no da posiciones fiables, quitar la vista grande y dejar la tira de accesorios. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 
@@ -51,6 +61,18 @@ Usa `docs/product/handoffs/<ID>.md` si la tarea continúa en otra sesión. Una P
 - **S07-A**. Faltaba un amuleto aplicado. El importador admite un bloque keychain_info con imagen CDN aunque no incluya la etiqueta inglesa. Prueba sintética con imagen sin nombre y stickers malformados. Falta resincronizar el arma de Marc. Si persiste, documentar una muestra mínima sin identificadores. No inventar el nombre del amuleto.
 - **S10-A**. Claude puede probar la presentación con datos ficticios desde ahora, sin pedir acceso a Steam. El componente Artwork consume stickers y attachments. Los iconos sin URL usan iniciales. La imagen de catálogo no certifica la posición de los accesorios.
 - **S08-B**. Codex puede reproducir un lote que falla fuera del bucle de variantes en apps/api/src/pricing/csfloat.ts. Aislar solo errores propios de un ítem y conservar límites globales. Revisar la regla de tres comparables y no cambiar su semántica.
+
+## Peticiones de Marc · 2026-12-20
+
+Marc pidió estas filas y que Claude las ordene. Diagnóstico de solo lectura en su staging (`main` 7712be1, 143 ítems):
+
+- **Precios:** CSFloat respondía 403 sin API key. Marc la configuró con `-ConfigureCSFloat` y ya hay 109 cotizaciones; 115 de 143 ítems tienen precio.
+- **Doppler y Gamma Doppler:** 3 ítems (M9 Doppler, Butterfly y Glock Gamma Doppler) con seed y float pero sin `paint_index`, así que no hay fase. El enlace de inspección del inventario contiene esos datos codificados, pero leerlo necesita la decisión S07-C.
+- **Fade:** M4A1-S y MP7 Fade tienen seed (436 y 298). El porcentaje se puede calcular (S07-D).
+- **Accesorios:** 32 ítems con stickers y 1 con amuleto (S07-B).
+- **Inspección:** 114 ítems con enlace `steam://run/730//+csgo_econ_action_preview%20<hex>` y 29 sin enlace (S10-D).
+
+Orden: S10-C → S10-D → S07-B → (S07-C si Marc lo aprueba) → S07-D → S17-A → S09-A → S10-E → S24-B → S06-A → S10-F.
 
 ## Contratos para este ciclo
 

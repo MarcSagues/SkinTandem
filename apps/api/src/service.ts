@@ -43,12 +43,15 @@ export class MarketplaceService {
  async inventory(actor:string){return this.db.query(`SELECT ${inventoryColumns}, ${eligible} AS tradable, NOT ${currentInventory} AS sync_required, ${listingFields}, EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id) AS reserved FROM valued_inventory_items i LEFT JOIN listings l ON l.asset_id=i.id AND l.owner_id=i.owner_id AND l.status='active' WHERE i.owner_id=$1 AND i.removed_at IS NULL ORDER BY i.title,i.id`,[actor])}
  // Demo-only public profile: reputational claims are never inferred from reported offers.
  async traderProfile(id:string){
-  const [profile]=await this.db.query(`SELECT u.id,u.display_name,u.identity_verified,
+  const [profile]=await this.db.query(`SELECT u.id,u.display_name,u.identity_verified,u.steam_id,
    (SELECT count(*)::int FROM listings l JOIN valued_inventory_items i ON i.id=l.asset_id WHERE l.owner_id=u.id AND l.status='active' AND i.listed AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id)) AS listed_count,
    (SELECT CASE WHEN bool_or(NOT i.price_known OR i.price_minor<=0) THEN NULL ELSE COALESCE(sum(i.price_minor),0)::text END FROM listings l JOIN valued_inventory_items i ON i.id=l.asset_id WHERE l.owner_id=u.id AND l.status='active' AND i.listed AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id)) AS listed_estimate_minor,
    (SELECT count(*)::int FROM trades t WHERE (t.initiator_id=u.id OR t.recipient_id=u.id) AND t.status='FINAL' AND t.steam_verification='VERIFIED') AS completed_trades
    FROM users u WHERE u.id=$1`,[id]);if(!profile)fail(404,'NOT_FOUND','Trader not found');
-  return {...profile,listed_estimate_minor:profile.listed_estimate_minor===null?null:Number(profile.listed_estimate_minor),reversals_last_90_days:null,steam_account_age_days:null,member_since:null};
+  // S10-P: a link to the trader's own Steam profile, only for accounts verified through Steam sign-in.
+  const {steam_id,...rest}=profile as Record<string,unknown>&{steam_id:string|null;identity_verified:boolean};
+  const steamProfileUrl=rest.identity_verified&&typeof steam_id==='string'&&/^7656119[0-9]{10}$/.test(steam_id)?'https://steamcommunity.com/profiles/'+steam_id:null;
+  return {...rest,steam_profile_url:steamProfileUrl,listed_estimate_minor:profile.listed_estimate_minor===null?null:Number(profile.listed_estimate_minor),reversals_last_90_days:null,steam_account_age_days:null,member_since:null};
  }
  // In the local demo all fixture tradable assets are offer-discoverable even if
  // not listed on Market. Production needs explicit inventory-sharing consent.

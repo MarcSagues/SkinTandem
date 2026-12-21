@@ -27,6 +27,7 @@ export const INVENTORY_SYNC_SERVICE = 'INVENTORY_SYNC_SERVICE';
 /** S14-C: an inventory read this recent counts as current when an offer is made. */
 export const FRESH_SECONDS=60;
 const VERIFY_RETRY_SECONDS=20;
+const MAX_WAITING=20;
 export type SyncOptions = { cooldownSeconds: number; rateLimitedCooldownSeconds: number };
 export const DEFAULT_SYNC_OPTIONS: SyncOptions = { cooldownSeconds: 60, rateLimitedCooldownSeconds: 300 };
 type Eligibility = { steamId: string };
@@ -39,6 +40,7 @@ export const syncedItemId = (userId: string, assetId: string) => `st-${userId}-$
 
 export class InventorySyncService {
   private queue: Promise<unknown> = Promise.resolve();
+  private waiting = 0;
   constructor(private readonly db: Database, private readonly client: SteamInventoryClient, private readonly options: SyncOptions = DEFAULT_SYNC_OPTIONS,private readonly inspection?:InspectionEnrichment) {}
 
   /** Returns why the user cannot sync, or their SteamID. Never throws for the status endpoint. */
@@ -162,8 +164,11 @@ export class InventorySyncService {
     return {verified:applied?.result==='OK',missing:await missing()};
   }
 
-  private serialized<T>(task: () => Promise<T>): Promise<T> {
-    const run = this.queue.then(task, task);
+  /** One Steam request at a time. When too many are already waiting, answer "unavailable" now instead of hanging. */
+  private async serialized(task: () => Promise<SteamInventoryResult>): Promise<SteamInventoryResult> {
+    if (this.waiting >= MAX_WAITING) return { kind: 'UNAVAILABLE' };
+    this.waiting++;
+    const run = this.queue.then(task, task).finally(() => { this.waiting--; });
     this.queue = run.catch(() => undefined);
     return run;
   }

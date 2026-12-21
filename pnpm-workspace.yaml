@@ -1,6 +1,9 @@
 packages:
   - apps/*
   - packages/*
+# GHSA-j3q9-mxjg-w52f, GHSA-27v5-c462-wpq7 (ReDoS), until express/router require it themselves.
+overrides:
+  path-to-regexp@8: '>=8.4.0 <9'
 allowBuilds:
   esbuild: true
   sharp: true

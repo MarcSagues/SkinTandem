@@ -162,3 +162,9 @@ The CSFloat worker reports the failed dependency (`ecb` or `csfloat`) and HTTP s
 and a fresh source timestamp. The status route never initiates a catalog fetch.
 
 When present, the optional attachments object contains arrays of stickers and charms, each with a display name and a nullable Steam CDN icon. A verified keychain image without a usable label has the display name “Applied charm”. Treat that label as unknown identity. Changing such an image invalidates acceptance. Never infer the exact position on the weapon from the order of thumbnails.
+
+## Account (S23-E)
+
+- `GET /me/export`: the user's own data as JSON (never the Trade URL token). `report` rate bucket.
+- `DELETE /me` with `{"confirm":"DELETE"}`: Steam mode only. 409 `OPEN_AGREEMENTS`, `ACCOUNT_RESTRICTED` or `STAFF_ACCOUNT` when it cannot be deleted yet. Open offers expire and the other trader is notified; trade history stays, pointing to an anonymous row.
+- `/docs` (Swagger) exists only in the local demo.

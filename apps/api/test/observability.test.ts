@@ -36,6 +36,7 @@ test('registry renders valid Prometheus text with escaped labels and cumulative 
 test('request IDs: generated, echoed when well-formed, replaced when not', async () => withApp({}, async base => {
   const gen = await fetch(base + '/api/v1/health/live');
   assert.match(gen.headers.get('x-request-id') ?? '', /^[0-9a-f-]{36}$/);
+  assert.deepEqual(await gen.json(),{status:'ok',mode:'local-demo'});
   const kept = await fetch(base + '/api/v1/health/live', { headers: { 'x-request-id': 'edge-req-12345678' } });
   assert.equal(kept.headers.get('x-request-id'), 'edge-req-12345678');
   const bad = await fetch(base + '/api/v1/health/live', { headers: { 'x-request-id': '<script>alert(1)</script>' } });

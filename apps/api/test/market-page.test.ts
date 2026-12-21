@@ -85,10 +85,38 @@ test('S10-M: a trader profile lists only that trader\'s listings', () => fixture
   assert.equal((await page(market, { owner: OTHER })).total, 0);
 }));
 
+test('S10-N: weapon tabs, price, float, StatTrak/Souvenir, sticker and charm filters', () => fixture(async (_db, market) => {
+  const all = await page(market);
+  assert.deepEqual(all.weapons, { rifle: { 'AK-47': RIFLES }, sticker: { Sticker: STICKERS } });
+  assert.equal((await page(market, { category: 'rifle', weapon: 'AK-47' })).total, RIFLES);
+  assert.equal((await page(market, { category: 'rifle', weapon: 'AWP' })).total, 0);
+  // Rifles are priced at 1000 cents (Skinport); stickers have no price, so any price filter leaves them out.
+  assert.equal((await page(market, { minPrice: '900', maxPrice: '1100' })).total, RIFLES);
+  assert.equal((await page(market, { minPrice: '2000' })).total, 0);
+  assert.equal((await page(market, { special: 'normal' })).total, RIFLES + STICKERS);
+  assert.equal((await page(market, { special: 'stattrak,souvenir' })).total, 0);
+  assert.equal((await page(market, { minFloat: '0', maxFloat: '0.5' })).total, 0, 'items without a float are left out of a float filter');
+  assert.equal((await page(market, { sticker: 'koi' })).total, 0, 'no applied stickers in this fixture');
+  assert.equal((await page(market, { charm: 'cat' })).total, 0);
+}));
+
+test('S10-N: weapon and special names come from the title', async () => {
+  const { weaponOf, specialOf } = await import('../src/market-search.ts');
+  assert.equal(weaponOf('★ StatTrak™ Karambit | Fade (Factory New)'), 'Karambit');
+  assert.equal(weaponOf('Souvenir AWP | Dragon Lore (Field-Tested)'), 'AWP');
+  assert.equal(weaponOf('Sticker | KOI (Holo) | Copenhagen 2024'), 'Sticker');
+  assert.equal(specialOf('★ StatTrak™ Karambit | Fade'), 'stattrak');
+  assert.equal(specialOf('Souvenir AWP | Dragon Lore'), 'souvenir');
+  assert.equal(specialOf('★ Karambit | Fade'), 'normal');
+});
+
 test('query input is bounded', () => {
   assert.equal(MarketQuery.safeParse({ limit: '101' }).success, false);
   assert.equal(MarketQuery.safeParse({ wear: 'XX' }).success, false);
   assert.equal(MarketQuery.safeParse({ sort: 'random' }).success, false);
   assert.equal(MarketQuery.safeParse({ extra: '1' }).success, false);
-  assert.deepEqual(MarketQuery.parse({}), { wear: [], acceptsOwn: false, sort: 'value-low', cursor: 0, limit: 48 });
+  assert.equal(MarketQuery.safeParse({ minFloat: '1.5' }).success, false);
+  assert.equal(MarketQuery.safeParse({ special: 'gold' }).success, false);
+  assert.equal(MarketQuery.safeParse({ minPrice: '-1' }).success, false);
+  assert.deepEqual(MarketQuery.parse({}), { wear: [], acceptsOwn: false, special: [], sort: 'value-low', cursor: 0, limit: 48 });
 });

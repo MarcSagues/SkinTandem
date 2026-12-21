@@ -110,6 +110,17 @@ test('S10-N: weapon and special names come from the title', async () => {
   assert.equal(specialOf('★ Karambit | Fade'), 'normal');
 });
 
+test('S10-Q: an open category lists its skins with the lowest price, and a skin can be picked', () => fixture(async (_db, market) => {
+  const rifles = await page(market, { category: 'rifle' });
+  assert.deepEqual(rifles.skins.map(x => [x.name, x.weapon, x.count, x.minPrice, x.wears]), [['AK-47 | Redline', 'AK-47', RIFLES, 1000, { FT: 1000 }]]);
+  assert.equal(rifles.skins[0]!.color, 'd32ce6', 'the card takes the rarity colour (S07-M)');
+  assert.deepEqual((await page(market)).skins, [], 'no category: no strip');
+  assert.equal((await page(market, { category: 'rifle', skin: 'AK-47 | Redline' })).total, RIFLES);
+  assert.equal((await page(market, { category: 'rifle', skin: 'AK-47 | Vulcan' })).total, 0);
+  const { skinOf } = await import('../src/market-search.ts');
+  assert.equal(skinOf('★ StatTrak™ Karambit | Fade'), 'Karambit | Fade');
+}));
+
 test('S07-M: the sync stores rarity, colour and collection, and the Market returns them', () => fixture(async (_db, market) => {
   const ak = (await page(market, { category: 'rifle', limit: '1' })).items[0] as unknown as { rarity: string; rarity_color: string; collection: string };
   assert.deepEqual([ak.rarity, ak.rarity_color, ak.collection], ['Classified', 'd32ce6', 'The Phoenix Collection']);

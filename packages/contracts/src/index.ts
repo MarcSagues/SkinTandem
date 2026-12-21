@@ -52,6 +52,7 @@ export const MarketQuery=z.object({
  owner:Id.optional(),
  // S10-N: CSFloat-style filters. Prices in euro cents; float 0–1; special = stattrak, souvenir, normal.
  weapon:z.string().trim().min(1).max(40).optional(),
+ skin:z.string().trim().min(1).max(160).optional(),
  minPrice:z.string().regex(/^\d{1,9}$/).optional().transform(v=>v===undefined?undefined:Number(v)),
  maxPrice:z.string().regex(/^\d{1,9}$/).optional().transform(v=>v===undefined?undefined:Number(v)),
  minFloat:z.string().regex(/^(0(\.\d{1,8})?|1(\.0{1,8})?)$/).optional().transform(v=>v===undefined?undefined:Number(v)),

@@ -79,6 +79,11 @@ test('sort by newest and by best deal (lowest asking margin first)', () => fixtu
   assert.ok(best.slice(0, RIFLES).every(x => x.category === 'rifle'), 'priced listings before unpriced ones');
 }));
 
+test('S10-M: a trader profile lists only that trader\'s listings', () => fixture(async (_db, market) => {
+  assert.equal((await page(market, { owner: ACTOR })).total, RIFLES + STICKERS);
+  assert.equal((await page(market, { owner: OTHER })).total, 0);
+}));
+
 test('query input is bounded', () => {
   assert.equal(MarketQuery.safeParse({ limit: '101' }).success, false);
   assert.equal(MarketQuery.safeParse({ wear: 'XX' }).success, false);

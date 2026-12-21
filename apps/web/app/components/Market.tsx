@@ -140,7 +140,7 @@ export function LocalModal({title,onClose,children,footer}:{title:string;onClose
   </section>
  </div>;
 }
-function MarketCard({listing,listMode,onDetail,onOffer}:{listing:Listing;listMode:boolean;onDetail:()=>void;onProfile?:()=>void;onOffer:()=>void}){
+export function MarketCard({listing,listMode,onDetail,onOffer}:{listing:Listing;listMode:boolean;onDetail:()=>void;onProfile?:()=>void;onOffer:()=>void}){
  // S10-G: the whole card opens the pop-up (wants, owner, details); the only action on the card is Offer.
  return <article className={`item market-card${listMode?' listitem':''}`} onClick={e=>{if(!(e.target as HTMLElement).closest('button,a'))onDetail()}}>
   <SkinVisual item={listing} onClick={onDetail}/>
@@ -152,7 +152,7 @@ function MarketCard({listing,listMode,onDetail,onOffer}:{listing:Listing;listMod
 }
 type MarketProps={api:Api;reloadKey?:number;onMakeOffer:(prefill:OfferPrefill)=>void;onProfile:(id:string)=>void;onNewRequest:()=>void};
 type Sort='value-low'|'value-high'|'float'|'name'|'newest'|'best-deal';
-type MarketPage={items:Listing[];total:number;counts:Record<string,number>;icons:Record<string,string>;nextCursor:string|null;truncated?:boolean};
+export type MarketPage={items:Listing[];total:number;counts:Record<string,number>;icons:Record<string,string>;nextCursor:string|null;truncated?:boolean};
 /** S10-J: the API filters, searches and sorts every listing; the browser loads 48 at a time while scrolling. */
 export function marketQuery(f:{category:string;query:string;ownOnly:boolean;accepted:string;conditions:string[];sort:Sort},cursor?:string|null){
  const p=new URLSearchParams();

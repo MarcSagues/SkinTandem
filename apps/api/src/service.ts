@@ -80,8 +80,8 @@ export class MarketplaceService {
   const order={'value-low':'i.price_known DESC,i.price_minor ASC','value-high':'i.price_known DESC,i.price_minor DESC','float':'i.float ASC NULLS LAST,i.price_minor DESC',
    'name':'i.title ASC','newest':'l.created_at DESC','best-deal':'i.price_known DESC,l.ask_margin_pct ASC NULLS LAST,i.price_minor DESC'}[f.sort];
   const rows=await this.db.query<Listing & {listed_at:string}>(MARKET_SELECT.replace(' FROM listings l',',l.created_at AS listed_at FROM listings l')+
-   ` AND (cardinality($1::text[])=0 OR i.wear=ANY($1::text[])) AND ($2::text IS NULL OR (l.wanted_kind='category' AND l.wanted_category=$2))
-    ORDER BY ${order},l.id LIMIT ${MARKET_SCAN}`,[f.wear,f.acceptsCategory??null]);
+   ` AND (cardinality($1::text[])=0 OR i.wear=ANY($1::text[])) AND ($2::text IS NULL OR (l.wanted_kind='category' AND l.wanted_category=$2)) AND ($3::text IS NULL OR l.owner_id=$3)
+    ORDER BY ${order},l.id LIMIT ${MARKET_SCAN}`,[f.wear,f.acceptsCategory??null,f.owner??null]);
   const mine=actor?await this.db.query<Asset>(`SELECT i.* FROM valued_inventory_items i WHERE owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id)`,[actor]):[];
   const q=f.q?.trim()??'';
   const matched=rows.map(x=>{const own=x.owner_id===actor;return {...x,mine:own,accepts_items_i_own:!own&&includeWants(x,mine)}})

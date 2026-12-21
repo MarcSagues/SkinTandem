@@ -2,10 +2,10 @@
 // S10-T (Marc, 2026-12-21, CSFloat as reference, not a copy): the sheet that opens from a market card.
 // Left: facts and what the seller accepts. Centre: large image on the rarity colour, price, float bar, actions.
 // Right: other listings of the same skin. "Inspect" opens a full-screen viewer with zoom.
-import {useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {type Listing,type MarketPage,PriceTag,Availability,AppliedStickers,SkinImage,steamImage,imageFor,wantsText,wearNames,rarityStyle,cardSubtitle,money} from './Market';
-import {Artwork} from './ItemPreview';
+import {Artwork,InspectViewer} from './ItemPreview';
 import {askingPrice,minimumOffer} from '../listing-terms';
 import {formatItemFloat,metadataTooltip,safeInspectLink,estimateTooltip,type Api} from '../api-types';
 import {inspectURL} from '../preview';
@@ -15,24 +15,10 @@ import './listing-detail.css';
 
 function useEscape(handler:()=>void){useEffect(()=>{const k=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();handler()}};window.addEventListener('keydown',k,true);return()=>window.removeEventListener('keydown',k,true)},[handler])}
 
-function Viewer({listing,src,onClose}:{listing:Listing;src:string|null;onClose:()=>void}){
- const [zoom,setZoom]=useState(false),[origin,setOrigin]=useState('50% 50%');
- useEscape(onClose);
- const link=inspectURL(safeInspectLink(listing.inspect_link));
- return <div className="ld-viewer" role="dialog" aria-modal="true" aria-label={'Inspect '+listing.title} onClick={e=>{if(e.target===e.currentTarget)onClose()}}>
-  <div className="ld-viewer-box" style={rarityStyle(listing)}>
-   <header><strong>{listing.title}</strong><span>{cardSubtitle(listing)}</span>{link&&<a className="btn sm outline" href={link} title="Opens this exact item in CS2 (needs the game installed)">Inspect in game</a>}<button type="button" className="ld-close" aria-label="Close viewer" onClick={onClose}>×</button></header>
-   <div className={'ld-viewer-stage'+(zoom?' zoomed':'')} onClick={()=>setZoom(z=>!z)} onMouseMove={e=>{const r=e.currentTarget.getBoundingClientRect();setOrigin(`${((e.clientX-r.left)/r.width*100).toFixed(1)}% ${((e.clientY-r.top)/r.height*100).toFixed(1)}%`)}}>
-    {src?<img src={src} alt={listing.title} referrerPolicy="no-referrer" style={{transformOrigin:origin}}/>:<span className="ld-noimage">No image</span>}
-   </div>
-   <footer><span>{zoom?'Click to zoom out':'Click to zoom · move the mouse to look around'}</span><span>Steam's image. Exact sticker placement shows in game.</span></footer>
-  </div>
- </div>;
-}
-
 export default function ListingDetail({listing,api,onClose,onOffer,onProfile,onSelect}:{listing:Listing;api:Api;onClose:()=>void;onOffer:(l:Listing)=>void;onProfile:(ownerId:string)=>void;onSelect:(l:Listing)=>void}){
  const [viewer,setViewer]=useState(false),[similar,setSimilar]=useState<Listing[]|null>(null),[similarTotal,setSimilarTotal]=useState(0);
  const box=useRef<HTMLDivElement>(null);
+ const closeViewer=useCallback(()=>setViewer(false),[]);
  useEscape(()=>{if(!viewer)onClose()});
  useEffect(()=>{const old=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=old}},[]);
  useEffect(()=>{box.current?.focus({preventScroll:true});box.current?.scrollTo?.({top:0})},[listing.listing_id]);
@@ -92,6 +78,6 @@ export default function ListingDetail({listing,api,onClose,onOffer,onProfile,onS
      </button></li>})}</ul>}
    </aside>
   </div>
-  {viewer&&<Viewer listing={listing} src={big} onClose={()=>setViewer(false)}/>}
+  {viewer&&<InspectViewer item={listing} image={big} close={closeViewer}/>}
  </div>,document.body);
 }

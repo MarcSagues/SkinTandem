@@ -63,3 +63,22 @@ details.filtergroup[open]{padding-bottom:12px}
 
 /* Empty states: a quiet panel, not a dashed placeholder. */
 .empty{border:1px solid var(--hairline);border-radius:10px;background:var(--surface)}
+
+/* S06-D (Marc): top navigation — slimmer, aligned with the page, pill links, counts instead of dots. */
+.topbar{height:58px;gap:22px;padding-inline:max(18px,calc((100vw - 1920px)/2 + 18px));background:var(--bg);border-bottom:1px solid var(--hairline)}
+.brand{font-size:24px}
+.brandmark{width:26px;height:26px}
+.navlinks{height:auto;gap:2px;align-items:center}
+.navlink{height:36px;padding:0 12px;border-radius:8px;font-size:14px;font-weight:600;color:var(--muted);box-shadow:none}
+.navlink:hover{color:var(--text);background:var(--surface-2)}
+.navlink.active{color:var(--text);background:var(--surface-2);box-shadow:none;font-weight:650}
+.navlink.active::after{content:"";position:absolute;left:12px;right:12px;bottom:-11px;height:2px;border-radius:2px;background:var(--accent)}
+.navlink .navcount{margin-left:7px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;display:inline-grid;place-items:center;font-size:11px;font-weight:700;color:var(--accent-text);background:var(--accent)}
+.topright{gap:6px}
+.iconbtn{width:36px;height:36px;border-radius:8px}
+.notification-trigger .note-count{position:absolute;top:3px;right:2px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;display:grid;place-items:center;font-size:10px;font-weight:800;line-height:1;color:var(--accent-text);background:var(--accent);box-shadow:0 0 0 2px var(--bg)}
+.userbutton{gap:8px;padding:4px 8px 4px 4px;border-radius:9px;border:1px solid var(--hairline);margin-left:6px}
+.userbutton:hover{background:var(--surface-2)}
+.userbutton .avatar{width:28px;height:28px;border-radius:7px;font-size:11px}
+.userbutton .handle{font-size:13px;font-weight:650}
+@media(max-width:700px){.topbar{height:56px;gap:8px}.navlink.active::after{display:none}}

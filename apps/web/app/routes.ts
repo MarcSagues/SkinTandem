@@ -1,4 +1,5 @@
 // S10-O (Marc, 2026-12-21): every screen has its own URL, so the browser's Back/Forward and links work.
+import {tr} from './i18n';
 export type Tab='Market'|'Looking for'|'Inventory'|'Trades'|'Moderation'|'Settings'|'Extension';
 export type Route={tab:Tab;profile?:string;trade?:string;draft?:boolean};
 const SLUGS:Record<Tab,string>={'Market':'market','Looking for':'looking-for','Inventory':'inventory','Trades':'trades','Moderation':'moderation','Settings':'settings','Extension':'extension'};
@@ -38,6 +39,6 @@ export function isKnownPath(pathname:string):boolean{
 }
 /** Browser tab title. The number is what needs the user's decision, visible while they are in another tab. */
 export function pageTitle(r:{tab:Tab;profileName?:string;inTrade?:boolean;tradeWith?:string},actionCount:number):string{
- const screen=r.profileName??(r.inTrade?(r.tradeWith?'Trade with '+r.tradeWith:'Trade'):r.tab);
+ const screen=r.profileName??(r.inTrade?(r.tradeWith?tr('Trade with {0}',r.tradeWith):tr('Trade')):tr(r.tab));
  return (actionCount>0?`(${actionCount}) `:'')+screen+' · SkinTandem';
 }

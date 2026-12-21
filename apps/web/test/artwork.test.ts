@@ -48,7 +48,5 @@ test('CSS reserves room for the details button for any sticker count',()=>{
  const css=readFileSync(new URL('../app/components/market-inventory.css',import.meta.url),'utf8');
  // Card: decals share 100cqw minus the 7px inset + 34px button + gap; never wider than the original clamp.
  assert.match(css,/\.st-decal\{[^}]*width:min\(clamp\(16px,16cqw,31px\),calc\(\(100cqw - 52px\) \/ var\(--decals,1\)\)\)/);
- assert.match(css,/\.st-preview,\.st-stage button\{position:absolute;bottom:7px;right:7px;[^}]*width:34px;height:34px/);
- // S10-F: the large image (and its zoom) was replaced by a details list of the applied items.
- assert.match(css,/\.st-accessories li\{display:flex/);
+ assert.match(css,/\.st-preview\{position:absolute;bottom:7px;right:7px;[^}]*width:34px;height:34px/);
 });

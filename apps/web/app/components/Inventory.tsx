@@ -1,4 +1,5 @@
 'use client';
+import {tr,trServer,intl} from '../i18n';
 import {useMode} from '../mode';
 import {compareEstimate} from '../trade-view';
 
@@ -16,15 +17,15 @@ import {priceNotice,priceCoverage,coverageNotice,type PricingStatus,type PriceNo
 type SyncStatus={pricing?:PricingStatus|null;available:boolean;detailsProviderAvailable?:boolean;reason:string|null;message:string|null;inventoryVisibility:string;lastAttemptAt:string|null;lastResult:string|null;lastSuccessAt:string|null;itemCount:number|null;nextSyncAt:string|null;inProgress:boolean;fresh:boolean};
 type SyncResult={inspectionResult?:'OK'|'UNAVAILABLE'|'RATE_LIMITED'|'COOLDOWN';result:'OK'|'PRIVATE'|'RATE_LIMITED'|'UNAVAILABLE';itemCount:number|null;removedCount:number;notTradableCount:number;notVisibleCount?:number};
 const SYNC_TEXT:Record<Exclude<SyncResult['result'],'OK'>,string>={
- PRIVATE:'Your Steam inventory is private. In Steam, set Edit Profile › Privacy Settings › Inventory to Public, then sync again.',
- RATE_LIMITED:'Steam is limiting requests right now. Your last synced inventory is kept; try again in a few minutes.',
- UNAVAILABLE:'Steam did not provide a usable inventory. Your last synced inventory is kept; try again later.',
+ PRIVATE:tr('Your Steam inventory is private. In Steam, set Edit Profile › Privacy Settings › Inventory to Public, then sync again.'),
+ RATE_LIMITED:tr('Steam is limiting requests right now. Your last synced inventory is kept; try again in a few minutes.'),
+ UNAVAILABLE:tr('Steam did not provide a usable inventory. Your last synced inventory is kept; try again later.'),
 };
-const when=(iso:string|null)=>iso?new Date(iso).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'never';
+const when=(iso:string|null)=>iso?new Date(iso).toLocaleString(intl,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):tr('never');
 
 /** S10-B: player text + action; technical detail on its own line, labelled for the operator. */
 function Notice({n}:{n:PriceNotice}){
- return <><small className={'price-notice '+n.tone}>{n.text}{n.action?' '+n.action:''}</small>{n.operator&&<small className="price-operator">Operator detail: {n.operator}</small>}</>;
+ return <><small className={'price-notice '+n.tone}>{n.text}{n.action?' '+n.action:''}</small>{n.operator&&<small className="price-operator">{tr('Operator detail:')}{' '}{n.operator}</small>}</>;
 }
 function PriceStatus({feed,inventory,phaseLookup}:{feed?:PricingStatus|null;inventory:Item[];phaseLookup:boolean}){
  const coverage=coverageNotice(priceCoverage(inventory),phaseLookup);
@@ -54,17 +55,17 @@ function SteamSync({api,refresh,onOpenSetup,inventory,onAvailability}:{api:Api;r
  },[api]);
  async function sync(withDetails=false){setBusy(true);setMsg(null);
   try{const r=await api<SyncResult>(withDetails?'/me/inventory/sync-details':'/me/inventory/sync','POST');
-   if(r.result==='OK'){await refresh();setMsg({tone:'green',text:`Synced ${r.itemCount} tradable ${r.itemCount===1?'item':'items'} from Steam.${r.notTradableCount?` ${r.notTradableCount} not tradable (trade hold or never tradable) left out.`:''}${r.notVisibleCount?` ${r.notVisibleCount} ${r.notVisibleCount===1?'item was':'items were'} not visible in the public inventory.`:''}${r.removedCount?` ${r.removedCount} no longer available.`:''}${withDetails?(r.inspectionResult==='OK'?' Phase lookup finished; coverage may be partial.':' Phase lookup unavailable or limited; existing verified details kept where consistent.') : ''}`})}
+   if(r.result==='OK'){await refresh();setMsg({tone:'green',text:tr('Synced {0} tradable {1} from Steam.{2}{3}{4}{5}',r.itemCount,r.itemCount===1?tr('item'):tr('items'),r.notTradableCount?tr(' {0} not tradable (trade hold or never tradable) left out.',r.notTradableCount):'',r.notVisibleCount?tr(' {0} {1} not visible in the public inventory.',r.notVisibleCount,r.notVisibleCount===1?tr('item was'):tr('items were')):'',r.removedCount?tr(' {0} no longer available.',r.removedCount):'',withDetails?(r.inspectionResult==='OK'?tr(' Phase lookup finished; coverage may be partial.'):tr(' Phase lookup unavailable or limited; existing verified details kept where consistent.')) : '')})}
    else {await refresh();setMsg({tone:'red',text:SYNC_TEXT[r.result]})};
-  }catch(e){setMsg({tone:'red',text:e instanceof Error?e.message:'Could not sync your inventory.'})}
+  }catch(e){setMsg({tone:'red',text:e instanceof Error?e.message:tr('Could not sync your inventory.')})}
   finally{setBusy(false);void load()}
  }
  if(!s)return null;
- if(!s.available)return <div className="safety-notice sync-panel" role="status"><span>{s.message}</span>{s.reason==='TRADE_URL_REQUIRED'&&onOpenSetup&&<button className="btn sm primary" onClick={onOpenSetup}>Add Trade URL</button>}</div>;
+ if(!s.available)return <div className="safety-notice sync-panel" role="status"><span>{trServer(s.message??'')}</span>{s.reason==='TRADE_URL_REQUIRED'&&onOpenSetup&&<button className="btn sm primary" onClick={onOpenSetup}>{tr('Add Trade URL')}</button>}</div>;
  return <div className="sync-panel panel" aria-live="polite">
-  <div><strong>Steam inventory</strong><small>Last synced: {when(s.lastSuccessAt)}{s.itemCount!=null?` · ${s.itemCount} items`:''}{s.inventoryVisibility==='NOT_PUBLIC'?' · inventory not public':''}</small><small>Only tradable items are imported. Float, pattern, stickers and charms appear when Steam supplies them.</small><PriceStatus feed={s.pricing} inventory={inventory} phaseLookup={Boolean(s.detailsProviderAvailable)}/>{s.lastSuccessAt&&!s.fresh&&<small>{s.lastResult==='REFRESH_REQUIRED'?'A trade changed. Sync with Steam before trading again.':'Cached inventory · sync again before trading.'}</small>}</div>
-  <button className="btn primary" disabled={busy} onClick={()=>void sync()}>{busy?'Syncing…':'Sync with Steam'}</button>
-  {s.detailsProviderAvailable&&<div><small>Optional phase lookup sends your public SteamID to CS2.SPACE. Only use it if you agree.</small><button className="btn outline" disabled={busy} onClick={()=>void sync(true)}>Sync with Steam + phase lookup</button></div>}
+  <div><strong>{tr('Steam inventory')}</strong><small>{tr('Last synced:')}{' '}{when(s.lastSuccessAt)}{s.itemCount!=null?tr(' · {0} items',s.itemCount):''}{s.inventoryVisibility==='NOT_PUBLIC'?tr(' · inventory not public'):''}</small><small>{tr('Only tradable items are imported. Float, pattern, stickers and charms appear when Steam supplies them.')}</small><PriceStatus feed={s.pricing} inventory={inventory} phaseLookup={Boolean(s.detailsProviderAvailable)}/>{s.lastSuccessAt&&!s.fresh&&<small>{s.lastResult==='REFRESH_REQUIRED'?tr('A trade changed. Sync with Steam before trading again.'):tr('Cached inventory · sync again before trading.')}</small>}</div>
+  <button className="btn primary" disabled={busy} onClick={()=>void sync()}>{busy?tr('Syncing…'):tr('Sync with Steam')}</button>
+  {s.detailsProviderAvailable&&<div><small>{tr('Optional phase lookup sends your public SteamID to CS2.SPACE. Only use it if you agree.')}</small><button className="btn outline" disabled={busy} onClick={()=>void sync(true)}>{tr('Sync with Steam + phase lookup')}</button></div>}
   {msg&&<div className={`mi-feedback ${msg.tone}`} role={msg.tone==='red'?'alert':'status'}>{msg.text}</div>}
  </div>;
 }
@@ -87,12 +88,12 @@ function MissingItemCheck({title,api,refresh}:{title:string;api:Api;refresh:()=>
    const result=await api<LookupResult>('/me/inventory/lookup','POST',{title});
    setMessage(lookupMessage(result));
    if(result.match==='CURRENT')await refresh();
-  }catch{setMessage('Could not check the saved inventory. Try again later.')}
+  }catch{setMessage(tr('Could not check the saved inventory. Try again later.'))}
   finally{setBusy(false)}
  }
  return <div>
-  <p>Check past imports by item title. This does not contact Steam.</p>
-  <button type="button" className="btn sm" disabled={busy} onClick={()=>void check()}>{busy?'Checking…':'Check saved inventory'}</button>
+  <p>{tr('Check past imports by item title. This does not contact Steam.')}</p>
+  <button type="button" className="btn sm" disabled={busy} onClick={()=>void check()}>{busy?tr('Checking…'):tr('Check saved inventory')}</button>
   <p role="status">{message}</p>
  </div>;
 }
@@ -122,8 +123,8 @@ export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryP
  function listingTerms(){
   if(!form)return null;
   const marginPct=Number(form.margin),maxDiscountPct=form.discount.trim()===''?null:Number(form.discount);
-  if(form.margin.trim()===''||!Number.isFinite(marginPct)||marginPct<-90||marginPct>500)throw new Error('Enter an asking margin between −90 % and 500 %.');
-  if(maxDiscountPct!==null&&(!Number.isFinite(maxDiscountPct)||maxDiscountPct<0||maxDiscountPct>95))throw new Error('Enter a maximum discount between 0 % and 95 %, or leave it empty for no minimum.');
+  if(form.margin.trim()===''||!Number.isFinite(marginPct)||marginPct<-90||marginPct>500)throw new Error(tr('Enter an asking margin between −90 % and 500 %.'));
+  if(maxDiscountPct!==null&&(!Number.isFinite(maxDiscountPct)||maxDiscountPct<0||maxDiscountPct>95))throw new Error(tr('Enter a maximum discount between 0 % and 95 %, or leave it empty for no minimum.'));
   return {marginPct,maxDiscountPct};
  }
  function wants(){
@@ -131,8 +132,8 @@ export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryP
   switch(form.kind){
    case 'open':return {kind:'open'};
    case 'category':return {kind:'category',category:form.category};
-   case 'item':{const title=form.title.trim();if(title.length<2||title.length>160)throw new Error('Enter the exact skin name you want (2–160 characters).');return {kind:'item',title}}
-   case 'range':{const minMinor=fieldCents(form.min),maxMinor=fieldCents(form.max);if(!Number.isSafeInteger(minMinor)||!Number.isSafeInteger(maxMinor)||minMinor<0||maxMinor<=0||minMinor>maxMinor)throw new Error('Enter a valid minimum and maximum estimated value.');return {kind:'range',minMinor,maxMinor}}
+   case 'item':{const title=form.title.trim();if(title.length<2||title.length>160)throw new Error(tr('Enter the exact skin name you want (2–160 characters).'));return {kind:'item',title}}
+   case 'range':{const minMinor=fieldCents(form.min),maxMinor=fieldCents(form.max);if(!Number.isSafeInteger(minMinor)||!Number.isSafeInteger(maxMinor)||minMinor<0||maxMinor<=0||minMinor>maxMinor)throw new Error(tr('Enter a valid minimum and maximum estimated value.'));return {kind:'range',minMinor,maxMinor}}
   }
  }
  function listingBody(){
@@ -141,65 +142,65 @@ export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryP
  }
  async function save(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!editing||!form||busy)return;
   setBusy(true);setError('');
-  try{const body=listingBody();await api('/listings','POST',body);await refresh();setFeedback(editing.listed?'Listing updated.':'Skin listed.');setEditing(null);setForm(null)}catch(err){setError(err instanceof Error?err.message:'Could not save your listing.')}finally{setBusy(false)}
+  try{const body=listingBody();await api('/listings','POST',body);await refresh();setFeedback(editing.listed?tr('Listing updated.'):tr('Skin listed.'));setEditing(null);setForm(null)}catch(err){setError(err instanceof Error?err.message:tr('Could not save your listing.'))}finally{setBusy(false)}
  }
  async function hide(item:Item){
   if(!item.listing_id||busy)return;setError('');setFeedback('');setBusy(true);
-  try{await api('/listings/'+encodeURIComponent(item.listing_id),'DELETE');await refresh();setFeedback('Skin hidden from the Market.')}catch(err){setError(err instanceof Error?err.message:'Could not hide your listing.')}finally{setBusy(false)}
+  try{await api('/listings/'+encodeURIComponent(item.listing_id),'DELETE');await refresh();setFeedback(tr('Skin hidden from the Market.'))}catch(err){setError(err instanceof Error?err.message:tr('Could not hide your listing.'))}finally{setBusy(false)}
  }
  const estimateStat=(items:Item[],label:string)=>{
   // Subtotal of priced items only (S10-B): unknown prices are never counted as zero.
   const c=priceCoverage(items),partial=c.priced>0&&c.priced<c.total;
-  return <div className="stat"><small>{label}{partial?' · Partial':''}</small><strong>{c.priced?money(c.subtotal):'—'}</strong>{c.priced<c.total&&<small>{c.priced} of {c.total} priced</small>}</div>;
+  return <div className="stat"><small>{label}{partial?tr(' · Partial'):''}</small><strong>{c.priced?money(c.subtotal):'—'}</strong>{c.priced<c.total&&<small>{c.priced} {' '}{tr('of')}{' '}{c.total} {' '}{tr('priced')}</small>}</div>;
  };
  return <section className="inventory-page">
-  <div className="pagehead"><div><h1>Inventory</h1><p>Choose which skins are available to trade.</p></div><div className="actions">{inventoryAction(mode,syncAvailable)==='refresh'&&<button className="btn" onClick={()=>{setBusy(true);setFeedback('');setError('');void refresh().then(()=>setFeedback('Inventory refreshed.')).catch(err=>setError(err instanceof Error?err.message:'Unable to refresh.')).finally(()=>setBusy(false))}} disabled={busy}>Refresh inventory</button>}</div></div>
+  <div className="pagehead"><div><h1>{tr('Inventory')}</h1><p>{tr('Choose which skins are available to trade.')}</p></div><div className="actions">{inventoryAction(mode,syncAvailable)==='refresh'&&<button className="btn" onClick={()=>{setBusy(true);setFeedback('');setError('');void refresh().then(()=>setFeedback(tr('Inventory refreshed.'))).catch(err=>setError(err instanceof Error?err.message:tr('Unable to refresh.'))).finally(()=>setBusy(false))}} disabled={busy}>{tr('Refresh inventory')}</button>}</div></div>
   {mode==='steam'&&<SteamSync api={api} refresh={refresh} onOpenSetup={onOpenSetup} inventory={inventory} onAvailability={setSyncAvailable}/>}<div className="invstats">
-   {estimateStat(inventory,'Inventory estimate')}
-   {estimateStat(listed,'Listed estimate')}
-   <div className="stat"><small>Tradable skins</small><strong>{tradable.length}</strong></div>
-   <div className="stat"><small>Locked / reserved</small><strong>{locked.length}</strong></div>
+   {estimateStat(inventory,tr('Inventory estimate'))}
+   {estimateStat(listed,tr('Listed estimate'))}
+   <div className="stat"><small>{tr('Tradable skins')}</small><strong>{tradable.length}</strong></div>
+   <div className="stat"><small>{tr('Locked / reserved')}</small><strong>{locked.length}</strong></div>
   </div>
   {feedback&&<div className="mi-feedback green" role="status">{feedback}</div>}{error&&!editing&&<div className="mi-feedback red" role="alert">{error}</div>}
   <div className="toolbar inventory-toolbar">
-   <label className="search"><svg className="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input aria-label="Search my inventory" type="search" placeholder="Search skins or stickers" value={query} onChange={e=>setQuery(e.target.value)}/></label>
-   <div className="segment" aria-label="Inventory visibility">{[
-    ['all','All',inventory.length],['listed','Listed',listed.length],['hidden','Hidden',inventory.length-listed.length],['locked','Locked',locked.length]
+   <label className="search"><svg className="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input aria-label={tr('Search my inventory')} type="search" placeholder={tr('Search skins or stickers')} value={query} onChange={e=>setQuery(e.target.value)}/></label>
+   <div className="segment" aria-label={tr('Inventory visibility')}>{[
+    ['all',tr('All'),inventory.length],['listed',tr('Listed'),listed.length],['hidden',tr('Hidden'),inventory.length-listed.length],['locked',tr('Locked'),locked.length]
    ].map(([value,label,count])=><button key={value} aria-pressed={status===value} className={status===value?'active':''} onClick={()=>setStatus(value as typeof status)}>{label} <small>{count}</small></button>)}</div>
-   <select className="select sort" aria-label="Sort inventory" value={order} onChange={e=>setOrder(e.target.value as typeof order)}><option value="value-high">Highest value</option><option value="value-low">Lowest value</option><option value="name">Name</option></select>
+   <select className="select sort" aria-label={tr('Sort inventory')} value={order} onChange={e=>setOrder(e.target.value as typeof order)}><option value="value-high">{tr('Highest value')}</option><option value="value-low">{tr('Lowest value')}</option><option value="name">{tr('Name')}</option></select>
   </div>
-  <div className="resultbar"><span><span className="count">{filtered.length}</span> {filtered.length===1?'skin':'skins'}</span><small>{listed.length} listed · {inventory.length-listed.length} hidden</small><button type="button" className={'btn sm'+(selecting?' primary':'')} aria-pressed={selecting} onClick={()=>{setSelecting(v=>!v);setSelected([])}}>{selecting?'Done selecting':'Select to list'}</button></div>
-  {selecting&&(()=>{const eligible=bulkEligible(filtered),chosen=inventory.filter(x=>selected.includes(x.id));return <div className="bulk-bar" role="region" aria-label="Bulk listing">
-   <span><strong>{chosen.length}</strong> selected · {eligible.length} can be listed</span>
-   <button type="button" className="btn sm" onClick={()=>setSelected(eligible.map(x=>x.id))} disabled={!eligible.length}>Select all</button>
-   <button type="button" className="btn sm" onClick={()=>setSelected([])} disabled={!chosen.length}>Clear</button>
-   <button type="button" className="btn sm primary" onClick={()=>setBulk(true)} disabled={!chosen.length}>List {chosen.length}</button>
+  <div className="resultbar"><span><span className="count">{filtered.length}</span> {filtered.length===1?tr('skin'):tr('skins')}</span><small>{listed.length} {' '}{tr('listed ·')}{' '}{inventory.length-listed.length} {' '}{tr('hidden')}</small><button type="button" className={'btn sm'+(selecting?' primary':'')} aria-pressed={selecting} onClick={()=>{setSelecting(v=>!v);setSelected([])}}>{selecting?tr('Done selecting'):tr('Select to list')}</button></div>
+  {selecting&&(()=>{const eligible=bulkEligible(filtered),chosen=inventory.filter(x=>selected.includes(x.id));return <div className="bulk-bar" role="region" aria-label={tr('Bulk listing')}>
+   <span><strong>{chosen.length}</strong> {' '}{tr('selected ·')}{' '}{eligible.length} {' '}{tr('can be listed')}</span>
+   <button type="button" className="btn sm" onClick={()=>setSelected(eligible.map(x=>x.id))} disabled={!eligible.length}>{tr('Select all')}</button>
+   <button type="button" className="btn sm" onClick={()=>setSelected([])} disabled={!chosen.length}>{tr('Clear')}</button>
+   <button type="button" className="btn sm primary" onClick={()=>setBulk(true)} disabled={!chosen.length}>{tr('List')}{' '}{chosen.length}</button>
   </div>})()}
   {bulk&&<BulkList defaults={defaults} items={inventory.filter(x=>selected.includes(x.id))} api={api} onClose={()=>setBulk(false)} onDone={async message=>{setBulk(false);setSelecting(false);setSelected([]);await refresh();setFeedback(message)}}/>}
   {filtered.length?<div className="invgrid">{filtered.map(item=><article key={item.id} style={rarityStyle(item)} className={'item invitem'+(selected.includes(item.id)?' bulk-selected':'')}>
-   {selecting&&bulkEligible([item]).length>0&&<label className="bulk-check"><input type="checkbox" checked={selected.includes(item.id)} onChange={e=>setSelected(ids=>e.target.checked?[...ids,item.id]:ids.filter(id=>id!==item.id))} aria-label={'Select '+item.title}/></label>}
+   {selecting&&bulkEligible([item]).length>0&&<label className="bulk-check"><input type="checkbox" checked={selected.includes(item.id)} onChange={e=>setSelected(ids=>e.target.checked?[...ids,item.id]:ids.filter(id=>id!==item.id))} aria-label={tr('Select ')+item.title}/></label>}
    <CardHead item={item}/>
    <SkinVisual item={item}/>
    <SkinInfo item={item}/>{/* S10-H: what a listing asks for is in Edit and in the tooltip of the Listed badge. */}
    <div className="itemfoot mi-inv-card-actions">
-    <span className={`listing-state${item.reserved?' reserved':item.listed?' listed':''}`} title={item.listed&&!item.reserved?'Wants: '+wantsText(item):undefined}>{item.reserved?'Reserved in agreement':item.listed?'Listed':'Hidden'}</span>
-    {item.listed?<div className="mi-listing-actions"><button className="btn sm" disabled={busy||!item.tradable||!!item.reserved} onClick={()=>open(item)} aria-label={`Edit listing for ${item.title}`}>Edit</button><button className="btn sm" disabled={busy||!item.listing_id} onClick={()=>void hide(item)} aria-label={`Hide ${item.title}`}>Hide</button></div>:<button className="offer" disabled={busy||!item.tradable||!!item.reserved} onClick={()=>open(item)}>{item.reserved?'Reserved':item.sync_required?'Sync required':item.tradable?'List skin':'Trade locked'}</button>}
+    <span className={`listing-state${item.reserved?' reserved':item.listed?' listed':''}`} title={item.listed&&!item.reserved?tr('Wants: ')+wantsText(item):undefined}>{item.reserved?tr('Reserved in agreement'):item.listed?tr('Listed'):tr('Hidden')}</span>
+    {item.listed?<div className="mi-listing-actions"><button className="btn sm" disabled={busy||!item.tradable||!!item.reserved} onClick={()=>open(item)} aria-label={tr('Edit listing for {0}',item.title)}>{tr('Edit')}</button><button className="btn sm" disabled={busy||!item.listing_id} onClick={()=>void hide(item)} aria-label={tr('Hide {0}',item.title)}>{tr('Hide')}</button></div>:<button className="offer" disabled={busy||!item.tradable||!!item.reserved} onClick={()=>open(item)}>{item.reserved?tr('Reserved'):item.sync_required?tr('Sync required'):item.tradable?tr('List skin'):tr('Trade locked')}</button>}
    </div>
-  </article>)}</div>:<div className="empty"><h3>No skins found</h3>
+  </article>)}</div>:<div className="empty"><h3>{tr('No skins found')}</h3>
    {mode==='steam'&&status==='all'&&query.trim().length>=3&&query.trim().length<=100&&
     <MissingItemCheck key={query.trim()} title={query.trim()} api={api} refresh={refresh}/>}
-   <button className="btn" onClick={()=>{setQuery('');setStatus('all')}}>Clear filters</button></div>}
-  {editing&&form&&<LocalModal title={editing.listed?'Edit listing':'List a skin'} onClose={close} footer={<><button className="btn" onClick={close} disabled={busy}>Cancel</button><button type="submit" form="mi-listing-form" className="btn primary" disabled={busy}>{busy?'Saving…':editing.listed?'Save listing':'List skin'}</button></>}>
+   <button className="btn" onClick={()=>{setQuery('');setStatus('all')}}>{tr('Clear filters')}</button></div>}
+  {editing&&form&&<LocalModal title={editing.listed?tr('Edit listing'):tr('List a skin')} onClose={close} footer={<><button className="btn" onClick={close} disabled={busy}>{tr('Cancel')}</button><button type="submit" form="mi-listing-form" className="btn primary" disabled={busy}>{busy?tr('Saving…'):editing.listed?tr('Save listing'):tr('List skin')}</button></>}>
    <div className="mi-listing-preview"><div className="mi-preview-visual"><SkinVisual item={editing}/></div><div><h3>{editing.title}</h3><p className="price"><PriceTag item={editing}/></p><AppliedStickers item={editing} expanded/><Availability item={editing}/></div></div>
    <form id="mi-listing-form" onSubmit={e=>void save(e)} className="mi-listing-form">
-    <h3>What would you accept in exchange?</h3>
+    <h3>{tr('What would you accept in exchange?')}</h3>
     <div className="mi-wants-options">{[
-      ['open','Open to offers','Any suitable offer'],['category','Any category','A knife, glove or other category'],
-      ['item','Specific skin','Name the skin you want'],['range','Value range','Offer estimate within a range']
+      ['open',tr('Open to offers'),tr('Any suitable offer')],['category',tr('Any category'),tr('A knife, glove or other category')],
+      ['item',tr('Specific skin'),tr('Name the skin you want')],['range',tr('Value range'),tr('Offer estimate within a range')]
      ].map(([kind,label,description])=><label key={kind} className={`mi-wants-choice${form.kind===kind?' selected':''}`}><input type="radio" name="wants-kind" checked={form.kind===kind} onChange={()=>patch({kind:kind as WantKind})}/><span><strong>{label}</strong><small>{description}</small></span></label>)}</div>
-    {form.kind==='category'&&<label className="field">Accepted category<select className="select" value={form.category} onChange={e=>patch({category:e.target.value})}>{categories.filter(c=>c.id!=='all').map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
-    {form.kind==='item'&&<label className="field">Exact skin name<input list="mi-catalog-list" className="input full" placeholder="e.g. AK-47 | Vulcan" value={form.title} maxLength={160} minLength={2} onChange={e=>patch({title:e.target.value})} required/><datalist id="mi-catalog-list">{[...new Set([...catalog,...inventory.map(i=>i.title)])].map(title=><option key={title} value={title}/>)}</datalist></label>}
-    {form.kind==='range'&&<><div className="rangefields"><label className="field">Minimum (€)<input type="number" min="0" step=".01" className="input" value={form.min} onChange={e=>patch({min:e.target.value})} required/></label><label className="field">Maximum (€)<input type="number" min=".01" step=".01" className="input" value={form.max} onChange={e=>patch({max:e.target.value})} required/></label></div><small>These are estimated item values, not cash payments.</small></>}
+    {form.kind==='category'&&<label className="field">{tr('Accepted category')}<select className="select" value={form.category} onChange={e=>patch({category:e.target.value})}>{categories.filter(c=>c.id!=='all').map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
+    {form.kind==='item'&&<label className="field">{tr('Exact skin name')}<input list="mi-catalog-list" className="input full" placeholder={tr('e.g. AK-47 | Vulcan')} value={form.title} maxLength={160} minLength={2} onChange={e=>patch({title:e.target.value})} required/><datalist id="mi-catalog-list">{[...new Set([...catalog,...inventory.map(i=>i.title)])].map(title=><option key={title} value={title}/>)}</datalist></label>}
+    {form.kind==='range'&&<><div className="rangefields"><label className="field">{tr('Minimum (€)')}<input type="number" min="0" step=".01" className="input" value={form.min} onChange={e=>patch({min:e.target.value})} required/></label><label className="field">{tr('Maximum (€)')}<input type="number" min=".01" step=".01" className="input" value={form.max} onChange={e=>patch({max:e.target.value})} required/></label></div><small>{tr('These are estimated item values, not cash payments.')}</small></>}
     <ListingTermsFields form={form} item={editing} patch={patch}/>
     {error&&<div className="mi-feedback red" role="alert">{error}</div>}
    </form>
@@ -212,11 +213,11 @@ function ListingTermsFields({form,item,patch}:{form:ListingForm;item:Item;patch:
  const margin=Number(form.margin),discount=form.discount.trim()===''?null:Number(form.discount);
  const preview={...item,listing_id:'preview',ask_margin_pct:Number.isFinite(margin)?margin:DEFAULT_MARGIN_PCT,max_discount_pct:discount!==null&&Number.isFinite(discount)?discount:null};
  const ask=askingPrice(preview),min=minimumOffer(preview);
- return <fieldset className="listing-terms"><legend>Price</legend>
+ return <fieldset className="listing-terms"><legend>{tr('Price')}</legend>
   <div className="rangefields">
-   <label className="field">Asking margin (%)<input type="number" step=".5" min="-90" max="500" className="input" value={form.margin} onChange={e=>patch({margin:e.target.value})} required/></label>
-   <label className="field">Maximum discount (%)<input type="number" step=".5" min="0" max="95" className="input" placeholder="No minimum" value={form.discount} onChange={e=>patch({discount:e.target.value})}/></label>
+   <label className="field">{tr('Asking margin (%)')}<input type="number" step=".5" min="-90" max="500" className="input" value={form.margin} onChange={e=>patch({margin:e.target.value})} required/></label>
+   <label className="field">{tr('Maximum discount (%)')}<input type="number" step=".5" min="0" max="95" className="input" placeholder={tr('No minimum')} value={form.discount} onChange={e=>patch({discount:e.target.value})}/></label>
   </div>
-  <small>{ask===null?'Asking price appears once this skin has an estimate.':`Asking ${money(ask)} (estimate ${form.margin.trim()&&margin>=0?'+':''}${form.margin||0} %).`} {min!==null?`Offers below ${money(min)} show a warning to both sides; they are never blocked.`:'No minimum: any offer can be sent.'}</small>
+  <small>{ask===null?tr('Asking price appears once this skin has an estimate.'):tr('Asking {0} (estimate {1}{2} %).',money(ask),form.margin.trim()&&margin>=0?'+':'',form.margin||0)} {min!==null?tr('Offers below {0} show a warning to both sides; they are never blocked.',money(min)):tr('No minimum: any offer can be sent.')}</small>
  </fieldset>;
 }

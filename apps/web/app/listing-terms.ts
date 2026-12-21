@@ -1,6 +1,7 @@
 // S09-A: asking price and minimum offer of a listing, and the warning both sides see.
 // Marc's decision (2026-12-21): never block an offer; warn whenever it is below the minimum or cannot be fully
 // checked, and show the reference value of applied stickers and charms, which estimates do not include.
+import {tr} from './i18n';
 import {money} from './api-types';
 import {accessoryMarketName} from './accessories';
 
@@ -39,10 +40,10 @@ export function offerWarning(c:OfferCheck|null,side:'buyer'|'seller',otherName:s
  if(!c||(!c.shortBy&&!c.unpriced))return null;
  const parts:string[]=[];
  if(c.shortBy)parts.push(side==='buyer'
-  ?`Your offer (${money(c.offered)} estimated) is ${money(c.shortBy)} below ${otherName}'s minimum of ${money(c.minimum)}.`
-  :`This offer (${money(c.offered)} estimated) is ${money(c.shortBy)} below your minimum of ${money(c.minimum)}.`);
- if(c.unpriced)parts.push(`${c.unpriced} offered ${c.unpriced===1?'item has':'items have'} no estimate, so the minimum could not be fully checked.`);
- if(c.accessories)parts.push(`Applied stickers and charms on the offered items: about ${money(c.accessories)} reference value, not included in the estimate.`);
- parts.push(side==='buyer'?'You can still send it.':'You decide whether to accept it.');
+  ?tr('Your offer ({0} estimated) is {1} below {2}\'s minimum of {3}.',money(c.offered),money(c.shortBy),otherName,money(c.minimum))
+  :tr('This offer ({0} estimated) is {1} below your minimum of {2}.',money(c.offered),money(c.shortBy),money(c.minimum)));
+ if(c.unpriced)parts.push(tr('{0} offered {1} no estimate, so the minimum could not be fully checked.',c.unpriced,c.unpriced===1?tr('item has'):tr('items have')));
+ if(c.accessories)parts.push(tr('Applied stickers and charms on the offered items: about {0} reference value, not included in the estimate.',money(c.accessories)));
+ parts.push(side==='buyer'?tr('You can still send it.'):tr('You decide whether to accept it.'));
  return parts.join(' ');
 }

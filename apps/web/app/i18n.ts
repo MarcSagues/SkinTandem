@@ -1,0 +1,54 @@
+// S06-H (Marc, 2026-12-21): the interface in English and Spanish. The English text is the key, so the code stays readable
+// and a missing translation shows English instead of nothing. The language is fixed while the page is open: changing it
+// reloads, so texts built when a module loads are right too. The server always renders English (only the start screen).
+import {ES} from './es';
+export type Locale='en'|'es';
+export const LOCALES:{id:Locale;label:string}[]=[{id:'en',label:'English'},{id:'es',label:'Español'}];
+const KEY='skintandem.language';
+/** The saved choice, or Spanish for browsers set to a language of Spain, or English. */
+export function pickLocale(saved:string|null|undefined,browser:readonly string[]=[]):Locale{
+ if(saved==='en'||saved==='es')return saved;
+ return /^(es|ca|gl|eu)\b/i.test(browser[0]??'')?'es':'en';
+}
+function detect():Locale{
+ if(typeof window==='undefined'||typeof document==='undefined')return 'en';
+ let saved:string|null=null;try{saved=window.localStorage.getItem(KEY)}catch{/* private mode */}
+ return pickLocale(saved,window.navigator?.languages??[]);
+}
+export const locale:Locale=detect();
+export function setLocale(next:Locale){try{window.localStorage.setItem(KEY,next)}catch{/* applies to this visit only when storage is off */}window.location.reload()}
+/** For dates and numbers. */
+export const intl=locale==='es'?'es-ES':'en-GB';
+export const moneyLocale=locale==='es'?'es-ES':'en-GB';
+/** Whole euros, for tiny labels. */
+export const moneyRound=(cents:number)=>new Intl.NumberFormat(moneyLocale,{style:'currency',currency:'EUR',maximumFractionDigits:0,useGrouping:true}).format(Math.round(cents/100));
+const fill=(text:string,values:readonly unknown[])=>text.replace(/\{(\d)\}/g,(_,i:string)=>String(values[Number(i)]??''));
+export function translate(to:Locale,text:string,...values:unknown[]):string{
+ if(to==='en')return fill(text,values);
+ // Joined sentences carry their spaces ("… Try again."): the dictionary holds the text alone.
+ const core=text.trim(),at=text.indexOf(core);
+ return fill(text.slice(0,at)+(ES[core]??core)+text.slice(at+core.length),values);
+}
+/** Text for the interface: tr('Offers below {0} show a warning', money). Never pass text written by a user. */
+export const tr=(text:string,...values:unknown[])=>translate(locale,text,...values);
+/** Messages that arrive ready-made in English from the API (errors, notifications), some with names inside. */
+const PATTERNS:[RegExp,string][]=[
+ [/^A moderator issued you a warning: ([\s\S]*) You can appeal from your account notice\.$/,'A moderator issued you a warning: {0} You can appeal from your account notice.'],
+ [/^A moderator removed your listing for ([\s\S]*?): ([\s\S]*) You can appeal\.$/,'A moderator removed your listing for {0}: {1} You can appeal.'],
+ [/^Your account cannot trade until (.+?): ([\s\S]*) You can still decline or withdraw offers, and appeal\.$/,'Your account cannot trade until {0}: {1} You can still decline or withdraw offers, and appeal.'],
+ [/^Your account is restricted until (.+?)\. You can still decline or withdraw offers and appeal\.$/,'Your account is restricted until {0}. You can still decline or withdraw offers and appeal.'],
+ [/^A moderator closed a dispute on your trade: ([\s\S]*)$/,'A moderator closed a dispute on your trade: {0}'],
+ [/^(.+) opened a dispute on your trade\. A moderator will review it\. The trade status does not change\.$/,'{0} opened a dispute on your trade. A moderator will review it. The trade status does not change.'],
+ [/^A moderator lifted a sanction on your account: ([\s\S]*)$/,'A moderator lifted a sanction on your account: {0}'],
+ [/^Your appeal was accepted and the sanction was lifted: ([\s\S]*)$/,'Your appeal was accepted and the sanction was lifted: {0}'],
+ [/^Your appeal was reviewed and the sanction stays: ([\s\S]*)$/,'Your appeal was reviewed and the sanction stays: {0}'],
+ [/^Too many requests\. Try again in (\d+) s\.$/,'Too many requests. Try again in {0} s.'],
+ [/^You already have (\d+) active requests\. Pause or edit one first\.$/,'You already have {0} active requests. Pause or edit one first.'],
+ [/^You can sync your inventory again in (\d+) seconds\.$/,'You can sync your inventory again in {0} seconds.'],
+];
+export function trServer(text:string,to:Locale=locale):string{
+ if(to==='en'||!text)return text;
+ if(ES[text])return ES[text]!;
+ for(const [re,key] of PATTERNS){const m=re.exec(text);if(m)return translate(to,key,...m.slice(1))}
+ return text;
+}

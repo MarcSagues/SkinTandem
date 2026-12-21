@@ -1,5 +1,6 @@
 'use client';
 // S06-E: download your data and delete your account (API: S23-E).
+import {tr} from '../i18n';
 import {useState} from 'react';
 import type {Api} from '../api-types';
 import {useMode} from '../mode';
@@ -10,20 +11,20 @@ export default function AccountData({api}:{api:Api}){
  async function download(){setBusy(true);setError('');
   try{const data=await api<unknown>('/me/export'),url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
    const a=document.createElement('a');a.href=url;a.download='skintandem-data.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10_000)}
-  catch(e){setError(e instanceof Error?e.message:'Could not prepare your data')}finally{setBusy(false)}}
+  catch(e){setError(e instanceof Error?e.message:tr('Could not prepare your data'))}finally{setBusy(false)}}
  async function remove(){setBusy(true);setError('');
   try{await api('/me','DELETE',{confirm:'DELETE'});window.location.assign('/')}
-  catch(e){setError(e instanceof Error?e.message:'Could not delete your account');setBusy(false)}}
+  catch(e){setError(e instanceof Error?e.message:tr('Could not delete your account'));setBusy(false)}}
  return <section className="panel settings-card settings-data" aria-labelledby="data-title">
-  <h2 id="data-title">Your data</h2>
-  <p className="small">Download everything SkinTandem stores about you, or delete your account. See <a href="/privacy">Privacy</a>.</p>
+  <h2 id="data-title">{tr('Your data')}</h2>
+  <p className="small">{tr('Download everything SkinTandem stores about you, or delete your account. See')}{' '}<a href="/privacy">{tr('Privacy')}</a>.</p>
   {error&&!open&&<div className="mi-feedback red" role="alert">{error}</div>}
-  <div className="settings-data-actions"><button type="button" className="btn outline sm" disabled={busy} onClick={()=>void download()}>Download my data</button>
-   {mode==='steam'?<button type="button" className="btn danger sm" disabled={busy} onClick={()=>{setWord('');setError('');setOpen(true)}}>Delete account</button>:<small>Demo accounts cannot be deleted.</small>}</div>
-  {open&&<LocalModal title="Delete your account" onClose={()=>!busy&&setOpen(false)} footer={<><button type="button" className="btn outline" disabled={busy} onClick={()=>setOpen(false)}>Cancel</button><button type="button" className="btn danger" disabled={busy||word!=='DELETE'} onClick={()=>void remove()}>{busy?'Deleting…':'Delete for good'}</button></>}>
-   <p>This removes your Trade URL, inventory, listings, requests, settings and the text of your messages, and closes your open offers. The other trader keeps the history of past trades, without your name. <strong>It cannot be undone.</strong></p>
-   <p>Finish or close your agreed trades first.</p>
-   <label className="field">Type DELETE to confirm<input className="input" value={word} autoComplete="off" onChange={e=>setWord(e.target.value)}/></label>
+  <div className="settings-data-actions"><button type="button" className="btn outline sm" disabled={busy} onClick={()=>void download()}>{tr('Download my data')}</button>
+   {mode==='steam'?<button type="button" className="btn danger sm" disabled={busy} onClick={()=>{setWord('');setError('');setOpen(true)}}>{tr('Delete account')}</button>:<small>{tr('Demo accounts cannot be deleted.')}</small>}</div>
+  {open&&<LocalModal title={tr('Delete your account')} onClose={()=>!busy&&setOpen(false)} footer={<><button type="button" className="btn outline" disabled={busy} onClick={()=>setOpen(false)}>{tr('Cancel')}</button><button type="button" className="btn danger" disabled={busy||word!=='DELETE'} onClick={()=>void remove()}>{busy?tr('Deleting…'):tr('Delete for good')}</button></>}>
+   <p>{tr('This removes your Trade URL, inventory, listings, requests, settings and the text of your messages, and closes your open offers. The other trader keeps the history of past trades, without your name.')}{' '}<strong>{tr('It cannot be undone.')}</strong></p>
+   <p>{tr('Finish or close your agreed trades first.')}</p>
+   <label className="field">{tr('Type DELETE to confirm')}<input className="input" value={word} autoComplete="off" onChange={e=>setWord(e.target.value)}/></label>
    {error&&<div className="mi-feedback red" role="alert">{error}</div>}
   </LocalModal>}
  </section>;

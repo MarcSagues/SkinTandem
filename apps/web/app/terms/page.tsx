@@ -1,8 +1,11 @@
 import type {Metadata} from 'next';
-import LegalPage,{Operator} from '../components/LegalPage';
-export const metadata:Metadata={title:'Terms'};
-export default function Terms(){return <LegalPage title="Terms of use">
- <Operator/>
+import LegalPage,{Operator,legalLocale,type LegalProps} from '../components/LegalPage';
+import Spanish from './es';
+export async function generateMetadata(props:LegalProps):Promise<Metadata>{return {title:await legalLocale(props)==='es'?'Condiciones de uso':'Terms of use'}}
+export default async function Page(props:LegalProps){
+ if(await legalLocale(props)==='es')return <LegalPage title="Condiciones de uso" lang="es" path="/terms"><Spanish/></LegalPage>;
+ return <LegalPage title="Terms of use" lang="en" path="/terms">
+ <Operator lang="en"/>
  <h2>What SkinTandem is</h2>
  <p>A place to find other players and agree a swap of CS2 skins. The exchange itself happens on Steam, between the two of you. SkinTandem never holds skins or money, is not a party to your trade, charges no fees and cannot reverse a Steam trade.</p>
  <h2>Who can use it</h2>
@@ -21,4 +24,5 @@ export default function Terms(){return <LegalPage title="Terms of use">
  <h2>Ending</h2>
  <p>You can delete your account at any time in Settings › Your data.</p>
  <p className="muted">CS2, Counter-Strike, Steam and item images belong to Valve Corporation. SkinTandem is not affiliated with or endorsed by Valve.</p>
-</LegalPage>}
+</LegalPage>;
+}

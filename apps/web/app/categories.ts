@@ -27,6 +27,7 @@ export const ITEM_CATEGORIES:readonly Entry[]=[
 export const CATEGORY_IDS:readonly ItemCategory[]=ITEM_CATEGORIES.map(c=>c.id);
 export const categorySingular=(id:string|null|undefined)=>ITEM_CATEGORIES.find(c=>c.id===id)?.singular??id??'item';
 /** Market rail: weapons always; other item types only when something is listed or it is the active filter. */
-export const railCategories=(counts:Readonly<Record<string,number>>,active:string)=>ITEM_CATEGORIES.filter(c=>c.group==='weapons'||(counts[c.id]??0)>0||c.id===active);
+// S10-L: the five main weapon types (with their own artwork) always show; any other type only when something is listed.
+export const railCategories=(counts:Readonly<Record<string,number>>,active:string)=>ITEM_CATEGORIES.filter(c=>c.image!==undefined||(counts[c.id]??0)>0||c.id===active);
 /** Skins have exterior, float and pattern; other item types do not. */
 export const isSkinCategory=(id:string|null|undefined)=>ITEM_CATEGORIES.some(c=>c.id===id&&c.group==='weapons');

@@ -1,0 +1,28 @@
+name: Production Compose check
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/production-check.yml'
+      - 'scripts/check-production.sh'
+      - 'scripts/staging-smoke.mjs'
+      - 'infra/deploy/**'
+      - 'infra/db/migrations/**'
+      - 'apps/web/**'
+      - 'apps/api/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - 'package.json'
+      - '.dockerignore'
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check production containers in an isolated network
+        run: bash scripts/check-production.sh

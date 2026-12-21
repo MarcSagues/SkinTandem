@@ -27,6 +27,12 @@ with sync_playwright() as p:
     expect(page.locator(".marketgrid article")).to_have_count(4)
     expect(page.locator(".marketgrid").get_by_text("Your listing",exact=True)).to_have_count(1)
     shot(page,"01-market.png")
+    # S10-V: a click outside the inspect viewer only closes it; it must not open the card's item sheet behind.
+    page.locator(".marketgrid .st-preview").first.click()
+    expect(page.locator(".ld-viewer")).to_have_count(1)
+    page.mouse.click(5,450)
+    expect(page.locator(".ld-viewer")).to_have_count(0)
+    expect(page.locator(".ld-box")).to_have_count(0)
     page.get_by_role("button",name="Inventories",exact=True).click()
     expect(page.locator(".resultbar .count")).to_have_text("3")
     page.get_by_role("button",name="Skins",exact=True).click()

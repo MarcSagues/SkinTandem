@@ -42,7 +42,10 @@ export function fulfilCandidates<T extends Tradable>(inventory:T[],fulfillAssetI
  const total=sum(offered);
  return inventory.filter(x=>available(x)&&fulfillAssetIds.includes(x.id)).sort((a,b)=>total!==null&&hasEstimate(a)&&hasEstimate(b)?Math.abs(a.price_minor-total)-Math.abs(b.price_minor-total)||a.title.localeCompare(b.title):a.title.localeCompare(b.title));
 }
-export function communityPrefill(r:{owner_id:string;owner_name:string;canFulfill:boolean;offerUnavailable?:boolean;fulfillAssetIds:string[];offeredAssets:Tradable[]},inventory:Tradable[]):{prefill:DraftPrefill;canFulfill:boolean}{
+export function communityPrefill(r:{owner_id:string;owner_name:string;canFulfill:boolean;offerUnavailable?:boolean;fulfillAssetIds:string[];offeredAssets:Tradable[];fulfillAll?:boolean},inventory:Tradable[]):{prefill:DraftPrefill;canFulfill:boolean}{
+ // S24-G: a request for several skins is fulfilled with one item per wanted skin: offer the whole set the API chose.
+ if(r.fulfillAll){const set=r.fulfillAssetIds.filter(id=>inventory.some(x=>x.id===id&&available(x)));const ok=r.canFulfill&&set.length===r.fulfillAssetIds.length&&set.length>0&&!r.offerUnavailable;
+  return {canFulfill:ok,prefill:{recipientId:r.owner_id,recipientName:r.owner_name,offeredAssetIds:ok?set:[],requestedAssetIds:r.offeredAssets.map(x=>x.id)}}}
  const candidates=fulfilCandidates(inventory,r.fulfillAssetIds,r.offeredAssets),canFulfill=r.canFulfill&&candidates.length>0&&!r.offerUnavailable;
  return {canFulfill,prefill:{recipientId:r.owner_id,recipientName:r.owner_name,offeredAssetIds:canFulfill?[candidates[0]!.id]:[],requestedAssetIds:r.offeredAssets.map(x=>x.id)}};
 }
@@ -55,6 +58,16 @@ export function phasesOf(title:string):string[]{
 }
 /** What the "Skin I want" box shows for a skin and an optional phase: "★ M9 Bayonet | Doppler (Phase 2)". */
 export const skinLabel=(title:string,phase:string|null)=>phase?`${title} (${phase})`:title;
+/** S24-G: every skin a request wants, as one line: "★ M9 Bayonet | Doppler (Phase 1) + Sport Gloves | Vice". */
+export type AlsoWant={title:string;phase:string|null;wear:string|null};
+export function wantedLabel(r:TargetRow&{phase?:string|null;also_want?:readonly AlsoWant[]|null}):string{
+ const first=r.target_kind==='skin'&&r.target_title?skinLabel(r.target_title,r.phase??null):targetName(r);
+ return [first,...(r.target_kind==='skin'?r.also_want??[]:[]).map(x=>skinLabel(x.title,x.phase))].join(' + ');
+}
+/** A bundle match (one trader, several listings) → draft offer for all of them. */
+export function bundlePrefill(b:{ownerId:string;ownerName:string;items:{id:string}[]},offeredAssetIds:string[],inventory:Tradable[]):DraftPrefill{
+ return {recipientId:b.ownerId,recipientName:b.ownerName,offeredAssetIds:offeredAssetIds.filter(id=>inventory.some(x=>x.id===id&&available(x))),requestedAssetIds:b.items.map(x=>x.id)};
+}
 export type SkinOption={key:string;title:string;phase:string|null;label:string;category:string;icon?:string|null};
 /** S24-B: each Doppler / Gamma Doppler is offered once per phase (and once for any phase) in the search results. */
 export function skinOptions(catalog:readonly {catalog_key:string;title:string;category:string;icons?:Record<string,string>|null}[]):SkinOption[]{

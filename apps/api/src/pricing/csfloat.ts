@@ -42,10 +42,11 @@ export class CSFloatRefresh{
     ) x GROUP BY 1,2,3)
    SELECT w.name,w.variant,w.index FROM wanted w LEFT JOIN csfloat_quotes c ON c.market_hash_name=w.name AND c.variant=w.variant
    WHERE c.observed_at IS NULL
-    OR (w.hot AND c.observed_at<=now()-interval '13 minutes')
-    OR (c.price_minor IS NULL AND c.listing_count IS NULL AND c.observed_at<=now()-interval '30 minutes')
-    OR (NOT w.accessory AND c.observed_at<=now()-interval '6 hours')
-    OR c.observed_at<=now()-interval '24 hours'
+    OR c.observed_at<=now()-CASE
+     WHEN c.price_minor IS NULL AND c.listing_count IS NULL THEN interval '30 minutes'
+     WHEN w.hot THEN interval '13 minutes'
+     WHEN w.accessory THEN interval '24 hours'
+     ELSE interval '6 hours' END
    ORDER BY (c.observed_at IS NULL AND NOT w.accessory) DESC,(NOT w.accessory AND c.observed_at<=now()-interval '20 hours') DESC,w.hot DESC,
     (c.observed_at IS NULL) DESC,c.observed_at ASC,w.name,w.variant LIMIT ${CANDIDATES}`);
   const [stored]=await this.db.query<{rate_limit:number|null;rate_remaining:number|null;rate_reset_at:Date|string|null}>(

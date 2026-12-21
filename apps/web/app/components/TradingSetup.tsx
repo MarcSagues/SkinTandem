@@ -19,14 +19,14 @@ export function TradingSetupPanel({api,onChanged}:{api:Api;onChanged?:()=>void})
   <section className="setup-step"><div className="setup-step-head"><h3>1. Steam Trade URL</h3><span className={'status '+(t.configured?'success':'warning')}>{t.configured?'Saved':'Required'}</span></div>
    {editing&&<p className="small">Lets the other trader send you an offer on Steam without being Steam friends. Required to list skins, post requests and trade.</p>}
    {t.configured&&<p className="small mono setup-masked">{t.maskedUrl}</p>}
-   {t.configured&&<p className="small">{t.boundToVerifiedSteam?'Linked to your verified Steam account.':'Not linked to a verified Steam account (demo). It is never shown to anyone.'}</p>}
+   {t.configured&&<p className="small">{t.boundToVerifiedSteam?'Linked to your verified Steam account.':'Not linked to a verified Steam account, so it is never shown to anyone.'}</p>}
    {editing?<><ol className="small setup-howto"><li>Open <a href={STEAM_PRIVACY_URL} target="_blank" rel="noopener noreferrer">Steam › Trade Offers › Who can send me Trade Offers?</a></li><li>Under “Third-Party Sites”, copy the full Trade URL (with <span className="mono">partner=</span> and <span className="mono">token=</span>).</li><li>Paste it here. Only the trader who sends you an agreed offer receives it. Never post it in chat.</li></ol>
    <label className="field">{t.configured?'Replace Trade URL':'Trade URL'}<input className="input mono" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://steamcommunity.com/tradeoffer/new/?partner=…&token=…" autoComplete="off" spellCheck={false} maxLength={200}/></label>
    <div className="decision-actions"><button className="btn sm primary" disabled={busy||!url.trim()} onClick={()=>void save()}>Save Trade URL</button>{t.configured&&<button className="btn sm outline" disabled={busy} onClick={()=>{setReplacing(false);setUrl('')}}>Cancel</button>}</div></>
    :<div className="decision-actions"><button className="btn sm" disabled={busy} onClick={()=>setReplacing(true)}>Replace</button><button className="btn sm outline" disabled={busy} onClick={()=>void remove()}>Remove</button></div>}
   </section>
   <section className="setup-step"><div className="setup-step-head"><h3>2. Public Steam inventory</h3><span className="status">{s.inventory.visibility==='PUBLIC'?'Public':s.inventory.visibility==='NOT_PUBLIC'?'Not public':'Not checked'}</span></div>
-   {s.inventory.visibility!=='PUBLIC'&&<p className="small">Your Trade URL does not make your inventory visible. In Steam, set <strong>Edit Profile › Privacy Settings › Inventory</strong> to <strong>Public</strong> so your skins can sync. We check it when your inventory syncs from Steam; that sync is not available in this demo.</p>}
+   {s.inventory.visibility!=='PUBLIC'&&<p className="small">Your Trade URL does not make your inventory visible. In Steam, set <strong>Edit Profile › Privacy Settings › Inventory</strong> to <strong>Public</strong> so your skins can sync. We check it each time your inventory syncs from Steam.</p>}
   </section>
   {err&&<div className="safety-notice" role="alert">{err}</div>}
   {ok&&<div className="mod-flash" role="status">{ok}</div>}
@@ -40,7 +40,7 @@ export function TradingSetupDialog({api,onClose,onChanged}:{api:Api;onClose:()=>
 
 const REASONS:Record<string,(other:string)=>string>={
  OTHER_SENDS:o=>`${o} sends the offer from Steam. Check the exact items there before accepting.`,
- RECIPIENT_NOT_VERIFIED:o=>`${o}'s Trade URL is saved but not linked to a verified Steam account (local demo), so it stays hidden.`,
+ RECIPIENT_NOT_VERIFIED:o=>`${o}'s Trade URL is saved but not linked to a verified Steam account, so it stays hidden.`,
  RECIPIENT_NOT_CONFIGURED:o=>`${o} removed their Trade URL. Ask them in chat to add it again in their Steam trading setup.`,
  RECIPIENT_LINK_INVALID:o=>`${o}'s Trade URL no longer matches their verified Steam account. Ask them to update it.`,
  NOT_AGREED:()=>'Available once both players accept the same revision.',

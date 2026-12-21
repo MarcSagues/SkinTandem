@@ -1,4 +1,4 @@
-export type PricingStatus={failureStage?:'ecb'|'csfloat'|null;httpStatus?:number|null;keyMissing?:boolean|null;retryAt?:string|null;provider?:'skinport'|'csfloat';result:'ACCESS_DENIED'|'OK'|'UNAVAILABLE'|'RATE_LIMITED'|null;lastSuccessAt:string|null;fresh:boolean;refreshing:boolean;quoteCount:number|null;quota?:{limit:number;remaining:number;resetAt:string}|null};
+export type PricingStatus={failureStage?:'ecb'|'csfloat'|null;httpStatus?:number|null;keyMissing?:boolean|null;retryAt?:string|null;provider?:'skinport'|'csfloat';result:'ACCESS_DENIED'|'OK'|'UNAVAILABLE'|'RATE_LIMITED'|null;lastSuccessAt:string|null;fresh:boolean;refreshing:boolean;quoteCount:number|null;quota?:{limit:number;remaining:number;resetAt:string}|null;fallback?:{provider:'skinport';lastSuccessAt:string|null;quoteCount:number|null;fresh:boolean}|null};
 
 /**
  * S10-B: what a player reads about price estimates. `text` says what is happening, `action` what they can do
@@ -24,6 +24,14 @@ function operatorDetail(feed:PricingStatus):string|null{
  return null;
 }
 
+/** ADR-012: state of the Skinport fallback catalog, for whoever runs the price worker. */
+export function fallbackText(feed:PricingStatus|null|undefined,when:Fmt=iso=>iso):string|null{
+ const f=feed?.fallback;
+ if(!f)return null;
+ if(!f.lastSuccessAt)return 'Skinport fallback: not loaded yet';
+ return `Skinport fallback: ${(f.quoteCount??0).toLocaleString('en-GB')} items · updated ${when(f.lastSuccessAt)}`+(f.fresh?'':' · out of date, not used');
+}
+
 /** S08-C: CSFloat quota from its response headers, for whoever runs the price worker. */
 export function quotaText(feed:PricingStatus|null|undefined,when:Fmt=iso=>iso):string|null{
  const q=feed?.quota;
@@ -41,7 +49,7 @@ export function priceNotice(feed:PricingStatus|null|undefined,when:Fmt=iso=>iso)
  if(feed.result==='UNAVAILABLE')return {tone:'warn',text:'The price service is unavailable right now.',action:KEEP_TRADING+next,operator};
  if(!feed.quoteCount)return {tone:'info',text:'No current price quotes.',action:'Estimates appear after the next price update. '+KEEP_TRADING,operator:null};
  if(!feed.fresh)return {tone:'warn',text:'Price estimates are out of date.',action:'They refresh automatically; check again later.',operator:null};
- return {tone:'ok',text:(feed.provider==='csfloat'?'CSFloat · median of the 3 lowest buy-now prices · refreshed at least daily, every 13 min for listed items':'Skinport · listing medians')+' · EUR. '+PREMIUMS,action:null,operator:quotaText(feed,when)};
+ return {tone:'ok',text:(feed.provider==='csfloat'?'CSFloat · median of the 3 lowest buy-now prices · refreshed at least daily, every 13 min for listed items'+(feed.fallback?.fresh?' · Skinport listing median when CSFloat has too few listings':''):'Skinport · listing medians')+' · EUR. '+PREMIUMS,action:null,operator:[quotaText(feed,when),fallbackText(feed,when)].filter(Boolean).join(' · ')||null};
 }
 
 /** Back-compatible one-line summary (player text + operator detail). */
@@ -75,7 +83,7 @@ export function coverageNotice(c:Coverage,phaseLookupAvailable:boolean):PriceNot
  }
  if(c.thin===undefined){if(c.noQuote)parts.push(`${c.noQuote} ${c.noQuote===1?'has':'have'} no current quote yet.`)}
  else{
-  if(c.thin)parts.push(`${c.thin} ${c.thin===1?'has':'have'} fewer than 3 buy-now listings on CSFloat, too few for a fair estimate.`);
+  if(c.thin)parts.push(`${c.thin} ${c.thin===1?'has':'have'} fewer than 3 buy-now listings on CSFloat and no Skinport price, too few for a fair estimate.`);
   if(c.failed)parts.push(`${c.failed} could not be quoted and will be retried within 30 minutes.`);
   if(c.pending)parts.push(`${c.pending} ${c.pending===1?'is':'are'} waiting for a quote; every tradable item is quoted at least once a day.`);
  }
@@ -86,7 +94,7 @@ export function coverageNotice(c:Coverage,phaseLookupAvailable:boolean):PriceNot
 export function missingPriceReason(item:CoverageItem):string|null{
  if(priced(item))return null;
  if(needsPhase(item)||item.price_state==='phase')return 'No estimate: the Doppler phase is unknown.';
- if(item.price_state==='thin')return `No estimate: only ${item.quote_listings??0} buy-now ${item.quote_listings===1?'listing':'listings'} on CSFloat (3 needed).`;
+ if(item.price_state==='thin')return `No estimate: only ${item.quote_listings??0} buy-now ${item.quote_listings===1?'listing':'listings'} on CSFloat (3 needed) and no Skinport price.`;
  if(item.price_state==='error')return 'No estimate: the last quote failed; retried within 30 minutes.';
  if(item.price_state==='pending')return 'No estimate yet: waiting for its quote (at least once a day).';
  return null;

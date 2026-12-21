@@ -64,3 +64,12 @@ export function skinOptions(catalog:readonly {catalog_key:string;title:string;ca
   return [any,...phases.map(phase=>({key:x.catalog_key+'#'+phase,title:x.title,phase,label:skinLabel(x.title,phase),category:x.category}))];
  });
 }
+
+/** S24-E (Marc, 2026-12-21): narrow Community requests to the ones you can answer, a type, or a specific skin. */
+export type CommunityFilter={query:string;canFulfillOnly:boolean;category:string};
+export function filterCommunity<T extends {canFulfill:boolean;target_category:string|null;target_kind:string;target_title:string|null;owner_name:string;offeredAssets:{title:string}[]}>(
+ rows:readonly T[],f:CommunityFilter,matches:(query:string,text:string)=>boolean,label:(r:T)=>string):T[]{
+ return rows.filter(r=>(!f.canFulfillOnly||r.canFulfill)
+  &&(f.category==='all'||r.target_category===f.category)
+  &&(!f.query.trim()||matches(f.query,[label(r),r.target_title??'',r.owner_name,...r.offeredAssets.map(x=>x.title)].join(' '))));
+}

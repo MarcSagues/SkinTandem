@@ -23,24 +23,31 @@ export class CSFloatRefresh{
   if(!claim.length)return 'COOLDOWN';
   // S08-C tiers: never quoted first, then anything close to the 24-hour guarantee, then items in play
   // (listed, reserved or in an open negotiation: every 13 minutes), then the oldest. Everything else every
-  // 6 hours; a variant whose last answer was an error is retried after 30 minutes.
+  // 6 hours; a variant whose last answer was an error is retried after 30 minutes. Applied stickers and charms
+  // (S07-E) come after items and are refreshed every 24 hours.
   const targets=await this.db.query<Target>(`WITH hot AS (
     SELECT asset_id AS id FROM trade_reservations
     UNION SELECT a.asset_id FROM trades t JOIN revision_assets a ON a.trade_id=t.id AND a.revision=t.current_revision
      WHERE t.status IN ('SENT','COUNTERED','AGREED','PENDING_ON_STEAM')),
+   eligible AS (
+    SELECT * FROM inventory_items WHERE source='steam' AND removed_at IS NULL AND tradable
+     AND steam_market_hash_name IS NOT NULL AND sampled_at>=now()-interval '24 hours'),
    wanted AS (
-    SELECT steam_market_hash_name AS name,COALESCE(phase,'') AS variant,
-     CASE WHEN phase IS NOT NULL THEN paint_index END AS index,bool_or(listed OR id IN (SELECT id FROM hot)) AS hot
-    FROM inventory_items WHERE source='steam' AND removed_at IS NULL AND tradable
-     AND steam_market_hash_name IS NOT NULL AND sampled_at>=now()-interval '24 hours'
-     AND (steam_market_hash_name !~* '[|] (gamma )?doppler( |$)' OR (phase IS NOT NULL AND paint_index IS NOT NULL))
-    GROUP BY 1,2,3)
+    SELECT name,variant,index,bool_or(hot) AS hot,bool_and(accessory) AS accessory FROM (
+     SELECT steam_market_hash_name AS name,COALESCE(phase,'') AS variant,
+      CASE WHEN phase IS NOT NULL THEN paint_index END AS index,listed OR id IN (SELECT id FROM hot) AS hot,false AS accessory
+     FROM eligible WHERE steam_market_hash_name !~* '[|] (gamma )?doppler( |$)' OR (phase IS NOT NULL AND paint_index IS NOT NULL)
+     -- S07-E: applied stickers and charms, base price only, once a day.
+     UNION ALL SELECT n.name,'',NULL::int,false,true FROM eligible e CROSS JOIN LATERAL accessory_market_names(e.attachments) n
+    ) x GROUP BY 1,2,3)
    SELECT w.name,w.variant,w.index FROM wanted w LEFT JOIN csfloat_quotes c ON c.market_hash_name=w.name AND c.variant=w.variant
    WHERE c.observed_at IS NULL
     OR (w.hot AND c.observed_at<=now()-interval '13 minutes')
-    OR (c.listing_count IS NULL AND c.observed_at<=now()-interval '30 minutes')
-    OR c.observed_at<=now()-interval '6 hours'
-   ORDER BY (c.observed_at IS NULL) DESC,(c.observed_at<=now()-interval '20 hours') DESC,w.hot DESC,c.observed_at ASC,w.name,w.variant LIMIT ${CANDIDATES}`);
+    OR (c.price_minor IS NULL AND c.listing_count IS NULL AND c.observed_at<=now()-interval '30 minutes')
+    OR (NOT w.accessory AND c.observed_at<=now()-interval '6 hours')
+    OR c.observed_at<=now()-interval '24 hours'
+   ORDER BY (c.observed_at IS NULL AND NOT w.accessory) DESC,(NOT w.accessory AND c.observed_at<=now()-interval '20 hours') DESC,w.hot DESC,
+    (c.observed_at IS NULL) DESC,c.observed_at ASC,w.name,w.variant LIMIT ${CANDIDATES}`);
   const [stored]=await this.db.query<{rate_limit:number|null;rate_remaining:number|null;rate_reset_at:Date|string|null}>(
    "SELECT rate_limit,rate_remaining,rate_reset_at FROM pricing_refresh WHERE provider='csfloat'");
   let rate:RateInfo|null=this.client.observed?.rate??(stored?.rate_limit!=null&&stored.rate_remaining!=null&&stored.rate_reset_at

@@ -1,9 +1,10 @@
 import {fadeLabel} from './fade';
 import {missingPriceReason} from './pricing-status';
 export type Api = <T>(path:string,method?:string,body?:unknown)=>Promise<T>;
-export type Decoration={name:string;icon:string|null};
+/** slot, wear (0 = unscraped) and pattern come from the item certificate when it is trusted (S07-E). */
+export type Decoration={name:string;icon:string|null;slot?:number;wear?:number;pattern?:number};
 export type Attachments={stickers:Decoration[];charms:Decoration[]};
-export type ItemDetails = {attachments?:Attachments|null;stickers?:string[]|null;float?:number|string|null;phase?:string|null;paint_seed?:number|null;paint_index?:number|null;inspect_link?:string|null;float_source?:string|null;seed_source?:string|null;finish_source?:string|null};
+export type ItemDetails = {accessory_prices?:Record<string,number>|null;attachments?:Attachments|null;stickers?:string[]|null;float?:number|string|null;phase?:string|null;paint_seed?:number|null;paint_index?:number|null;inspect_link?:string|null;float_source?:string|null;seed_source?:string|null;finish_source?:string|null};
 export const formatItemFloat=(value:ItemDetails['float'])=>{
  if(value==null||value==='')return '';
  const n=Number(value);return Number.isFinite(n)&&n>=0&&n<=1?(n>0&&n<0.000000005?n.toExponential(6):n.toFixed(8)):'';

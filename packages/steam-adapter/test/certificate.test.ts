@@ -20,8 +20,8 @@ test('decodes a masked certificate: finish, seed, float, sticker slots and charm
  const c=decodeCertificate(cert(proto))!;
  assert.equal(c.defIndex,508);assert.equal(c.paintIndex,419);assert.equal(c.paintSeed,743);
  assert.equal(c.paintWear,Math.fround(0.0123));
- assert.deepEqual(c.stickers,[{slot:0,id:7340,wear:null,offsetX:null,offsetY:null,rotation:null},{slot:3,id:11326,wear:0.5,offsetX:null,offsetY:null,rotation:null}]);
- assert.deepEqual(c.keychains,[{slot:0,id:37,wear:null,offsetX:24.5,offsetY:0.25,rotation:null}]);
+ assert.deepEqual(c.stickers,[{slot:0,id:7340,wear:null,offsetX:null,offsetY:null,rotation:null,pattern:null},{slot:3,id:11326,wear:0.5,offsetX:null,offsetY:null,rotation:null,pattern:null}]);
+ assert.deepEqual(c.keychains,[{slot:0,id:37,wear:null,offsetX:24.5,offsetY:0.25,rotation:null,pattern:null}]);
  // Any XOR key gives the same result; lower-case hex is accepted.
  assert.deepEqual(decodeCertificate(cert(proto,0x00)),c);
  assert.deepEqual(decodeCertificate(cert(proto,0xc3).toLowerCase()),c);
@@ -64,4 +64,20 @@ test('inventory import sets the exact paint index for a Doppler from its certifi
  assert.equal(item.paintIndex,419);
  assert.equal(item.details?.paintSeed,743);
  assert.equal(parseInventoryPage(body(cert(m9()),'744'))!.items[0]!.paintIndex,undefined);
+});
+
+test('S07-E: slot and wear go to each sticker only when the certificate clearly matches',async()=>{
+ const {placeDecorations}=await import('../src/certificate.ts');
+ const d=(slot:number,id:number,wear:number|null=null,pattern:number|null=null)=>({slot,id,wear,offsetX:null,offsetY:null,rotation:null,pattern});
+ const cert=(stickers:ReturnType<typeof d>[],keychains:ReturnType<typeof d>[]=[])=>({defIndex:7,paintIndex:1,paintSeed:1,paintWear:0.2,stickers,keychains});
+ const acc=(...names:string[])=>({stickers:names.map(name=>({name,icon:null})),charms:[{name:"Lil' Cat",icon:null}]});
+ // Certificate order is not slot order; the description is (checked on a real inventory).
+ assert.deepEqual(placeDecorations(acc('A','B','B'),cert([d(2,9,0.25),d(0,7),d(1,9,0.25)],[d(0,58,null,82500)])),
+  {stickers:[{name:'A',icon:null,slot:0,wear:0},{name:'B',icon:null,slot:1,wear:0.25},{name:'B',icon:null,slot:2,wear:0.25}],charms:[{name:"Lil' Cat",icon:null,pattern:82500}]});
+ const same=acc('A','B','B');
+ assert.equal(placeDecorations(same,cert([d(0,7),d(1,9)]))!.stickers,same.stickers,'different count: names only');
+ assert.equal(placeDecorations(same,cert([d(0,7),d(1,8),d(2,9)]))!.stickers,same.stickers,'repeated names must be repeated ids');
+ assert.equal(placeDecorations(same,cert([d(3,7),d(3,9),d(5,9)]))!.stickers,same.stickers,'stickers sharing a slot (custom placement) have no defined order');
+ assert.equal(placeDecorations(undefined,cert([])),undefined);
+ assert.equal(placeDecorations(same,null),same);
 });

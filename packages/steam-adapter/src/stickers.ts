@@ -10,7 +10,8 @@ function decodeLabel(input:string):string {
   return n>0&&n<=0x10ffff&&!(n>=0xd800&&n<=0xdfff)?String.fromCodePoint(n):'\ufffd';
  });
 }
-export type Decoration={name:string;icon:string|null};
+/** slot, wear (0 = unscraped) and pattern come from the item certificate (S07-E) and are optional. */
+export type Decoration={name:string;icon:string|null;slot?:number;wear?:number;pattern?:number};
 export type Accessories={stickers:Decoration[];charms:Decoration[]};
 // Steam supplies one image per label in most, but not all, English descriptions.
 function artwork(tag:string,kind:keyof Accessories,marked=false):string|null{

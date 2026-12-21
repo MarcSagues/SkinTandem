@@ -1,7 +1,7 @@
 import {phaseForFinish} from './finish-catalog.ts';
 import {accessories,type Accessories} from './stickers.ts';
 import {indexAssetProperties,readAssetDetails,type AssetDetails} from './asset-properties.ts';
-import {certificateFinish} from './certificate.ts';
+import {certificateFinish,trustedCertificate,placeDecorations} from './certificate.ts';
 /**
  * CS2 inventory reader (MVP 0.10, approved by Marc on 2026-12-19: option A).
  *
@@ -122,7 +122,9 @@ export function parseInventoryPage(body: unknown): Page | null {
    const raw=properties.get(item.assetId),details=readAssetDetails(raw,item.wear,actionByAsset.get(item.assetId));
    // ADR-011: Doppler phase from the certificate Steam returned for this asset, cross-checked with its seed and float.
    const paintIndex=item.paintIndex??certificateFinish(raw,item.marketHashName,details);
-   const withFinish=paintIndex!=null&&item.paintIndex==null?{...item,paintIndex}:item;
+   // S07-E: sticker slot/wear and charm pattern from the same trusted certificate.
+   const attachments=placeDecorations(item.attachments,item.attachments?trustedCertificate(raw,details):null);
+   const withFinish=paintIndex!=null&&item.paintIndex==null||attachments!==item.attachments?{...item,...(paintIndex!=null?{paintIndex}:{}),...(attachments?{attachments}:{})}:item;
    return details.float!==null||details.paintSeed!==null||details.inspectLink!==null?Object.freeze({...withFinish,details:Object.freeze(details)}):withFinish===item?item:Object.freeze(withFinish)});
   if(body.more_items!==undefined&&![0,1,false,true].includes(body.more_items as number|boolean))return null;
   const more = body.more_items === 1 || body.more_items === true;

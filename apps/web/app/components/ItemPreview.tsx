@@ -76,7 +76,10 @@ export function InspectViewer({item,image,close}:Props&{close:()=>void}){
   const k=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();close()}};window.addEventListener('keydown',k,true);
   return()=>{document.body.style.overflow=old;window.removeEventListener('keydown',k,true)};
  },[close]);
- return <div className="ld-viewer" role="dialog" aria-modal="true" aria-label={'Inspect '+item.title} onClick={e=>{if(e.target===e.currentTarget)close()}}>
+ return <div className="ld-viewer" role="dialog" aria-modal="true" aria-label={'Inspect '+item.title}
+  // S10-V (Marc): React events bubble out of a portal to the card that opened it; stop them here so a click outside
+  // the viewer only closes it and never also opens the item sheet behind.
+  onMouseDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();if(e.target===e.currentTarget)close()}}>
   <div className="ld-viewer-box" style={rarity}>
    <header><strong>{item.title}</strong><span>{itemDetailText(item)}</span>
     {link&&<span className="ld-viewer-actions"><a className="btn sm primary" href={link} title="Opens this exact item in CS2. Requires the game installed.">Inspect in game</a><CopyInspectLink link={link}/></span>}

@@ -67,6 +67,7 @@ test('search is fuzzy and covers traders and wear names', () => fixture(async (_
   assert.equal((await page(market, { q: 'field-tested', wear: 'FT' })).total, RIFLES);
   assert.equal((await page(market, { wear: 'FN,MW' })).total, 0);
   assert.equal(fuzzyMatches('AK-47 | Redline', 'redlime'), true);
+  assert.equal((await page(market, { q: 'ak47 redline' })).total, RIFLES, 'S07-J: ak47 finds AK-47 in the Market too');
 }));
 
 test('sort by newest and by best deal (lowest asking margin first)', () => fixture(async (db, market, ids) => {

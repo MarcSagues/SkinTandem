@@ -110,6 +110,16 @@ test('S10-N: weapon and special names come from the title', async () => {
   assert.equal(specialOf('★ Karambit | Fade'), 'normal');
 });
 
+test('S10-Q: an open category lists its skins with the lowest price, and a skin can be picked', () => fixture(async (_db, market) => {
+  const rifles = await page(market, { category: 'rifle' });
+  assert.deepEqual(rifles.skins.map(x => [x.name, x.weapon, x.count, x.minPrice, x.wears]), [['AK-47 | Redline', 'AK-47', RIFLES, 1000, { FT: 1000 }]]);
+  assert.deepEqual((await page(market)).skins, [], 'no category: no strip');
+  assert.equal((await page(market, { category: 'rifle', skin: 'AK-47 | Redline' })).total, RIFLES);
+  assert.equal((await page(market, { category: 'rifle', skin: 'AK-47 | Vulcan' })).total, 0);
+  const { skinOf } = await import('../src/market-search.ts');
+  assert.equal(skinOf('★ StatTrak™ Karambit | Fade'), 'Karambit | Fade');
+}));
+
 test('query input is bounded', () => {
   assert.equal(MarketQuery.safeParse({ limit: '101' }).success, false);
   assert.equal(MarketQuery.safeParse({ wear: 'XX' }).success, false);

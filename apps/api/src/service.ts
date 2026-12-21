@@ -5,7 +5,7 @@ import { RESTRICTED_NOW, assertCanTrade, activeRestriction } from './restriction
 import { assertTradeReady } from './trading-setup.ts';
 import { createTrade, reviseTrade, acceptTrade, declineTrade, withdrawTrade, linkSteamOffer, supersedeTrade, applySteamObservation, requestUnverifiedClosure, withdrawUnverifiedClosure, confirmUnverifiedClosure, CLOSURE_WAIT_MS, assertParticipant, type SteamObservation, type Trade, type TradeStatus } from '../../../packages/trade-domain/src/index.ts';
 import type { CreateTradeDto, ReviseTradeDto, ListingDto, BulkListingDto, SettingsDto, RequestDto, MarketQueryDto } from '../../../packages/contracts/src/index.ts';
-import { fuzzyMatches, marketHaystack, weaponOf, specialOf } from './market-search.ts';
+import { fuzzyMatches, marketHaystack, weaponOf, specialOf, skinOf } from './market-search.ts';
 
 type Asset=Row & {stickers?:string[]|null;id:string;owner_id:string;title:string;category:string;wear:string;phase:string|null;price_minor:number;tradable:boolean;listed:boolean;float:string|number|null;paint_seed?:number|null;paint_index?:number|null;inspect_link?:string|null;float_source?:string|null;seed_source?:string|null;finish_source?:string|null};
 type Listing=Asset & {listing_id:string;wanted_kind:string;wanted_category:string|null;wanted_title:string|null;wanted_min_minor:number|null;wanted_max_minor:number|null;owner_name:string};
@@ -100,10 +100,21 @@ export class MarketplaceService {
   const counts:Record<string,number>={},icons:Record<string,string>={},weapons:Record<string,Record<string,number>>={};
   for(const x of matched){counts[x.category]=(counts[x.category]??0)+1;const icon=(x as {icon_path?:string|null}).icon_path;if(icon)icons[x.category]??=icon;
    const w=weaponOf(x.title);(weapons[x.category]??={})[w]=(weapons[x.category]![w]??0)+1}
-  const weapon=f.weapon?.toLowerCase();
-  const all=matched.filter(x=>(!f.category||x.category===f.category)&&(!weapon||weaponOf(x.title).toLowerCase()===weapon));
+  const weapon=f.weapon?.toLowerCase(),skin=f.skin?.toLowerCase();
+  const inTab=matched.filter(x=>(!f.category||x.category===f.category)&&(!weapon||weaponOf(x.title).toLowerCase()===weapon));
+  // S10-Q: with a category open, the skins it holds (lowest price overall and per wear) for the card strip.
+  type SkinCard={name:string;weapon:string;count:number;minPrice:number|null;icon:string|null;color:string|null;wears:Record<string,number>};
+  const groups=new Map<string,SkinCard>();
+  if(f.category)for(const x of inTab){
+   const name=skinOf(x.title),g=groups.get(name)??{name,weapon:weaponOf(x.title),count:0,minPrice:null,icon:null,color:null,wears:{}};
+   g.count++;g.icon??=(x as {icon_path?:string|null}).icon_path??null;g.color??=(x as {rarity_color?:string|null}).rarity_color??null;
+   if(priced(x)){g.minPrice=g.minPrice===null?x.price_minor:Math.min(g.minPrice,x.price_minor);if(x.wear&&x.wear!=='No wear')g.wears[x.wear]=Math.min(g.wears[x.wear]??Infinity,x.price_minor)}
+   groups.set(name,g);
+  }
+  const skins=[...groups.values()].sort((a,b)=>(b.minPrice??-1)-(a.minPrice??-1)||b.count-a.count||a.name.localeCompare(b.name)).slice(0,30);
+  const all=inTab.filter(x=>!skin||skinOf(x.title).toLowerCase()===skin);
   const items=all.slice(f.cursor,f.cursor+f.limit);
-  return {items,total:all.length,counts,icons,weapons,nextCursor:f.cursor+items.length<all.length?String(f.cursor+items.length):null,truncated:rows.length>=MARKET_SCAN};
+  return {items,total:all.length,counts,icons,weapons,skins,nextCursor:f.cursor+items.length<all.length?String(f.cursor+items.length):null,truncated:rows.length>=MARKET_SCAN};
  }
  private async assets(q:SQL,owner:string,ids:string[],lock=true){
   if(!ids.length||new Set(ids).size!==ids.length)fail(422,'INVALID_ASSETS','Select distinct assets');

@@ -30,3 +30,6 @@ export function specialOf(title:string):'stattrak'|'souvenir'|'normal'{
  const t=title.replace(/^★\s*/,'');
  return t.startsWith('StatTrak™')?'stattrak':t.startsWith('Souvenir ')?'souvenir':'normal';
 }
+
+/** S10-Q: the skin a listing belongs to, whatever its StatTrak™/Souvenir/★ prefix: "★ StatTrak™ Karambit | Fade" → "Karambit | Fade". */
+export const skinOf=(title:string)=>title.replace(/^★\s*/,'').replace(/^(StatTrak™|Souvenir)\s+/,'').replace(/^★\s*/,'').trim();

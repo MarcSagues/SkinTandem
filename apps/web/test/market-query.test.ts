@@ -14,3 +14,11 @@ test('S10-J: Market filters and sort go to the API, which pages every listing',a
  assert.equal(marketQuery({...base,sort:'newest' as never}),'/market?sort=newest');
  assert.equal(marketQuery({...base,query:'x'.repeat(150)}).length,'/market?q='.length+100,'the query is capped like the API');
 });
+
+test('S10-N: weapon, special and the typed filters reach the API; invalid values are not sent',async()=>{
+ const {marketQuery,NO_ADVANCED}=await import('../app/components/Market');
+ const base={category:'rifle',query:'',ownOnly:false,accepted:'all',conditions:[] as string[],sort:'value-low' as const};
+ assert.equal(marketQuery({...base,weapon:'AK-47',special:['stattrak'],advanced:{...NO_ADVANCED,minPrice:'2,50',maxPrice:'100',minFloat:'.07',maxFloat:'0.15',sticker:' koi ',charm:'cat'}}),
+  '/market?category=rifle&weapon=AK-47&special=stattrak&minPrice=250&maxPrice=10000&minFloat=0.07&maxFloat=0.15&sticker=koi&charm=cat');
+ assert.equal(marketQuery({...base,advanced:{...NO_ADVANCED,minPrice:'abc',maxFloat:'1.5',minFloat:'0'}}),'/market?category=rifle','junk and no-op bounds are dropped');
+});

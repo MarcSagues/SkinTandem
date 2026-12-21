@@ -200,7 +200,8 @@ with sync_playwright() as p:
     expect(page.get_by_text("Your account cannot trade until",exact=False)).to_have_count(0)
     # Steam trading setup: Trade URL required to trade, set up from the banner, never shown back.
     page.get_by_label("Test account").select_option("charlie")
-    page.get_by_role("button",name="Charlie, my profile").click()
+    page.get_by_role("button",name="Charlie, account menu").click()
+    page.get_by_role("menuitem",name="My profile").click()
     expect(page.get_by_role("heading",name="Steam trading setup")).to_be_visible()
     page.get_by_role("button",name="Remove",exact=True).click()
     expect(page.get_by_text("Trade URL removed.",exact=False)).to_be_visible()

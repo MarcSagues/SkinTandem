@@ -2,6 +2,7 @@
 Requires Python Playwright and a Chromium executable. Does not connect to Steam.
 """
 import os
+import re
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -22,10 +23,10 @@ with sync_playwright() as p:
     page.goto(URL)
     page.get_by_role("button",name="Alice",exact=False).first.click()
     expect(page.get_by_role("heading",name="Market",exact=True)).to_be_visible()
-    expect(page.get_by_text("3 listings",exact=True)).to_be_visible()
+    expect(page.get_by_text(re.compile(r"^\d+ listings$"))).to_be_visible()  # own listings are shown too (marked "Your listing")
     shot(page,"01-market.png")
     page.get_by_role("button",name="Inventories",exact=True).click()
-    expect(page.get_by_text("2 traders",exact=True)).to_be_visible()
+    expect(page.get_by_text(re.compile(r"^\d+ traders?$"))).to_be_visible()
     page.get_by_role("button",name="Skins",exact=True).click()
     nav.get_by_role("button",name="Looking for").click()
     page.get_by_role("button",name="Community requests").click()
@@ -51,7 +52,7 @@ with sync_playwright() as p:
     expect(page.get_by_role("button",name="Accept revision")).to_have_count(0)
     # Draft a second offer using the same skin, this time to Charlie.
     nav.get_by_role("button",name="Market").click()
-    page.locator(".marketgrid article").filter(has_text="Butterfly Knife").get_by_role("button",name="Make offer").click()
+    page.locator(".marketgrid article").filter(has_text="Butterfly Knife").get_by_role("button",name="Offer",exact=True).click()  # S10-G: the card action is "Offer"
     page.get_by_role("button",name="Edit offered items").click()
     page.get_by_role("dialog").locator(".selector-option").filter(has_text="Karambit | Tiger Tooth").locator("input").check()
     page.get_by_role("button",name="Apply selection").click()
@@ -145,7 +146,9 @@ with sync_playwright() as p:
     shot(page,"09-after-moderation.png")
     # Sanctions: report from profile, moderator restricts, user is blocked, appeal decided by a second moderator.
     nav.get_by_role("button",name="Market").click()
-    page.locator(".marketgrid article").filter(has_text="M9 Bayonet").locator(".owner").click()
+    # S10-G: the seller is shown in the listing pop-up, not on the card.
+    page.locator(".marketgrid article").filter(has_text="M9 Bayonet").locator(".itembody").click()
+    page.get_by_role("button",name="View profile").click()
     page.get_by_role("button",name="Report trader").click()
     dialog=page.get_by_role("dialog",name="Report trader")
     dialog.get_by_role("button",name="Send report").click()

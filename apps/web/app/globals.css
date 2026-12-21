@@ -785,3 +785,8 @@ small,.small{font-size:13px}
 .listing-terms{border:1px solid var(--border,#ffffff1f);border-radius:8px;padding:10px 12px;margin:10px 0;display:grid;gap:6px}
 .listing-terms legend{padding:0 4px;font-weight:600}
 .offer-floor{margin:8px 0}
+
+/* S10-G: compact market card — one facts line, a single Offer action, the card opens the pop-up. */
+.item.market-card{cursor:pointer}
+.item .itembody{min-height:0}
+.itemfoot .offer-cta{flex:1;text-align:center;min-height:34px}

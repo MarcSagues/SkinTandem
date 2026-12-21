@@ -78,6 +78,24 @@ test('a price stays valid for 26 hours, and every missing price says why', () =>
     assert.equal(row!.price_known, false);
   }));
 
+test('missing quota headers consume the last known budget and a stale client cannot overrule storage', () => fixture(
+  ['A','B','C'].map(x => ({ name: `AK-47 | ${x} (Field-Tested)` })),
+  async db => {
+    const header = { limit: 100, remaining: 6, resetAt: new Date(Date.now()+3600_000).toISOString() };
+    const observed = { listings: 5, rate: null as RateInfo|null };
+    let calls = 0;
+    const service = new CSFloatRefresh(db, { rate, observed, quote: async () => {
+      observed.rate = ++calls === 1 ? header : null;
+      return priced;
+    }});
+    assert.equal(await service.refresh(), 'OK');
+    assert.equal(calls, 2);
+    await allowNextRun(db);
+    observed.rate = header;
+    assert.equal(await service.refresh(), 'RATE_LIMITED');
+    assert.equal(calls, 2);
+  }));
+
 test('the CSFloat quota is stored and a reserve is kept until it resets', () => fixture(
   ['A', 'B', 'C', 'D'].map(x => ({ name: `AK-47 | ${x} (Field-Tested)` })),
   async db => {

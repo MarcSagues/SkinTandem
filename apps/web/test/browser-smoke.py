@@ -2,7 +2,7 @@
 Requires Python Playwright and a Chromium executable. Does not connect to Steam.
 """
 import os
-import re
+
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -23,10 +23,12 @@ with sync_playwright() as p:
     page.goto(URL)
     page.get_by_role("button",name="Alice",exact=False).first.click()
     expect(page.get_by_role("heading",name="Market",exact=True)).to_be_visible()
-    expect(page.get_by_text(re.compile(r"^\d+ listings$"))).to_be_visible()  # own listings are shown too (marked "Your listing")
+    expect(page.locator(".resultbar .count")).to_have_text("4")
+    expect(page.locator(".marketgrid article")).to_have_count(4)
+    expect(page.locator(".marketgrid").get_by_text("Your listing",exact=True)).to_have_count(1)
     shot(page,"01-market.png")
     page.get_by_role("button",name="Inventories",exact=True).click()
-    expect(page.get_by_text(re.compile(r"^\d+ traders?$"))).to_be_visible()
+    expect(page.locator(".resultbar .count")).to_have_text("3")
     page.get_by_role("button",name="Skins",exact=True).click()
     nav.get_by_role("button",name="Looking for").click()
     page.get_by_role("button",name="Community requests").click()

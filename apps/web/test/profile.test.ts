@@ -17,3 +17,10 @@ test('S10-M: the profile shows only facts that exist, never rows of dashes',asyn
  assert.doesNotMatch(src,/TradingSetupPanel|Pro requests|Identity verification is independent/,'setup lives in Settings; no filler text');
  assert.match(readFileSync(new URL('../app/components/Settings.tsx',import.meta.url),'utf8'),/TradingSetupPanel/);
 });
+
+test('S10-P: the Steam profile link is shown only for a steamcommunity.com profile URL',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const src=readFileSync(new URL('../app/components/Profile.tsx',import.meta.url),'utf8');
+ assert.match(src,/steamcommunity\\\.com\\\/profiles\\\/7656119\\d\{10\}\$/);
+ assert.match(src,/rel="noopener noreferrer"/);
+});

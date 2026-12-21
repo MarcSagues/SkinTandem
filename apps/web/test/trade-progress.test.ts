@@ -41,3 +41,12 @@ test('verified and closed endings', () => {
  assert.deepEqual(states({...base,status:'FINAL',steamVerification:'VERIFIED'},'alice'),['done','done','done','done','done']);
  assert.deepEqual(states({...base,status:'CLOSED_UNVERIFIED',steamOfferId:null},'alice'),['done','done','todo','todo','done']);
 });
+
+test('S16-C: both browsers saw it accepted → completed (not verified by Steam)', () => {
+ const t={...base,status:'CLOSED_UNVERIFIED' as const,steamOfferId:'5550001',sightings:[{observerId:'alice',offerId:'5550001',state:'ACCEPTED',seenAt:'2026-12-21T10:00:00Z'},{observerId:'bob',offerId:'5550001',state:'ACCEPTED',seenAt:'2026-12-21T10:05:00Z'}]};
+ const p=tradeProgress(t,'alice',name);
+ assert.deepEqual(p.steps.map(s=>s.state),['done','done','done','done','done']);
+ assert.equal(p.steps[4]!.label,'Completed');
+ assert.equal(p.next,'Confirmed by both traders · not verified by Steam');
+ assert.equal(tradeProgress({...t,sightings:[t.sightings[0]!]},'alice',name).steps[4]!.label,'Closed','one browser alone never completes it');
+});

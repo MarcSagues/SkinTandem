@@ -30,3 +30,9 @@ jobs:
           curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:4000/api/v1/health/ready | grep -q '"status":"ready"'
           curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:3000/ >/dev/null
           CHROMIUM_PATH="$(command -v google-chrome)" "$RUNNER_TEMP/smoke/bin/python" apps/web/test/browser-smoke.py
+      # S15-B: the real extension in Playwright's Chromium (branded Chrome no longer loads unpacked extensions from the
+      # command line) against a SYNTHETIC Steam page. Every request is intercepted; nothing reaches Steam.
+      - name: Browser extension against a synthetic Steam page
+        run: |
+          "$RUNNER_TEMP/smoke/bin/python" -m playwright install --with-deps chromium
+          "$RUNNER_TEMP/smoke/bin/python" apps/extension/test/e2e-fixture.py

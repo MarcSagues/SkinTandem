@@ -1,6 +1,7 @@
 'use client';
 import {useCallback,useEffect,useState} from 'react';
 import {type Api,type TradingSetupStatus,type Handoff} from '../api-types';
+import {useExtension,handoffFragment} from '../extension';
 
 const STEAM_PRIVACY_URL='https://steamcommunity.com/my/tradeoffers/privacy';
 
@@ -48,10 +49,19 @@ const REASONS:Record<string,(other:string)=>string>={
 };
 
 /** Opens the recipient's Steam trade offer page, only for the sender and only with a verified link. */
-export function SteamHandoffAction({api,tradeId,otherName,version}:{api:Api;tradeId:string;otherName:string;version:number}){
+export function SteamHandoffAction({api,tradeId,otherName,version,onExtension}:{api:Api;tradeId:string;otherName:string;version:number;onExtension?:()=>void}){
+ const ext=useExtension();
  const [result,setResult]=useState<{tradeId:string;version:number;handoff:Handoff}|null>(null);
  useEffect(()=>{let live=true;api<Handoff>(`/trades/${tradeId}/handoff`).then(x=>{if(live)setResult({tradeId,version,handoff:x})}).catch(()=>{if(live)setResult(null)});return()=>{live=false}},[api,tradeId,version]);
  const h=result?.tradeId===tradeId&&result.version===version?result.handoff:null;
- if(h?.available&&h.url)return <><a className="btn primary full" href={h.url} target="_blank" rel="noopener noreferrer">Open trade offer on Steam</a><p className="small">Opens {otherName}'s trade window on Steam (SteamID {h.recipientSteamId64}). Add exactly the agreed items below; Steam does not pre-fill them.</p></>;
+ if(h?.available&&h.url){
+  const helped=!!(ext&&h.prefill);
+  const href=helped?h.url+handoffFragment(h.prefill!,tradeId,window.location.origin):h.url;
+  return <><a className="btn primary full" href={href} target="_blank" rel="noopener noreferrer">Open trade offer on Steam</a>
+   <p className="small">Opens {otherName}'s trade window on Steam (SteamID {h.recipientSteamId64}).{helped?'':' Add exactly the agreed items below; Steam does not pre-fill them.'}</p>
+   {helped?<p className="small ext-note ext-on" role="note"><strong>SkinTandem Helper is on.</strong> In Steam, press <em>Select agreed items</em> in its panel: it picks exactly these items and adds the code <span className="mono">{h.prefill!.code}</span> to the offer message. You still check them and press Send.</p>
+   :ext?<p className="small ext-note" role="note">SkinTandem Helper can't pre-select this trade because not every item is synced from Steam. Add them by hand.</p>
+   :<p className="small ext-note" role="note">Optional: the <button type="button" className="textbtn" onClick={onExtension}>SkinTandem Helper</button> browser extension selects the agreed items for you in Steam's window.</p>}</>;
+ }
  return <><button className="btn primary full" disabled>Open trade offer on Steam</button>{h&&h.reason&&<p className="small handoff-reason">{REASONS[h.reason]?.(otherName)}</p>}</>;
 }

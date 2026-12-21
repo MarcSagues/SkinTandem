@@ -78,4 +78,4 @@ export interface SanctionsOverview {appeals:OpenAppeal[];sanctions:ActiveSanctio
 
 // Steam trading setup (0.8)
 export interface TradingSetupStatus {tradeUrl:{configured:false}|{configured:true;partnerAccountId:string;maskedUrl:string;boundToVerifiedSteam:boolean;updatedAt:string};inventory:{visibility:'UNKNOWN'|'PUBLIC'|'NOT_PUBLIC';checkedAt:string|null};verifiedSteamIdentity:boolean}
-export interface Handoff {role:'SENDER'|'RECIPIENT'|null;available:boolean;url?:string;recipientSteamId64?:string;reason?:'NOT_AGREED'|'CLOSURE_PENDING'|'OFFER_REPORTED'|'OTHER_SENDS'|'RECIPIENT_NOT_VERIFIED'|'RECIPIENT_NOT_CONFIGURED'|'RECIPIENT_LINK_INVALID'}
+export interface Handoff {role:'SENDER'|'RECIPIENT'|null;available:boolean;url?:string;recipientSteamId64?:string;prefill?:{code:string;give:{assetId:string;title:string}[];receive:{assetId:string;title:string}[]}|null;reason?:'NOT_AGREED'|'CLOSURE_PENDING'|'OFFER_REPORTED'|'OTHER_SENDS'|'RECIPIENT_NOT_VERIFIED'|'RECIPIENT_NOT_CONFIGURED'|'RECIPIENT_LINK_INVALID'}

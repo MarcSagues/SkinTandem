@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- SYNTHETIC stand-in for Steam's trade offer window, used only by test/e2e-fixture.py. It mimics the few globals
+     the helper relies on (UserYou, UserThem, TradePageSelectInventory, MoveItemToTrade, item730_2_<assetid> elements).
+     Passing against it does NOT prove the helper works on the real Steam page. -->
+<html><head><title>Trade offer (fixture)</title></head><body>
+<div id="inventories"></div>
+<div id="your_slots"></div><div id="their_slots"></div>
+<textarea id="trade_offer_note"></textarea>
+<button id="fixture_send">Make offer</button>
+<script>
+  var YOU = ['1000001','1000002','1000003'], THEM = ['2000001','2000002'];
+  window.UserYou = {name:'you'}; window.UserThem = {name:'them'};
+  window.g_moves = [];
+  function render(ids, who) { ids.forEach(function (id) { if (!document.getElementById('item730_2_' + id)) { var d = document.createElement('div'); d.id = 'item730_2_' + id; d.dataset.owner = who; document.getElementById('inventories').appendChild(d); } }); }
+  render(YOU, 'you');
+  window.TradePageSelectInventory = function (user) { if (user === window.UserThem) setTimeout(function () { render(window.THEIR_ITEMS || THEM, 'them'); }, 400); };
+  window.MoveItemToTrade = function (el) { g_moves.push(el.id); document.getElementById(el.dataset.owner === 'you' ? 'your_slots' : 'their_slots').appendChild(el); };
+  document.getElementById('fixture_send').onclick = function () { var x = new XMLHttpRequest(); x.open('POST', 'https://steamcommunity.com/tradeoffer/new/send'); x.send('x=1'); };
+</script></body></html>

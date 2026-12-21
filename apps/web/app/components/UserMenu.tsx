@@ -4,10 +4,10 @@
 import {useEffect,useRef,useState,type KeyboardEvent} from 'react';
 import './user-menu.css';
 
-export type UserMenuAction='profile'|'inventory'|'trades'|'requests'|'settings'|'refresh'|'signout';
+export type UserMenuAction='profile'|'inventory'|'trades'|'requests'|'settings'|'extension'|'refresh'|'signout';
 export const USER_MENU:{id:UserMenuAction;label:string;separated?:boolean}[]=[
  {id:'profile',label:'My profile'},{id:'inventory',label:'Inventory'},{id:'trades',label:'My trades'},{id:'requests',label:'My requests'},
- {id:'settings',label:'Settings'},{id:'refresh',label:'Refresh data',separated:true},{id:'signout',label:'Sign out'}];
+ {id:'settings',label:'Settings'},{id:'extension',label:'Browser extension'},{id:'refresh',label:'Refresh data',separated:true},{id:'signout',label:'Sign out'}];
 
 export default function UserMenu({name,signedInWith,busy,onAction}:{name:string;signedInWith:string;busy?:boolean;onAction:(a:UserMenuAction)=>void}){
  const [open,setOpen]=useState(false);

@@ -8,7 +8,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 
 test('S10-L: the account menu replaces the sign-out strip and offers profile, inventory, trades, requests, settings, refresh and sign out',async()=>{
  const {default:UserMenu,USER_MENU}=await import('../app/components/UserMenu');
- assert.deepEqual(USER_MENU.map(m=>m.id),['profile','inventory','trades','requests','settings','refresh','signout']);
+ assert.deepEqual(USER_MENU.map(m=>m.id),['profile','inventory','trades','requests','settings','extension','refresh','signout']);
  const html=renderToStaticMarkup(React.createElement(UserMenu,{name:'Marc',signedInWith:'Signed in with Steam',onAction:()=>{}}));
  assert.match(html,/aria-haspopup="menu"/);
  assert.match(html,/aria-expanded="false"/);

@@ -1,0 +1,27 @@
+// S15-B: the site's half of the optional browser extension. The fragment must match apps/extension/core.js (v1).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {handoffFragment,readOfferFragment} from '../app/extension';
+
+test('handoff fragment carries only the trade, its code, the origin and the agreed Steam asset ids', () => {
+ const f=handoffFragment({code:'ST-ABCD1234',give:[{assetId:'1000001',title:'Knife'}],receive:[{assetId:'2000001',title:'Gloves – ★'}]},'t-1','https://skintandem-staging.lvh.me');
+ assert.match(f,/^#skintandem=[A-Za-z0-9_-]+$/);
+ const d=JSON.parse(Buffer.from(f.slice('#skintandem='.length),'base64url').toString('utf8'));
+ assert.deepEqual(d,{v:1,trade:'t-1',code:'ST-ABCD1234',origin:'https://skintandem-staging.lvh.me',give:['1000001'],receive:['2000001']});
+ assert.doesNotMatch(f,/Knife|Gloves|token/,'titles and the trade token never go into the fragment');
+});
+
+test('offer number passed back by the extension: digits only', () => {
+ assert.equal(readOfferFragment('#steamOffer=5550001'),'5550001');
+ assert.equal(readOfferFragment('#x=1&steamOffer=42'),'42');
+ for(const bad of ['', '#steamOffer=', '#steamOffer=0123', '#steamOffer=12a', '#steamOffer=1;2', '#steamOffer=123456789012345678901'])assert.equal(readOfferFragment(bad),null,bad);
+});
+
+test('the site and the extension speak the same fragment format', async () => {
+ const {readFileSync}=await import('node:fs');const vm=await import('node:vm');
+ const box:Record<string,unknown>={atob:(s:string)=>Buffer.from(s,'base64').toString('binary'),escape,decodeURIComponent};
+ vm.runInNewContext(readFileSync(new URL('../../extension/core.js',import.meta.url),'utf8'),box);
+ const core=box.SkinTandemCore as {parseHandoff:(h:string)=>unknown};
+ const f=handoffFragment({code:'ST-ABCD1234',give:[{assetId:'1000001',title:'é'}],receive:[]},'t-1','http://localhost:3000');
+ assert.deepEqual(JSON.parse(JSON.stringify(core.parseHandoff(f))),{v:1,trade:'t-1',code:'ST-ABCD1234',origin:'http://localhost:3000',give:['1000001'],receive:[]});
+});

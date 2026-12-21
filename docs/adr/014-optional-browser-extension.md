@@ -1,6 +1,6 @@
 # ADR-014 — Optional browser extension for the Steam handoff (proposal)
 
-**Status:** proposed, for Marc's review (2026-12-21). No code yet. SkinTandem must keep working fully without it.
+**Status:** phases 1–2 accepted and built (S15-B, 2026-12-21: Marc asked to "carry on with the Chrome extension, its part on the web and the notice to install it"). Phase 3 still proposed. SkinTandem must keep working fully without it.
 ADR-013 is reserved for the pre-offer holding check (S14-C).
 
 ## Context
@@ -50,3 +50,23 @@ ADR-013 is reserved for the pre-offer holding check (S14-C).
 ## If approved
 - New board rows: S15-B (extension skeleton and phase 1, in `apps/extension/`, MV3, TypeScript, no network permissions), S15-C (phase 2 API endpoint and UI), S16-B (phase 3 observations; unblocks S16-A).
 - Each row ships with tests against saved, synthetic Steam pages. No live Steam actions by agents.
+
+## Implementation (S15-B)
+- **Code:** `apps/extension/` (MV3, plain JavaScript, no build step).
+- **Permissions:** none. There are no `permissions` or `host_permissions` and no background worker. Content scripts run only on:
+  - `steamcommunity.com/tradeoffer/new/*`
+  - the SkinTandem origins listed in `core.js`/`manifest.json` (localhost:3000 and the staging host; production is added once it has a domain).
+- **Phase 1:**
+  - The API's handoff for the sender adds `prefill`: the trade code plus the Steam asset ids of the accepted revision. It is `null` unless every item is still a Steam item of the same owner.
+  - With the extension installed, the site appends `#skintandem=<base64url JSON>` to the Trade URL. The fragment never reaches a server.
+  - On Steam, the panel's **Select agreed items** moves exactly those items, fails closed if any is missing, and writes the code into the offer note.
+- **Phase 2, with no new endpoint:**
+  - After the user's own Send, the extension reads only `tradeofferid` from Steam's response.
+  - Its **Report offer … to SkinTandem** button opens `/trades/<id>#steamOffer=<n>`, which pre-fills the existing "Report offer ID" form. The user confirms it, so the provenance is unchanged: reported by a participant.
+- **Install:**
+  - The site shows the extension's status in Settings, in the trade room's Steam step and on `/extension` (also in the user menu).
+  - Until it is published, `/extension` explains **Load unpacked**. `NEXT_PUBLIC_EXTENSION_URL` switches it to a store link.
+- **Evidence:**
+  - `pnpm test:extension`: parsing, allowlist, manifest and a static ban on network, cookies and Steam's send/confirm.
+  - `apps/extension/test/e2e-fixture.py`: the real extension in Chromium against a **synthetic** Steam page.
+  - **Not tested on the real Steam page.** Steam's internal functions (`TradePageSelectInventory`, `MoveItemToTrade`, `item730_2_<assetid>`) are assumptions to check with Marc's account.

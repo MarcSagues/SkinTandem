@@ -1,7 +1,7 @@
 // S10-O (Marc, 2026-12-21): every screen has its own URL, so the browser's Back/Forward and links work.
-export type Tab='Market'|'Looking for'|'Inventory'|'Trades'|'Moderation'|'Settings';
+export type Tab='Market'|'Looking for'|'Inventory'|'Trades'|'Moderation'|'Settings'|'Extension';
 export type Route={tab:Tab;profile?:string;trade?:string;draft?:boolean};
-const SLUGS:Record<Tab,string>={'Market':'market','Looking for':'looking-for','Inventory':'inventory','Trades':'trades','Moderation':'moderation','Settings':'settings'};
+const SLUGS:Record<Tab,string>={'Market':'market','Looking for':'looking-for','Inventory':'inventory','Trades':'trades','Moderation':'moderation','Settings':'settings','Extension':'extension'};
 const BY_SLUG=Object.fromEntries(Object.entries(SLUGS).map(([t,s])=>[s,t as Tab])) as Record<string,Tab>;
 // Same shape the API accepts for ids (no slashes, bounded): anything else falls back to the list it belongs to.
 const ID=/^[A-Za-z0-9_.:-]{1,80}$/;

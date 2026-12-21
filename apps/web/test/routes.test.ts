@@ -4,7 +4,7 @@ import {parseRoute,routePath,type Route} from '../app/routes';
 
 test('S10-O: each screen has a URL and the URL brings it back',()=>{
  const cases:[string,Route][]=[['/market',{tab:'Market'}],['/looking-for',{tab:'Looking for'}],['/inventory',{tab:'Inventory'}],['/trades',{tab:'Trades'}],
-  ['/settings',{tab:'Settings'}],['/moderation',{tab:'Moderation'}],['/trades/t-123',{tab:'Trades',trade:'t-123'}],['/profile/76561198000000001',{tab:'Market',profile:'76561198000000001'}],['/trades/new',{tab:'Trades',draft:true}]];
+  ['/settings',{tab:'Settings'}],['/extension',{tab:'Extension'}],['/moderation',{tab:'Moderation'}],['/trades/t-123',{tab:'Trades',trade:'t-123'}],['/profile/76561198000000001',{tab:'Market',profile:'76561198000000001'}],['/trades/new',{tab:'Trades',draft:true}]];
  for(const [path,route] of cases){assert.deepEqual(parseRoute(path),route,path);assert.equal(routePath(route),path)}
  assert.deepEqual(parseRoute('/'),{tab:'Market'});
 });

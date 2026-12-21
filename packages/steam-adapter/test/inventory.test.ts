@@ -231,3 +231,16 @@ test('S07-F: every Steam item type gets its own category; unknown types stay oth
  const p=parseInventoryPage(page(types.map((_,i)=>asset(String(10+i),String(1+i))),types.map(([name,type],i)=>desc(String(1+i),name,type,/\(/.test(name)?'WearCategory2':null))))!;
  assert.deepEqual(p.items.map(i=>[i.marketHashName,i.category]),types.map(([name,,category])=>[name,category]));
 });
+
+test('S07-H: sticker names with a comma inside parentheses are not split (Marc\'s AWP)',()=>{
+ const src='https://cdn.steamstatic.com/apps/730/icons/econ/stickers/cologne2026/thun_ranking_holo.25307304e077a3a2.png';
+ const name='THUNDERdOWNUNDER (Holo, Ranked) | Cologne 2026';
+ const img='<img width=64 height=48 src="'+src+'" title="Sticker: '+name+'">';
+ const value='<br><div id="sticker_info" class="sticker_info" style="border: 2px solid rgb(102, 102, 102); border-radius: 6px; width=100%; margin:4px; padding:8px;"><center>'+img.repeat(4)+'<br>Sticker: '+Array(4).fill(name).join(', ')+'</center></div>';
+ const item=parseInventoryPage(page([asset('10','1')],[{...desc('1','AWP | Chromatic Aberration (Field-Tested)','CSGO_Type_SniperRifle','WearCategory2'),descriptions:[{type:'html',name:'sticker_info',value}]}]))!.items[0]!;
+ assert.deepEqual(item.stickers,Array(4).fill(name));
+ assert.deepEqual(item.attachments?.stickers.map(s=>s.icon),Array(4).fill(src));
+ // Mixed: a plain name next to one with a comma; an unbalanced parenthesis still yields a bounded list.
+ const mixed=parseInventoryPage(page([asset('10','1')],[{...desc('1','AWP | Chromatic Aberration (Field-Tested)','CSGO_Type_SniperRifle','WearCategory2'),descriptions:[{type:'html',value:'Sticker: Kato 2014, '+name+', NiP (Holo)'}]}]))!.items[0]!;
+ assert.deepEqual(mixed.stickers,['Kato 2014',name,'NiP (Holo)']);
+});

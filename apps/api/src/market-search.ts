@@ -33,3 +33,6 @@ export function specialOf(title:string):'stattrak'|'souvenir'|'normal'{
 
 /** S10-Q: the skin a listing belongs to, whatever its StatTrak™/Souvenir/★ prefix: "★ StatTrak™ Karambit | Fade" → "Karambit | Fade". */
 export const skinOf=(title:string)=>title.replace(/^★\s*/,'').replace(/^(StatTrak™|Souvenir)\s+/,'').replace(/^★\s*/,'').trim();
+
+/** S10-R (Marc): Dopplers and Gamma Dopplers are separate skins per phase: "Butterfly Knife | Doppler (Phase 2)". */
+export const skinKey=(title:string,phase:string|null|undefined)=>{const base=skinOf(title);return phase&&/\| (Gamma )?Doppler$/i.test(base)?`${base} (${phase})`:base};

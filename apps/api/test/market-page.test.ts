@@ -117,7 +117,11 @@ test('S10-Q: an open category lists its skins with the lowest price, and a skin 
   assert.deepEqual((await page(market)).skins, [], 'no category: no strip');
   assert.equal((await page(market, { category: 'rifle', skin: 'AK-47 | Redline' })).total, RIFLES);
   assert.equal((await page(market, { category: 'rifle', skin: 'AK-47 | Vulcan' })).total, 0);
-  const { skinOf } = await import('../src/market-search.ts');
+  const { skinOf, skinKey } = await import('../src/market-search.ts');
+  assert.equal(skinKey('★ Butterfly Knife | Doppler', 'Phase 2'), 'Butterfly Knife | Doppler (Phase 2)');
+  assert.equal(skinKey('★ Karambit | Gamma Doppler', 'Emerald'), 'Karambit | Gamma Doppler (Emerald)');
+  assert.equal(skinKey('★ Karambit | Gamma Doppler', null), 'Karambit | Gamma Doppler');
+  assert.equal(skinKey('AK-47 | Redline', 'Phase 2'), 'AK-47 | Redline', 'only Dopplers carry a phase');
   assert.equal(skinOf('★ StatTrak™ Karambit | Fade'), 'Karambit | Fade');
 }));
 

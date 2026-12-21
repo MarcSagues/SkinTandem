@@ -5,7 +5,7 @@ import { RESTRICTED_NOW, assertCanTrade, activeRestriction } from './restriction
 import { assertTradeReady } from './trading-setup.ts';
 import { createTrade, reviseTrade, acceptTrade, declineTrade, withdrawTrade, linkSteamOffer, supersedeTrade, applySteamObservation, requestUnverifiedClosure, withdrawUnverifiedClosure, confirmUnverifiedClosure, CLOSURE_WAIT_MS, assertParticipant, type SteamObservation, type Trade, type TradeStatus } from '../../../packages/trade-domain/src/index.ts';
 import type { CreateTradeDto, ReviseTradeDto, ListingDto, BulkListingDto, SettingsDto, RequestDto, MarketQueryDto } from '../../../packages/contracts/src/index.ts';
-import { fuzzyMatches, marketHaystack, weaponOf, specialOf, skinOf } from './market-search.ts';
+import { fuzzyMatches, marketHaystack, weaponOf, specialOf, skinKey } from './market-search.ts';
 
 type Asset=Row & {stickers?:string[]|null;id:string;owner_id:string;title:string;category:string;wear:string;phase:string|null;price_minor:number;tradable:boolean;listed:boolean;float:string|number|null;paint_seed?:number|null;paint_index?:number|null;inspect_link?:string|null;float_source?:string|null;seed_source?:string|null;finish_source?:string|null};
 type Listing=Asset & {listing_id:string;wanted_kind:string;wanted_category:string|null;wanted_title:string|null;wanted_min_minor:number|null;wanted_max_minor:number|null;owner_name:string};
@@ -106,13 +106,13 @@ export class MarketplaceService {
   type SkinCard={name:string;weapon:string;count:number;minPrice:number|null;icon:string|null;color:string|null;wears:Record<string,number>};
   const groups=new Map<string,SkinCard>();
   if(f.category)for(const x of inTab){
-   const name=skinOf(x.title),g=groups.get(name)??{name,weapon:weaponOf(x.title),count:0,minPrice:null,icon:null,color:null,wears:{}};
+   const name=skinKey(x.title,x.phase),g=groups.get(name)??{name,weapon:weaponOf(x.title),count:0,minPrice:null,icon:null,color:null,wears:{}};
    g.count++;g.icon??=(x as {icon_path?:string|null}).icon_path??null;g.color??=(x as {rarity_color?:string|null}).rarity_color??null;
    if(priced(x)){g.minPrice=g.minPrice===null?x.price_minor:Math.min(g.minPrice,x.price_minor);if(x.wear&&x.wear!=='No wear')g.wears[x.wear]=Math.min(g.wears[x.wear]??Infinity,x.price_minor)}
    groups.set(name,g);
   }
   const skins=[...groups.values()].sort((a,b)=>(b.minPrice??-1)-(a.minPrice??-1)||b.count-a.count||a.name.localeCompare(b.name)).slice(0,30);
-  const all=inTab.filter(x=>!skin||skinOf(x.title).toLowerCase()===skin);
+  const all=inTab.filter(x=>!skin||skinKey(x.title,x.phase).toLowerCase()===skin);
   const items=all.slice(f.cursor,f.cursor+f.limit);
   return {items,total:all.length,counts,icons,weapons,skins,nextCursor:f.cursor+items.length<all.length?String(f.cursor+items.length):null,truncated:rows.length>=MARKET_SCAN};
  }

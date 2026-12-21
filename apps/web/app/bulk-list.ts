@@ -19,3 +19,35 @@ export function bulkResultText(r:{listed:string[];skipped:{assetId:string;code:s
  const skipped=r.skipped.length?` ${r.skipped.length} skipped (${[...new Set(r.skipped.map(s=>why[s.code]??s.code))].join(', ')}).`:'';
  return `${r.listed.length} ${r.listed.length===1?'skin':'skins'} listed.`+skipped;
 }
+
+/** S10-K: what to leave out of a bulk listing. Filters exclude whole groups; `skipIds` are rows unticked by hand. */
+export type BulkFilters={skipCategories:readonly string[];skipUnpriced:boolean;minEstimateMinor:number|null;skipIds:readonly string[]};
+export const NO_BULK_FILTERS:BulkFilters={skipCategories:[],skipUnpriced:false,minEstimateMinor:null,skipIds:[]};
+type Filterable={id:string;category:string;price_minor:number;price_known?:boolean};
+const estimateOf=(x:Filterable)=>x.price_known!==false&&x.price_minor>0?x.price_minor:null;
+/** Why a skin is left out, or null when it will be listed. Filters win over a manual tick, so the reason stays visible. */
+export function bulkSkipReason(x:Filterable,f:BulkFilters):string|null{
+ if(f.skipCategories.includes(x.category))return 'type skipped';
+ const est=estimateOf(x);
+ if(f.skipUnpriced&&est===null)return 'no estimate';
+ if(f.minEstimateMinor!==null&&est!==null&&est<f.minEstimateMinor)return 'below the minimum value';
+ if(f.skipIds.includes(x.id))return 'unticked';
+ return null;
+}
+export function bulkSelection<T extends Filterable>(items:readonly T[],f:BulkFilters){
+ const included:T[]=[],skipped:{item:T;reason:string}[]=[];
+ for(const x of items){const reason=bulkSkipReason(x,f);if(reason)skipped.push({item:x,reason});else included.push(x)}
+ return {included,skipped};
+}
+/** Item types present in the selection, most numerous first, for the "Skip" chips. */
+export function bulkCategories(items:readonly {category:string}[]):{id:string;count:number}[]{
+ const counts=new Map<string,number>();for(const x of items)counts.set(x.category,(counts.get(x.category)??0)+1);
+ return [...counts].map(([id,count])=>({id,count})).sort((a,b)=>b.count-a.count||a.id.localeCompare(b.id));
+}
+/** "2.50" or "2,50" euros → cents; empty → no minimum; anything else → undefined (invalid). */
+export function parseEuros(text:string):number|null|undefined{
+ const t=text.trim().replace(',','.');
+ if(!t)return null;
+ if(!/^\d{1,6}(\.\d{1,2})?$/.test(t))return undefined;
+ return Math.round(Number(t)*100);
+}

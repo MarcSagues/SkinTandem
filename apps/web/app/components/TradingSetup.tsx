@@ -6,24 +6,26 @@ const STEAM_PRIVACY_URL='https://steamcommunity.com/my/tradeoffers/privacy';
 
 /** Steam trading setup: Trade URL (offers without being Steam friends) + inventory visibility. */
 export function TradingSetupPanel({api,onChanged}:{api:Api;onChanged?:()=>void}){
- const [s,setS]=useState<TradingSetupStatus|null>(null),[url,setUrl]=useState(''),[busy,setBusy]=useState(false),[err,setErr]=useState(''),[ok,setOk]=useState('');
+ const [s,setS]=useState<TradingSetupStatus|null>(null),[url,setUrl]=useState(''),[busy,setBusy]=useState(false),[err,setErr]=useState(''),[ok,setOk]=useState(''),[replacing,setReplacing]=useState(false);
  const load=useCallback(async()=>{try{setS(await api<TradingSetupStatus>('/me/trading-setup'));setErr('')}catch(e){setErr(e instanceof Error?e.message:'Unavailable')}},[api]);
  useEffect(()=>{void load()},[load]);
- async function save(){setBusy(true);setErr('');setOk('');try{await api('/me/trading-setup/trade-url','PUT',{url});setUrl('');setOk('Trade URL saved.');await load();onChanged?.()}catch(e){setErr(e instanceof Error?e.message:'Could not save')}finally{setBusy(false)}}
+ async function save(){setBusy(true);setErr('');setOk('');try{await api('/me/trading-setup/trade-url','PUT',{url});setUrl('');setReplacing(false);setOk('Trade URL saved.');await load();onChanged?.()}catch(e){setErr(e instanceof Error?e.message:'Could not save')}finally{setBusy(false)}}
  async function remove(){setBusy(true);setErr('');setOk('');try{await api('/me/trading-setup/trade-url','DELETE');setOk('Trade URL removed. You cannot list or trade until you add one.');await load();onChanged?.()}catch(e){setErr(e instanceof Error?e.message:'Could not remove')}finally{setBusy(false)}}
  if(!s)return err?<div className="safety-notice" role="alert">{err}</div>:<p>Loading…</p>;
- const t=s.tradeUrl;
+ const t=s.tradeUrl,editing=!t.configured||replacing;
+ // S10-M: once saved, only the masked URL and its actions; the how-to and the field return on Replace.
  return <div className="trading-setup">
   <section className="setup-step"><div className="setup-step-head"><h3>1. Steam Trade URL</h3><span className={'status '+(t.configured?'success':'warning')}>{t.configured?'Saved':'Required'}</span></div>
-   <p className="small">Lets the other trader send you an offer on Steam without being Steam friends. Required to list skins, post requests and trade.</p>
+   {editing&&<p className="small">Lets the other trader send you an offer on Steam without being Steam friends. Required to list skins, post requests and trade.</p>}
    {t.configured&&<p className="small mono setup-masked">{t.maskedUrl}</p>}
    {t.configured&&<p className="small">{t.boundToVerifiedSteam?'Linked to your verified Steam account.':'Not linked to a verified Steam account (demo). It is never shown to anyone.'}</p>}
-   <ol className="small setup-howto"><li>Open <a href={STEAM_PRIVACY_URL} target="_blank" rel="noopener noreferrer">Steam › Trade Offers › Who can send me Trade Offers?</a></li><li>Under “Third-Party Sites”, copy the full Trade URL (with <span className="mono">partner=</span> and <span className="mono">token=</span>).</li><li>Paste it here. Only the trader who sends you an agreed offer receives it. Never post it in chat.</li></ol>
+   {editing?<><ol className="small setup-howto"><li>Open <a href={STEAM_PRIVACY_URL} target="_blank" rel="noopener noreferrer">Steam › Trade Offers › Who can send me Trade Offers?</a></li><li>Under “Third-Party Sites”, copy the full Trade URL (with <span className="mono">partner=</span> and <span className="mono">token=</span>).</li><li>Paste it here. Only the trader who sends you an agreed offer receives it. Never post it in chat.</li></ol>
    <label className="field">{t.configured?'Replace Trade URL':'Trade URL'}<input className="input mono" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://steamcommunity.com/tradeoffer/new/?partner=…&token=…" autoComplete="off" spellCheck={false} maxLength={200}/></label>
-   <div className="decision-actions"><button className="btn sm primary" disabled={busy||!url.trim()} onClick={()=>void save()}>Save Trade URL</button>{t.configured&&<button className="btn sm outline" disabled={busy} onClick={()=>void remove()}>Remove</button>}</div>
+   <div className="decision-actions"><button className="btn sm primary" disabled={busy||!url.trim()} onClick={()=>void save()}>Save Trade URL</button>{t.configured&&<button className="btn sm outline" disabled={busy} onClick={()=>{setReplacing(false);setUrl('')}}>Cancel</button>}</div></>
+   :<div className="decision-actions"><button className="btn sm" disabled={busy} onClick={()=>setReplacing(true)}>Replace</button><button className="btn sm outline" disabled={busy} onClick={()=>void remove()}>Remove</button></div>}
   </section>
   <section className="setup-step"><div className="setup-step-head"><h3>2. Public Steam inventory</h3><span className="status">{s.inventory.visibility==='PUBLIC'?'Public':s.inventory.visibility==='NOT_PUBLIC'?'Not public':'Not checked'}</span></div>
-   <p className="small">Your Trade URL does not make your inventory visible. In Steam, set <strong>Edit Profile › Privacy Settings › Inventory</strong> to <strong>Public</strong> so your skins can sync. We check it when your inventory syncs from Steam; that sync is not available in this demo.</p>
+   {s.inventory.visibility!=='PUBLIC'&&<p className="small">Your Trade URL does not make your inventory visible. In Steam, set <strong>Edit Profile › Privacy Settings › Inventory</strong> to <strong>Public</strong> so your skins can sync. We check it when your inventory syncs from Steam; that sync is not available in this demo.</p>}
   </section>
   {err&&<div className="safety-notice" role="alert">{err}</div>}
   {ok&&<div className="mod-flash" role="status">{ok}</div>}

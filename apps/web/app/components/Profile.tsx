@@ -6,6 +6,7 @@ import {ReportDialog} from './ModerationDialogs';
 import {MarketCard,type Listing,type Item,type MarketPage} from './Market';
 import {type Api,type Profile as ProfileInfo,type Prefill} from '../api-types';
 import {estimateText} from '../trade-view';
+import {CardSkeleton,RowSkeleton} from './Skeleton';
 import './profile.css';
 
 /** The facts worth showing: never a row of dashes for data SkinTandem does not have. */
@@ -43,7 +44,7 @@ export default function Profile({id,actor,api,onBack,onOwnInventory,onMakeOffer,
  return <>
   <div className="breadcrumb"><button onClick={onBack}>← Back</button></div>
   {err&&<div className="safety-notice" role="alert">{err}</div>}
-  {!profile?(!err&&<div className="empty">Loading profile…</div>):<section className="profile-page">
+  {!profile?(!err&&<RowSkeleton count={1} label="Loading profile…"/>):<section className="profile-page">
    <header className="panel profile-card">
     <span className="avatar profile-avatar" aria-hidden="true">{name.slice(0,2).toUpperCase()}</span>
     <div className="profile-id">
@@ -63,7 +64,8 @@ export default function Profile({id,actor,api,onBack,onOwnInventory,onMakeOffer,
      :<button role="tab" aria-selected={view==='all'} className={view==='all'?'active':''} onClick={()=>void showAll()}>All tradable</button>}
    </div>
    {cards.length?<div className="marketgrid profile-grid">{cards.map(l=><MarketCard key={l.listing_id} listing={l} listMode={false} onDetail={()=>{if(own)onOwnInventory();else offer(l.id)}} onOffer={()=>offer(l.id)}/>)}</div>
-    :<div className="empty compact">{loading||(view==='all'&&!all)?'Loading…':view==='listed'?(own?'You have no listings yet.':`${name} has no listings right now.`):'No tradable items.'}</div>}
+    :(view==='listed'?!page&&loading:!all&&!err)?<CardSkeleton count={5} label="Loading skins…"/>
+    :<div className="empty compact">{view==='listed'?(own?'You have no listings yet.':`${name} has no listings right now.`):'No tradable items.'}</div>}
    {view==='listed'&&page?.nextCursor&&<div className="market-more"><button className="btn" disabled={loading} onClick={()=>void load(page.nextCursor)}>{loading?'Loading…':'Load more'}</button></div>}
   </section>}
   {reporting&&profile&&<ReportDialog api={api} targetKind="USER" targetId={id} subject={name} onClose={()=>setReporting(false)}/>}

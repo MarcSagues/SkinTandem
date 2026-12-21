@@ -333,9 +333,9 @@ input[type=checkbox], input[type=radio] { accent-color:var(--accent); width:15px
 @media(max-width:365px){.itemfoot .ownerrep{display:none}.itemfoot .offer{font-size:11px;padding:5px 6px}.itembody .price{font-size:14px}.itemvisual{height:108px}.itemvisual img{height:83px}.itemfoot .ownername{max-width:62px}.navlink{padding:0 6px}}
 
 /* SkinTandem v2 — a compact exchange desk, not a dashboard template. */
-@font-face{font-family:"Plex";src:url("/assets/fonts/plex-regular.ttf") format("truetype");font-weight:400;font-display:swap}
-@font-face{font-family:"Plex";src:url("/assets/fonts/plex-bold.ttf") format("truetype");font-weight:600 900;font-display:swap}
-@font-face{font-family:"Barlow Condensed";src:url("/assets/fonts/barlow-bold.ttf") format("truetype");font-weight:700;font-display:swap}
+@font-face{font-family:"Plex";src:url("/assets/fonts/plex-regular.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Plex";src:url("/assets/fonts/plex-bold.woff2") format("woff2");font-weight:600 900;font-display:swap}
+@font-face{font-family:"Barlow Condensed";src:url("/assets/fonts/barlow-bold.woff2") format("woff2");font-weight:700;font-display:swap}
 :root{
  --font:"Plex",Arial,sans-serif; --display:"Barlow Condensed","Arial Narrow",sans-serif;
  --radius:2px; --accent:#ffb84c; --accent-text:#211709;
@@ -552,7 +552,7 @@ small,.small{font-size:13px}
 }
 @media(max-width:370px){.itemvisual{height:115px}.itemvisual img{height:110px}.price{font-size:21px}.ownerrep{font-size:10px}.offer{padding:5px 7px}.itemfoot .ownername{max-width:88px}}
 
-@font-face{font-family:"Barlow Condensed";src:url("/assets/fonts/barlow-regular.ttf") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"Barlow Condensed";src:url("/assets/fonts/barlow-regular.woff2") format("woff2");font-weight:400;font-display:swap}
 .brand .wordmark{font-weight:400;letter-spacing:-.02em}
 .brand span.wordmark em{font-weight:700;letter-spacing:-.035em}
 .select{background-color:var(--c-242422,#242422);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23b9b9b0' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-position:right 10px center;background-size:12px;background-repeat:no-repeat}

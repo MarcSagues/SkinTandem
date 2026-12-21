@@ -78,5 +78,6 @@ export class ApiController {
  @Get('trades/:id/messages') async messages(@Actor()actor:string,@Param('id')id:string,@Query('before')before?:string){return this.svc.messages(await this.svc.actor(actor),parse(Id,id),before===undefined?undefined:parse(Id,before))}
  @RateLimit('message') @Post('trades/:id/messages') async message(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.message(await this.svc.actor(actor),parse(Id,id),parse(MessageInput,body).body)}
  @Get('notifications') async notifications(@Actor()actor:string){return this.svc.notifications(await this.svc.actor(actor))}
+ @Patch('notifications/read') async readAll(@Actor()actor:string){return this.svc.markAllRead(await this.svc.actor(actor))}
  @Patch('notifications/:id/read') async read(@Actor()actor:string,@Param('id')id:string){return this.svc.markRead(await this.svc.actor(actor),parse(Id,id))}
 }

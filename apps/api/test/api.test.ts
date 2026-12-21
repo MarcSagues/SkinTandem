@@ -52,6 +52,13 @@ test('HTTP vertical slice: two users, category matching, stale revisions, reserv
   assert((await req('/notifications','charlie')).data.some((n:any)=>n.kind==='OFFER_SUPERSEDED'&&n.trade_id===secondId));
   assert.equal((await req('/trades','alice','POST',{recipientId:'charlie',offeredAssetIds:['a-knife'],requestedAssetIds:['c-knife']})).status,409);
   const reported=await req('/trades/'+id+'/steam-offer','alice','POST',{expectedVersion:3,offerId:'18446744073709551614'});assert.equal(reported.status,201,JSON.stringify(reported.data));assert.equal(reported.data.steamVerification,'REPORTED');assert.equal(reported.data.status,'PENDING_ON_STEAM');assert.equal(reported.data.steamOfferId,'18446744073709551614');
+  const row=(await req('/trades','bob')).data.find((t:any)=>t.id===id);
+  assert.deepEqual(row.offered_preview.map((x:any)=>x.catalog_key).sort(),['ak47-vulcan','karambit-tiger-tooth'],'the list carries both skins of the current revision');
+  assert.deepEqual(Object.keys(row.requested_preview[0]).sort(),['catalog_key','icon_path','phase','rarity_color','title'],'nothing private in a preview');
+  const charlieUnread=(await req('/notifications','charlie')).data.filter((n:any)=>!n.read_at).length;assert(charlieUnread>0);
+  const readAll=await req('/notifications/read','bob','PATCH');assert.equal(readAll.status,200,JSON.stringify(readAll.data));assert(readAll.data.read>0);
+  assert.equal((await req('/notifications','bob')).data.filter((n:any)=>!n.read_at).length,0);
+  assert.equal((await req('/notifications','charlie')).data.filter((n:any)=>!n.read_at).length,charlieUnread,'only your own');
   const detail=await req('/trades/'+id,'bob');assert.equal(detail.status,200);assert.equal(detail.data.verificationAvailable,false);assert.equal(detail.data.history.length,5);
   assert((await req('/notifications','bob')).data.some((n:any)=>n.kind==='STEAM_OFFER_REPORTED'&&n.message.includes('not verified')));
   assert.equal((await req('/trades/'+id+'/revisions','bob','POST',{expectedVersion:4,offeredAssetIds:['a-knife'],requestedAssetIds:['b-gloves']})).status,409);

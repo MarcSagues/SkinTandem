@@ -29,7 +29,7 @@ Base `http://127.0.0.1:4000/api/v1`. For authenticated calls use the HttpOnly ap
 | POST /trades/:id/withdraw | Withdraw one's sent revision |
 | POST /trades/:id/steam-offer | Report ID; does not verify Steam |
 | GET /trades/:id/messages?before=..., POST /trades/:id/messages | Participant-only chat; optional older-message cursor |
-| GET /notifications, PATCH /notifications/:id/read | Own notifications |
+| GET /notifications, PATCH /notifications/:id/read, PATCH /notifications/read | Own notifications; the last one marks all as read |
 
 Example request:
 ```json

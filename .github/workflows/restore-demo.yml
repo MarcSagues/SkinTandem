@@ -1,0 +1,63 @@
+name: Restore demo database
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/restore-demo.yml'
+      - 'infra/db/migrations/**'
+      - 'infra/db/seeds/001_demo.sql'
+permissions:
+  contents: read
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Isolated PostgreSQL 16, synthetic data only
+        shell: bash
+        run: |
+          set -euo pipefail
+          instance=$(docker run --rm -d --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16-alpine)
+          trap 'docker stop "$instance" >/dev/null' EXIT
+          inside() { docker exec -i "$instance" "$@"; }
+          sql() { inside psql -X -U postgres -v ON_ERROR_STOP=1 -At -d "$@"; }
+          for i in {1..60}; do
+            if inside pg_isready -U postgres -h 127.0.0.1 >/dev/null; then break; fi
+            sleep 1
+          done
+          inside createdb -U postgres source_demo
+          upgrade() {
+            local database=$1 first=$2 last=$3
+            for file in infra/db/migrations/*.sql; do
+              version=$(basename "$file" .sql)
+              number=$((10#${version%%_*}))
+              if ((number >= first && number <= last)); then
+                sql "$database" -1 < "$file" >/dev/null
+              fi
+            done
+          }
+          snapshot() {
+            inside pg_dump -U postgres -Fc "$1" | inside pg_restore -U postgres -e -d "$2"
+          }
+          check() {
+            sql "$1" -c 'SELECT id,owner_id,price_minor,listed FROM valued_inventory_items ORDER BY id; SELECT id,asset_id,status FROM listings ORDER BY id;'
+          }
+          upgrade source_demo 1 15
+          sql source_demo < infra/db/seeds/001_demo.sql >/dev/null
+          test "$(sql source_demo -c 'SELECT count(*) FROM listings')" = 4
+          expected=$(check source_demo)
+          inside createdb -U postgres recovery_015
+          snapshot source_demo recovery_015
+          upgrade source_demo 16 20
+          test "$(check recovery_015)" = "$expected"
+          test "$(sql recovery_015 -c "SELECT to_regclass('public.user_settings') IS NULL")" = t
+          upgrade recovery_015 16 20
+          test "$(check recovery_015)" = "$expected"
+          sql source_demo -c "INSERT INTO user_settings(user_id,default_margin_pct) VALUES('alice',17)" >/dev/null
+          inside createdb -U postgres recovery_020
+          snapshot source_demo recovery_020
+          test "$(check recovery_020)" = "$expected"
+          test "$(sql recovery_020 -c 'SELECT default_margin_pct=17 FROM user_settings')" = t
+          echo "Restored 015, applied 016-020 again and restored 020 including settings."

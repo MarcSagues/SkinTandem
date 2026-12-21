@@ -244,3 +244,13 @@ test('S07-H: sticker names with a comma inside parentheses are not split (Marc\'
  const mixed=parseInventoryPage(page([asset('10','1')],[{...desc('1','AWP | Chromatic Aberration (Field-Tested)','CSGO_Type_SniperRifle','WearCategory2'),descriptions:[{type:'html',value:'Sticker: Kato 2014, '+name+', NiP (Holo)'}]}]))!.items[0]!;
  assert.deepEqual(mixed.stickers,['Kato 2014',name,'NiP (Holo)']);
 });
+
+test('S07-M: rarity with its colour and the collection come from the Steam tags; bad values are dropped',()=>{
+ const tags=(rarity:unknown,set:unknown)=>[{category:'Type',internal_name:'CSGO_Type_Rifle'},{category:'Exterior',internal_name:'WearCategory2'},
+  {category:'Rarity',internal_name:'Rarity_Ancient_Weapon',localized_tag_name:'Covert',...(rarity as object)},{category:'ItemSet',internal_name:'set_community_1',localized_tag_name:set}];
+ const read=(t:unknown[])=>parseInventoryPage(page([asset('10','1')],[{...desc('1','AK-47 | Neon Rider (Field-Tested)','CSGO_Type_Rifle','WearCategory2'),tags:t}]))!.items[0]!;
+ const ok=read(tags({color:'EB4B4B'},'The Phoenix Collection'));
+ assert.deepEqual([ok.rarity,ok.rarityColor,ok.collection],['Covert','eb4b4b','The Phoenix Collection']);
+ const bad=read(tags({color:'red;x',localized_tag_name:'<b>Covert</b>'},'x'.repeat(81)));
+ assert.deepEqual([bad.rarity,bad.rarityColor,bad.collection],[undefined,undefined,undefined]);
+});

@@ -41,6 +41,10 @@ export interface SteamInventoryItem {
   readonly tradable: boolean;
   /** Steam economy image path (appended to the Steam CDN image URL), or null. */
   readonly iconPath: string | null;
+  /** S07-M: Steam's rarity tag (e.g. "Covert") with its colour, and the collection (ItemSet tag). */
+  readonly rarity?: string;
+  readonly rarityColor?: string;
+  readonly collection?: string;
   readonly details?: AssetDetails;
   readonly attachments?: Accessories;
   readonly paintIndex?: number;
@@ -142,6 +146,11 @@ function toItem(assetId: string, d: Record<string, unknown>): SteamInventoryItem
   const wear = WEARS[str(tag('Exterior')?.internal_name) ?? ''] ?? 'No wear';
   const title = marketHashName.replace(/ \((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)$/, '');
   const icon = typeof d.icon_url === 'string' && ICON_PATH.test(d.icon_url) ? d.icon_url : null;
+  // S07-M: display text only; bounded and free of control characters. The colour must be a plain 6-digit hex.
+  const label=(v:unknown,max:number)=>{const s=typeof v==='string'?v.trim():'';return s&&s.length<=max&&!/[\x00-\x1f\x7f<>]/.test(s)?s:undefined};
+  const rarityTag=tag('Rarity'),rarity=label(rarityTag?.localized_tag_name??rarityTag?.name,40);
+  const rarityColor=rarity&&typeof rarityTag?.color==='string'&&/^[0-9a-fA-F]{6}$/.test(rarityTag.color)?rarityTag.color.toLowerCase():undefined;
+  const collection=label(tag('ItemSet')?.localized_tag_name??tag('ItemSet')?.name,80);
   const attachments = (wear!=='No wear'||/ \((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)$/.test(marketHashName)) && !['CSGO_Type_Knife','Type_Hands','CSGO_Tool_Sticker','CSGO_Tool_Keychain'].includes(typeTag)
     ? accessories(d.descriptions) : undefined;
   const stickers=attachments?.stickers.map(x=>x.name);
@@ -150,6 +159,7 @@ function toItem(assetId: string, d: Record<string, unknown>): SteamInventoryItem
     ...(attachments && (attachments.charms.length||attachments.stickers.some(x=>x.icon))?{attachments}:{}),
     assetId, marketHashName, title, category: TYPES[typeTag] ?? 'other', wear,
     tradable: d.tradable === 1 || d.tradable === true, iconPath: icon,
+    ...(rarity?{rarity}:{}),...(rarityColor?{rarityColor}:{}),...(collection?{collection}:{}),
   });
 }
 

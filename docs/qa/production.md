@@ -4,7 +4,7 @@ Marc eligió el registro abierto con Steam el 21 de diciembre de 2026. No se req
 
 ## Qué se ha ensayado
 
-La PR #62 usa el Compose de producción, PostgreSQL 16 nuevo, los dos Dockerfile y Caddy con una CA temporal. En GitHub Actions el ensayo desactiva los puertos publicados, usa una red interna y valida la redirección de OpenID sin seguirla. Comprueba que la demo está deshabilitada, que no hay usuarios ficticios y que la versión espera el esquema 023_steam_observations. El worker de precios requiere una prueba independiente con proveedores autorizados.
+La PR #62 usa el Compose de producción, PostgreSQL 16 nuevo, los dos Dockerfile y Caddy con una CA temporal. En GitHub Actions el ensayo desactiva los puertos publicados, usa una red interna y valida la redirección de OpenID sin seguirla. Comprueba que la demo está deshabilitada, que no hay usuarios ficticios y que el esquema activo coincide con el de `scripts/staging-smoke.mjs` del mismo commit. El worker de precios requiere una prueba independiente con proveedores autorizados.
 
 ## Antes de exponer el dominio
 
@@ -32,7 +32,7 @@ Por defecto el servicio de precios queda apagado. Para mantener CSFloat con resp
 
 ## Comprobación al abrir
 
-- Probar HTTPS con un navegador externo y verificar la página principal, /api/v1/health/ready y /api/v1/auth/capabilities. Se espera ready con esquema 023_steam_observations, steamVerification=false, modo steam y acceso demo deshabilitado. Las rutas /metrics y /docs deben responder 404. La comprobación de salud no prueba una sesión de Steam.
+- Probar HTTPS con un navegador externo y verificar la página principal, /api/v1/health/ready y /api/v1/auth/capabilities. Se espera ready con el esquema de esa versión, steamVerification=false, modo steam y acceso demo deshabilitado. Las rutas /metrics y /docs deben responder 404. La comprobación de salud no prueba una sesión de Steam.
 - Los participantes realizan personalmente el inicio de sesión, la configuración de su enlace de intercambio y la sincronización. Verificar inventarios, las solicitudes, los anuncios, la negociación y el acuerdo sobre la misma revisión. No automatizar intercambios. Si el usuario solo informa de un resultado, no atribuirlo a Steam.
 - Registrar únicamente SHA, hora, estados y recuentos agregados. Comprobar que los avisos de error llegan y que el equipo puede pausar el acceso. No compartir sesiones, identificadores ni enlaces privados.
 
@@ -42,4 +42,4 @@ Configurar copias automáticas cifradas fuera del VPS. Un volcado de PostgreSQL 
 
 Si falla el primer arranque, detener la exposición en el cortafuegos y conservar las bases y volúmenes. Sin versión anterior probada, mantener el servicio cerrado y corregir el problema. En versiones posteriores, detener escrituras y worker, reconciliar cambios y comprobar compatibilidad antes de volver a imágenes o datos anteriores. No eliminar volúmenes ni inferir estados de Steam.
 
-Referencias de operación: [perfiles de Docker Compose](https://docs.docker.com/compose/how-tos/profiles/), [HTTPS automático de Caddy](https://caddyserver.com/docs/automatic-https) y [pg_dump de PostgreSQL 16](https://www.postgresql.org/docs/16/app-pgdump.html).
+Consultar los [perfiles de Docker Compose](https://docs.docker.com/compose/how-tos/profiles/), [HTTPS automático de Caddy](https://caddyserver.com/docs/automatic-https) y [pg_dump de PostgreSQL 16](https://www.postgresql.org/docs/16/app-pgdump.html).

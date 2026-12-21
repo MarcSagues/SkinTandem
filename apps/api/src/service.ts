@@ -4,7 +4,8 @@ import { fail, ApiError } from './errors.ts';
 import { RESTRICTED_NOW, assertCanTrade, activeRestriction } from './restrictions.ts';
 import { assertTradeReady } from './trading-setup.ts';
 import { createTrade, reviseTrade, acceptTrade, declineTrade, withdrawTrade, linkSteamOffer, supersedeTrade, applySteamObservation, requestUnverifiedClosure, withdrawUnverifiedClosure, confirmUnverifiedClosure, CLOSURE_WAIT_MS, assertParticipant, type SteamObservation, type Trade, type TradeStatus } from '../../../packages/trade-domain/src/index.ts';
-import type { CreateTradeDto, ReviseTradeDto, ListingDto, BulkListingDto, SettingsDto, RequestDto } from '../../../packages/contracts/src/index.ts';
+import type { CreateTradeDto, ReviseTradeDto, ListingDto, BulkListingDto, SettingsDto, RequestDto, MarketQueryDto } from '../../../packages/contracts/src/index.ts';
+import { fuzzyMatches, marketHaystack } from './market-search.ts';
 
 type Asset=Row & {stickers?:string[]|null;id:string;owner_id:string;title:string;category:string;wear:string;phase:string|null;price_minor:number;tradable:boolean;listed:boolean;float:string|number|null;paint_seed?:number|null;paint_index?:number|null;inspect_link?:string|null;float_source?:string|null;seed_source?:string|null;finish_source?:string|null};
 type Listing=Asset & {listing_id:string;wanted_kind:string;wanted_category:string|null;wanted_title:string|null;wanted_min_minor:number|null;wanted_max_minor:number|null;owner_name:string};
@@ -18,6 +19,7 @@ const currentInventory=`(i.source<>'steam' OR EXISTS(
  JOIN users iu ON iu.id=sis.user_id
  WHERE sis.user_id=i.owner_id AND sis.last_result='OK' AND sis.last_success_at>=now()-interval '24 hours'
  AND ss.inventory_visibility='PUBLIC' AND iu.identity_verified AND iu.steam_id=ss.bound_steam_id))`;
+const MARKET_SCAN=5000;
 const eligible=`(i.tradable AND i.removed_at IS NULL AND ${currentInventory})`;
 const inventoryColumns='i.id,i.owner_id,i.catalog_key,i.title,i.category,i.wear,i.float,i.phase,i.price_minor,i.currency,i.listed,i.source,i.sampled_at,i.price_known,i.price_source,i.price_observed_at,i.paint_seed,i.paint_index,i.inspect_link,i.float_source,i.seed_source,i.finish_source,i.float_observed_at,i.seed_observed_at,i.finish_observed_at,i.stickers,i.attachments,i.steam_asset_id,i.icon_path,i.removed_at,i.price_state,i.quote_listings,i.accessory_prices';
 const MARKET_SELECT=`SELECT i.*, l.id AS listing_id,l.wanted_kind,l.wanted_category,l.wanted_title,l.wanted_min_minor,l.wanted_max_minor,l.ask_margin_pct::float8 AS ask_margin_pct,l.max_discount_pct::float8 AS max_discount_pct,u.display_name AS owner_name FROM listings l JOIN valued_inventory_items i ON i.id=l.asset_id JOIN users u ON u.id=l.owner_id WHERE l.status='active' AND i.listed=TRUE AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id) AND NOT ${RESTRICTED_NOW('l.owner_id')}`;
@@ -61,7 +63,7 @@ export class MarketplaceService {
    WHERE i.owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id AND r.trade_id IS DISTINCT FROM $2::text) ORDER BY i.title,i.id`,[id,tradeId??null]);
  }
  async catalog(query=''){
-  const rows=await this.db.query<{catalog_key:string;title:string;category:string;wears:string[]}>(`SELECT catalog_key,title,category,array_agg(DISTINCT wear ORDER BY wear) AS wears FROM inventory_items GROUP BY catalog_key,title,category ORDER BY title LIMIT 500`);
+  const rows=await this.db.query<{catalog_key:string;title:string;category:string;wears:string[]}>(`SELECT catalog_key,title,category,array_agg(DISTINCT wear ORDER BY wear) AS wears FROM inventory_items GROUP BY catalog_key,title,category ORDER BY title LIMIT 5000`);
   return rows.map(row=>({...row,phases:fullPhases(row.title),score:searchScore(row.title,query.slice(0,100))})).filter(row=>Number.isFinite(row.score)).sort((a,b)=>a.score-b.score||a.title.localeCompare(b.title)).slice(0,50).map(({score,...row})=>row);
  }
 
@@ -71,6 +73,24 @@ export class MarketplaceService {
   const mine=actor?await this.db.query<Asset>(`SELECT i.* FROM valued_inventory_items i WHERE owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id)`,[actor]):[];
   // Your own listings are shown too (marked `mine`), so you can see how your skin appears on the Market. You cannot offer on them.
   return rows.map(x=>{const own=x.owner_id===actor;return {...x,mine:own,accepts_items_i_own:!own&&includeWants(x,mine)}}).filter(x=>!onlyOwn||x.accepts_items_i_own);
+ }
+/** S10-J: one page of the Market. Filters, search and sort cover every active listing (up to MARKET_SCAN), then one
+  * page goes to the browser. Category counts ignore the category filter, so the rail shows what each tab holds. */
+ async marketPage(actor:string|undefined,f:MarketQueryDto){
+  const order={'value-low':'i.price_known DESC,i.price_minor ASC','value-high':'i.price_known DESC,i.price_minor DESC','float':'i.float ASC NULLS LAST,i.price_minor DESC',
+   'name':'i.title ASC','newest':'l.created_at DESC','best-deal':'i.price_known DESC,l.ask_margin_pct ASC NULLS LAST,i.price_minor DESC'}[f.sort];
+  const rows=await this.db.query<Listing & {listed_at:string}>(MARKET_SELECT.replace(' FROM listings l',',l.created_at AS listed_at FROM listings l')+
+   ` AND (cardinality($1::text[])=0 OR i.wear=ANY($1::text[])) AND ($2::text IS NULL OR (l.wanted_kind='category' AND l.wanted_category=$2)) AND ($3::text IS NULL OR l.owner_id=$3)
+    ORDER BY ${order},l.id LIMIT ${MARKET_SCAN}`,[f.wear,f.acceptsCategory??null,f.owner??null]);
+  const mine=actor?await this.db.query<Asset>(`SELECT i.* FROM valued_inventory_items i WHERE owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id)`,[actor]):[];
+  const q=f.q?.trim()??'';
+  const matched=rows.map(x=>{const own=x.owner_id===actor;return {...x,mine:own,accepts_items_i_own:!own&&includeWants(x,mine)}})
+   .filter(x=>(!f.acceptsOwn||x.accepts_items_i_own)&&(!q||fuzzyMatches(marketHaystack(x),q)));
+  const counts:Record<string,number>={},icons:Record<string,string>={};
+  for(const x of matched){counts[x.category]=(counts[x.category]??0)+1;const icon=(x as {icon_path?:string|null}).icon_path;if(icon)icons[x.category]??=icon}
+  const all=f.category?matched.filter(x=>x.category===f.category):matched;
+  const items=all.slice(f.cursor,f.cursor+f.limit);
+  return {items,total:all.length,counts,icons,nextCursor:f.cursor+items.length<all.length?String(f.cursor+items.length):null,truncated:rows.length>=MARKET_SCAN};
  }
  private async assets(q:SQL,owner:string,ids:string[],lock=true){
   if(!ids.length||new Set(ids).size!==ids.length)fail(422,'INVALID_ASSETS','Select distinct assets');
@@ -114,7 +134,7 @@ export class MarketplaceService {
   await q.query('UPDATE inventory_items SET listed=false WHERE id=$1 AND owner_id=$2',[listing.asset_id,actor]);return {id,status:'closed'};
  })}
 
- private async validateRequestAssets(q:SQL,actor:string,ids:string[]){await this.assets(q,actor,ids);if((await q.query('SELECT asset_id FROM trade_reservations WHERE asset_id=ANY($1::text[])',[ids])).length)fail(409,'ASSET_RESERVED','An offered request item is already reserved');}
+ private async validateRequestAssets(q:SQL,actor:string,ids:string[]){if(!ids.length)return;await this.assets(q,actor,ids);if((await q.query('SELECT asset_id FROM trade_reservations WHERE asset_id=ANY($1::text[])',[ids])).length)fail(409,'ASSET_RESERVED','An offered request item is already reserved');}
  async createRequest(actor:string,dto:RequestDto){return this.db.transaction(async q=>{
   await assertCanTrade(q,actor);await assertTradeReady(q,actor);
   await this.validateRequestAssets(q,actor,dto.offeredAssetIds);const id=uuid(),t=dto.target;
@@ -125,14 +145,20 @@ export class MarketplaceService {
  async community(actor:string){
   const mine=await this.db.query<Asset>(`SELECT i.* FROM valued_inventory_items i WHERE owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id)`,[actor]);
   const requests=await this.db.query(`SELECT r.*,u.display_name AS owner_name,(SELECT count(*)::int FROM request_assets a WHERE a.request_id=r.id) AS offered_count FROM requests r JOIN users u ON u.id=r.owner_id WHERE r.active AND r.owner_id<>$1 AND NOT ${RESTRICTED_NOW('r.owner_id')} ORDER BY r.created_at DESC LIMIT 100`,[actor]);
-  return Promise.all(requests.map(async r=>{const offered=await this.db.query<Asset>(`SELECT i.* FROM request_assets a JOIN valued_inventory_items i ON i.id=a.asset_id WHERE a.request_id=$1 AND i.owner_id=$2 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id)`,[r.id,r.owner_id]);const fulfill=mine.filter(x=>(!r.target_category||x.category===r.target_category)&&(!r.target_title||x.title.toLowerCase()===String(r.target_title).toLowerCase())&&(!r.wear||x.wear===r.wear)&&(!r.phase||x.phase===r.phase)&&(x.float===null?Number(r.max_float)===1:Number(x.float)<=Number(r.max_float)));return {...r,offeredAssets:offered,canFulfill:fulfill.length>0&&offered.length>0&&offered.length===Number(r.offered_count),offerUnavailable:offered.length!==Number(r.offered_count),fulfillAssetIds:fulfill.map(x=>x.id)}}));
+  return Promise.all(requests.map(async r=>{const offered=await this.db.query<Asset>(`SELECT i.* FROM request_assets a JOIN valued_inventory_items i ON i.id=a.asset_id WHERE a.request_id=$1 AND i.owner_id=$2 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id)`,[r.id,r.owner_id]);const fulfill=mine.filter(x=>(!r.target_category||x.category===r.target_category)&&(!r.target_title||x.title.toLowerCase()===String(r.target_title).toLowerCase())&&(!r.wear||x.wear===r.wear)&&(!r.phase||x.phase===r.phase)&&(x.float===null?Number(r.max_float)===1:Number(x.float)<=Number(r.max_float)));return {...r,offeredAssets:offered,canFulfill:fulfill.length>0&&offered.length===Number(r.offered_count),openRequest:Number(r.offered_count)===0,offerUnavailable:offered.length!==Number(r.offered_count),fulfillAssetIds:fulfill.map(x=>x.id)}}));
  }
  async editRequest(actor:string,id:string,dto:RequestDto){return this.db.transaction(async q=>{await assertCanTrade(q,actor);await assertTradeReady(q,actor);const locked=await q.query('SELECT id FROM requests WHERE id=$1 AND owner_id=$2 FOR UPDATE',[id,actor]);if(!locked.length)fail(404,'NOT_FOUND','Request not found');await this.validateRequestAssets(q,actor,dto.offeredAssetIds);const t=dto.target;const [request]=await q.query('UPDATE requests SET target_kind=$1,target_category=$2,target_title=$3,wear=$4,phase=$5,max_float=$6,tolerance=$7 WHERE id=$8 AND owner_id=$9 RETURNING *',[t.kind,t.kind==='category'?t.category:null,t.kind==='skin'?t.title:null,dto.wear,dto.phase,dto.maxFloat,dto.tolerance,id,actor]);await q.query('DELETE FROM request_assets WHERE request_id=$1',[id]);for(const a of dto.offeredAssetIds)await q.query('INSERT INTO request_assets(request_id,asset_id) VALUES($1,$2)',[id,a]);return {...request,offeredAssetIds:dto.offeredAssetIds}})}
  async setRequestActive(actor:string,id:string,active:boolean){if(active){await assertCanTrade(this.db,actor);await assertTradeReady(this.db,actor);}const [row]=await this.db.query('UPDATE requests SET active=$1 WHERE id=$2 AND owner_id=$3 RETURNING *',[active,id,actor]);if(!row)fail(404,'NOT_FOUND','Request not found');return row}
  async matches(actor:string,id:string){
   const [r]=await this.db.query('SELECT * FROM requests WHERE id=$1 AND owner_id=$2',[id,actor]);if(!r)fail(404,'NOT_FOUND','Request not found');
   const offered=await this.db.query<Asset>(`SELECT i.* FROM request_assets a JOIN valued_inventory_items i ON i.id=a.asset_id WHERE a.request_id=$1 AND i.owner_id=$2 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id)`,[id,actor]);
-  const value=offered.reduce((n,x)=>n+x.price_minor,0);const [count]=await this.db.query('SELECT count(*)::int AS count FROM request_assets WHERE request_id=$1',[id]);const offerUnavailable=offered.length!==Number(count?.count);const valuationUnavailable=offered.some(a=>a.price_known===false);if(!value||!r.active||offerUnavailable||valuationUnavailable)return {matches:[],nearMatches:[],offeredValueMinor:value,offerUnavailable,valuationUnavailable};
+  const value=offered.reduce((n,x)=>n+x.price_minor,0);const [count]=await this.db.query('SELECT count(*)::int AS count FROM request_assets WHERE request_id=$1',[id]);const offerUnavailable=offered.length!==Number(count?.count);
+  // S24-C: nothing offered: every listing of the wanted skin is a match; the other side proposes what it wants in return.
+  if(!Number(count?.count)){
+   if(!r.active)return {matches:[],nearMatches:[],offeredValueMinor:0,openRequest:true,offerUnavailable:false};
+   const open=await this.db.query<Listing>(MARKET_SELECT+` AND i.owner_id<>$1 AND ($2::text IS NULL OR i.category=$2) AND ($3::text IS NULL OR lower(i.title)=lower($3)) AND ($4::text IS NULL OR i.wear=$4) AND ($5::text IS NULL OR i.phase=$5) AND (i.float<=$6 OR (i.float IS NULL AND $6=1)) ORDER BY i.price_known DESC,i.price_minor ASC,i.id LIMIT 30`,[actor,r.target_category,r.target_title,r.wear,r.phase,r.max_float]);
+   return {offeredValueMinor:0,openRequest:true,matches:open.map(x=>({...x,deltaMinor:0,deltaPercentage:0,twoWayMatch:false})),nearMatches:[],offerUnavailable:false};
+  }const valuationUnavailable=offered.some(a=>a.price_known===false);if(!value||!r.active||offerUnavailable||valuationUnavailable)return {matches:[],nearMatches:[],offeredValueMinor:value,offerUnavailable,valuationUnavailable};
   const rows=await this.db.query<Listing>(MARKET_SELECT+` AND i.price_known AND i.owner_id<>$1 AND ($2::text IS NULL OR i.category=$2) AND ($3::text IS NULL OR lower(i.title)=lower($3)) AND ($4::text IS NULL OR i.wear=$4) AND ($5::text IS NULL OR i.phase=$5) AND (i.float<=$6 OR (i.float IS NULL AND $6=1)) ORDER BY abs(i.price_minor-$7),i.id LIMIT 100`,[actor,r.target_category,r.target_title,r.wear,r.phase,r.max_float,value]);
   const all=rows.map(x=>({...x,deltaMinor:x.price_minor-value,deltaPercentage:(x.price_minor-value)*100/value,twoWayMatch:includeWants(x,offered)}));
   const fits=(x:typeof all[number])=>Math.abs(x.deltaMinor)*100<=value*Number(r.tolerance);

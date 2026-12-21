@@ -1,0 +1,16 @@
+/* S10-L: account menu under the user button. */
+.user-menu{position:relative}
+.user-menu-caret{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;margin-left:2px;opacity:.7}
+.user-menu .userbutton[aria-expanded="true"] .user-menu-caret{transform:rotate(180deg)}
+.user-menu-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:60;min-width:220px;padding:6px;border-radius:8px;
+ background:var(--surface,var(--c-1f201c,#1f201c));border:1px solid var(--border,var(--hairline));box-shadow:0 12px 32px rgba(0,0,0,.4)}
+.user-menu-head{display:flex;gap:10px;align-items:center;padding:8px 10px 10px;border-bottom:1px solid var(--border,var(--hairline));margin-bottom:4px}
+.user-menu-head div{display:grid;line-height:1.25;min-width:0}
+.user-menu-head strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.user-menu-head small{color:var(--muted);font-size:12px}
+.user-menu-item{display:block;width:100%;text-align:left;padding:8px 10px;border-radius:5px;font-size:14px;color:var(--text);background:transparent}
+.user-menu-item:hover,.user-menu-item:focus-visible{background:var(--overlay-bg,rgba(255,255,255,.06));outline:none}
+.user-menu-item.separated{margin-top:5px;position:relative}
+.user-menu-item.separated::before{content:"";position:absolute;left:-6px;right:-6px;top:-3px;border-top:1px solid var(--border,var(--hairline))}
+.user-menu-item.danger{color:var(--red,#e0645c)}
+.user-menu-item:disabled{opacity:.5}

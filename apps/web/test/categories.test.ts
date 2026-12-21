@@ -10,9 +10,10 @@ test('category names are unique',()=>{
  assert.equal(new Set(CATEGORY_IDS).size,CATEGORY_IDS.length);
 });
 
-test('the market rail always shows weapon types and only the item types that are listed',()=>{
+test('the market rail always shows the five main weapon types and only the other types that are listed',()=>{
  const ids=(counts:Record<string,number>,active='all')=>railCategories(counts,active).map(c=>c.id);
- assert.deepEqual(ids({}),['knife','glove','rifle','pistol','sniper','smg','shotgun','machinegun','equipment']);
+ assert.deepEqual(ids({}),['knife','glove','rifle','pistol','sniper']);
+ assert.deepEqual(ids({smg:2,shotgun:0}),['knife','glove','rifle','pistol','sniper','smg'],'an empty shotgun tab is noise');
  assert.deepEqual(ids({sticker:3,graffiti:0}).slice(-1),['sticker']);
  assert.ok(ids({},'agent').includes('agent'),'the active filter stays visible even with nothing listed');
 });

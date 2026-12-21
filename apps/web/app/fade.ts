@@ -75,3 +75,13 @@ export function fadeLabel(title:string|undefined,seed:number|null|undefined):str
  const r=fadeFor(title!,seed);
  return r?f.finish+' '+(Math.floor(r.percentage*10)/10).toFixed(1)+'%':f.finish+' % unavailable';
 }
+
+/** S10-I: the coloured Fade badge on the card image (CSFloat style): "98.0" plus a tooltip. Null without a known %. */
+export type FadeBadge={value:string;tone:'fade'|'amber'|'acid';label:string;title:string};
+export function fadeBadge(title:string|undefined,seed:number|null|undefined):FadeBadge|null{
+ const r=title?fadeFor(title,seed):null;
+ if(!r)return null;
+ const value=(Math.floor(r.percentage*10)/10).toFixed(1);
+ return {value,tone:r.finish==='Fade'?'fade':r.finish==='Amber Fade'?'amber':'acid',label:`${r.finish} ${value}%`,
+  title:`${r.finish} ${value}% · pattern #${seed} ranks ${r.ranking.toLocaleString('en-GB')} of ${(MAX_SEED+1).toLocaleString('en-GB')} for this weapon`};
+}

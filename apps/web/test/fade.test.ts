@@ -36,3 +36,12 @@ test('item details show the Fade %, or say it is unavailable without a seed',()=
  assert.equal(itemDetailText({title:'MP7 | Fade',wear:'FT',paint_seed:298}),'FT · Pattern #298 · Fade 93.5%');
  assert.equal(itemDetailText({title:'AK-47 | Redline',wear:'FT',paint_seed:298}),'FT · Pattern #298');
 });
+
+test('S10-I: the card badge shows the Fade % in its finish colour, rounded down, only when known',async()=>{
+ const {fadeBadge}=await import('../app/fade');
+ assert.deepEqual(fadeBadge('M4A1-S | Fade (Factory New)',436),{value:'98.0',tone:'fade',label:'Fade 98.0%',title:'Fade 98.0% · pattern #436 ranks 100 of 1,001 for this weapon'});
+ assert.equal(fadeBadge('MAC-10 | Amber Fade (Factory New)',0)?.tone,'amber');
+ assert.equal(fadeBadge('M4A1-S | Fade',null),null,'no seed: no badge');
+ assert.equal(fadeBadge('AK-47 | Redline (Field-Tested)',436),null);
+ assert.equal(fadeBadge(undefined,436),null);
+});

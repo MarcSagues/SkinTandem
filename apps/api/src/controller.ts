@@ -7,7 +7,7 @@ import { fail } from './errors.ts';
 import { MIGRATIONS } from './db.ts';
 import { Actor, Anonymous } from './auth.ts';
 import { RateLimit } from './rate-limit.ts';
-import { CreateTradeInput, ReviseTradeInput, ExpectedVersion, LinkOfferInput, UnverifiedClosureInput, ListingInput, BulkListingInput, SettingsInput, RequestInput, MessageInput, Category, Id } from '../../../packages/contracts/src/index.ts';
+import { CreateTradeInput, ReviseTradeInput, ExpectedVersion, LinkOfferInput, UnverifiedClosureInput, ListingInput, BulkListingInput, SettingsInput, RequestInput, MessageInput, Category, Id, MarketQuery } from '../../../packages/contracts/src/index.ts';
 export const SERVICE='MARKETPLACE_SERVICE';
 const parse=<T>(schema:z.ZodType<T>,input:unknown):T=>{const parsed=schema.safeParse(input);if(!parsed.success)fail(422,'INVALID_INPUT',parsed.error.issues.map(x=>`${x.path.join('.')||'body'}: ${x.message}`).join('; '));return parsed.data};
 @ApiTags('SkinTandem MVP · demo')
@@ -33,6 +33,7 @@ export class ApiController {
  @Get('traders/:id') async trader(@Actor() actor:string,@Param('id')id:string){await this.svc.actor(actor);return this.svc.traderProfile(parse(Id,id))}
  @Get('traders/:id/inventory') async traderInventory(@Actor() actor:string,@Param('id')id:string,@Query('tradeId')tradeId?:string){return this.svc.traderInventory(await this.svc.actor(actor),parse(Id,id),tradeId===undefined?undefined:parse(Id,tradeId))}
  @Get('catalog') async catalog(@Actor()actor:string,@Query('q')q?:string){await this.svc.actor(actor);return this.svc.catalog(q?parse(z.string().max(100),q):'')}
+ @Get('market') async marketPage(@Actor() actor:string,@Query()query:Record<string,unknown>){return this.svc.marketPage(await this.svc.actor(actor),parse(MarketQuery,query))}
  @Get('listings') async market(@Actor() actor:string,@Query('category')cat?:string,@Query('q')q?:string,@Query('acceptsOwn')own?:string){return this.svc.market(await this.svc.actor(actor),cat?parse(Category,cat):undefined,q,own==='true')}
  @Post('listings') async postListing(@Actor() actor:string,@Body()body:unknown){return this.svc.createListing(await this.svc.actor(actor),parse(ListingInput,body))}
  @Post('listings/bulk') async postListings(@Actor() actor:string,@Body()body:unknown){return this.svc.createListings(await this.svc.actor(actor),parse(BulkListingInput,body))}

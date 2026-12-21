@@ -43,10 +43,10 @@ export function estimate(body:unknown,target:Target,fx:FX):Estimate|null{
  const eur=Math.round(usd/fx.rate);
  return positive(eur)?{usd,eur}:null;
 }
-/** S08-C: CSFloat quota from x-ratelimit-* response headers. Reset may be epoch seconds or seconds from now. */
+/** S08-C: CSFloat quota from x-ratelimit-* response headers. Reset may be epoch seconds, epoch milliseconds or seconds from now. */
 export type RateInfo={limit:number;remaining:number;resetAt:string};
 export function readRate(headers:Pick<Headers,'get'>,now=Date.now()):RateInfo|null{
- const int=(name:string)=>{const v=headers.get(name)?.trim();return v&&/^\d{1,12}$/.test(v)?Number(v):null};
+ const int=(name:string)=>{const v=headers.get(name)?.trim();return v&&/^\d{1,13}$/.test(v)?Number(v):null};
  const limit=int('x-ratelimit-limit'),remaining=int('x-ratelimit-remaining'),reset=int('x-ratelimit-reset');
  if(limit===null||remaining===null||reset===null||limit<1||limit>10_000_000||remaining>limit)return null;
  const at=reset>1e12?reset:reset>1e9?reset*1000:now+reset*1000;
@@ -99,9 +99,9 @@ export class CSFloatClient{
   if(target.index!==null)url.searchParams.set('paint_index',String(target.index));
   const headers:Record<string,string>={Accept:'application/json'};
   if(this.hasKey)headers.Authorization=this.key.trim();
-  this.observed={listings:null,rate:this.observed.rate};
+  this.observed={listings:null,rate:null};
   const response=await this.request(url,{headers,redirect:'error',signal:AbortSignal.timeout(5000)});
-  this.observed.rate=readRate(response.headers)??this.observed.rate;
+  this.observed.rate=readRate(response.headers);
   const body=JSON.parse(await read(response,1024*1024));
   const value=estimate(body,target,fx);
   this.observed.listings=listingCount(body,target);

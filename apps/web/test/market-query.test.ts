@@ -22,3 +22,13 @@ test('S10-N: weapon, special and the typed filters reach the API; invalid values
   '/market?category=rifle&weapon=AK-47&special=stattrak&minPrice=250&maxPrice=10000&minFloat=0.07&maxFloat=0.15&sticker=koi&charm=cat');
  assert.equal(marketQuery({...base,advanced:{...NO_ADVANCED,minPrice:'abc',maxFloat:'1.5',minFloat:'0'}}),'/market?category=rifle','junk and no-op bounds are dropped');
 });
+
+test('S10-R: the top bar always lists every category; cards carry the rarity colour and the wear with phase',async()=>{
+ const {topBarCategories,CATEGORY_IDS}=await import('../app/categories');
+ assert.equal(topBarCategories().length,CATEGORY_IDS.length,'never hidden by search or filters');
+ const {rarityStyle,cardSubtitle}=await import('../app/components/Market');
+ assert.deepEqual(rarityStyle({rarity_color:'eb4b4b'}),{'--rarity':'#eb4b4b'});
+ assert.equal(rarityStyle({rarity_color:'red;x'}),undefined);
+ assert.equal(cardSubtitle({wear:'FN',phase:'Phase 2'}),'Factory New (Phase 2)');
+ assert.equal(cardSubtitle({wear:'No wear',rarity:'Remarkable'}),'Remarkable');
+});

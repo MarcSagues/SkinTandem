@@ -31,3 +31,6 @@ export const categorySingular=(id:string|null|undefined)=>ITEM_CATEGORIES.find(c
 export const railCategories=(counts:Readonly<Record<string,number>>,active:string)=>ITEM_CATEGORIES.filter(c=>c.image!==undefined||(counts[c.id]??0)>0||c.id===active);
 /** Skins have exterior, float and pattern; other item types do not. */
 export const isSkinCategory=(id:string|null|undefined)=>ITEM_CATEGORIES.some(c=>c.id===id&&c.group==='weapons');
+/** S10-R (Marc): the top bar always shows every category, whatever the search or filters, in this order. */
+export const TOP_BAR:readonly ItemCategory[]=['rifle','sniper','pistol','smg','shotgun','machinegun','knife','glove','agent','container','sticker','charm','patch','collectible','musickit','graffiti','equipment','tool','other'];
+export const topBarCategories=()=>TOP_BAR.map(id=>ITEM_CATEGORIES.find(c=>c.id===id)!);

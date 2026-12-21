@@ -8,7 +8,7 @@ import {BulkList} from './BulkList';
 import type {ListingDefaults} from './Settings';
 import {lookupMessage,type LookupResult} from '../inventory-lookup';
 import {bulkEligible} from '../bulk-list';
-import {type Item,categories,fuzzyMatches,money,wantsText,SkinVisual,SkinInfo,AppliedStickers,LocalModal,Availability,PriceTag} from './Market';
+import {type Item,categories,fuzzyMatches,money,wantsText,SkinVisual,SkinInfo,AppliedStickers,LocalModal,Availability,PriceTag,rarityStyle} from './Market';
 
 type Api=<T>(path:string,method?:string,body?:unknown)=>Promise<T>;
 type InventoryProps={inventory:Item[];api:Api;refresh:()=>Promise<void>;onOpenSetup?:()=>void};
@@ -176,7 +176,7 @@ export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryP
    <button type="button" className="btn sm primary" onClick={()=>setBulk(true)} disabled={!chosen.length}>List {chosen.length}</button>
   </div>})()}
   {bulk&&<BulkList defaults={defaults} items={inventory.filter(x=>selected.includes(x.id))} api={api} onClose={()=>setBulk(false)} onDone={async message=>{setBulk(false);setSelecting(false);setSelected([]);await refresh();setFeedback(message)}}/>}
-  {filtered.length?<div className="invgrid">{filtered.map(item=><article key={item.id} className={'item invitem'+(selected.includes(item.id)?' bulk-selected':'')}>
+  {filtered.length?<div className="invgrid">{filtered.map(item=><article key={item.id} style={rarityStyle(item)} className={'item invitem'+(selected.includes(item.id)?' bulk-selected':'')}>
    {selecting&&bulkEligible([item]).length>0&&<label className="bulk-check"><input type="checkbox" checked={selected.includes(item.id)} onChange={e=>setSelected(ids=>e.target.checked?[...ids,item.id]:ids.filter(id=>id!==item.id))} aria-label={'Select '+item.title}/></label>}
    <SkinVisual item={item}/>
    <SkinInfo item={item}/>{/* S10-H: what a listing asks for is in Edit and in the tooltip of the Listed badge. */}

@@ -790,3 +790,9 @@ small,.small{font-size:13px}
 .item.market-card{cursor:pointer}
 .item .itembody{min-height:0}
 .itemfoot .offer-cta{flex:1;text-align:center;min-height:34px}
+
+/* S10-H: compact inventory card — no wants line, a single-row footer. */
+.invitem .itemfoot{padding:8px 12px;gap:6px}
+.invitem .itemfoot .mi-listing-actions{display:flex;gap:6px}
+.invitem .itemfoot .btn.sm,.invitem .itemfoot .offer{min-height:30px;padding:4px 10px}
+.invitem .itembody{padding:10px 12px 8px}

@@ -1,11 +1,12 @@
 'use client';
 // S06-A: Settings — appearance (per device) and listing defaults (per account).
 import {useEffect,useState} from 'react';
+import {TradingSetupPanel} from './TradingSetup';
 import type {Api} from '../api-types';
 import {ACCENTS,applyAppearance,loadAppearance,saveAppearance,themeTokens,resolveMode,type Appearance} from '../themes';
 
 export type ListingDefaults={defaultMarginPct:number;defaultMaxDiscountPct:number|null};
-export default function Settings({api}:{api:Api}){
+export default function Settings({api,onSetupChanged}:{api:Api;onSetupChanged?:()=>void}){
  const [look,setLook]=useState<Appearance>(()=>loadAppearance());
  const [margin,setMargin]=useState(''),[discount,setDiscount]=useState(''),[state,setState]=useState<'loading'|'ready'|'saving'>('loading'),[msg,setMsg]=useState<{tone:'green'|'red';text:string}|null>(null);
  useEffect(()=>{let live=true;api<ListingDefaults>('/me/settings').then(d=>{if(!live)return;setMargin(String(d.defaultMarginPct));setDiscount(d.defaultMaxDiscountPct==null?'':String(d.defaultMaxDiscountPct));setState('ready')}).catch(()=>{if(live){setMargin('8');setState('ready')}});return()=>{live=false}},[api]);
@@ -20,7 +21,11 @@ export default function Settings({api}:{api:Api}){
   catch(err){setMsg({tone:'red',text:err instanceof Error?err.message:'Could not save'})}finally{setState('ready')}
  }
  return <section className="settings-page">
-  <div className="pagehead"><div><h1>Settings</h1><p>Appearance for this device and defaults for your listings.</p></div></div>
+  <div className="pagehead"><div><h1>Settings</h1><p>Steam trading, appearance for this device and defaults for your listings.</p></div></div>
+  <section className="panel settings-card settings-steam" aria-labelledby="steam-title">
+   <h2 id="steam-title">Steam trading setup</h2>
+   <TradingSetupPanel api={api} onChanged={onSetupChanged}/>
+  </section>
   <div className="settings-grid">
    <section className="panel settings-card" aria-labelledby="appearance-title">
     <h2 id="appearance-title">Appearance</h2>

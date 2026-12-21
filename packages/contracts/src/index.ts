@@ -49,6 +49,7 @@ export const MarketQuery=z.object({
  wear:z.string().max(20).optional().transform(v=>v?v.split(',').filter(Boolean):[]).pipe(z.array(Wear).max(5)),
  acceptsOwn:z.enum(['true','false']).optional().transform(v=>v==='true'),
  acceptsCategory:Category.optional(),
+ owner:Id.optional(),
  sort:MarketSort.default('value-low'),
  cursor:z.string().regex(/^\d{1,5}$/).optional().transform(v=>v?Number(v):0),
  limit:z.string().regex(/^\d{1,3}$/).optional().transform(v=>v?Number(v):48).pipe(z.number().int().min(1).max(100)),

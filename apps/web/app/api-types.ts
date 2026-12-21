@@ -58,7 +58,7 @@ export function statusLabel(status:TradeStatus,steamOutcome?:string|null){
  if(status==='DECLINED'&&steamOutcome==='DECLINED')return 'Declined on Steam';
  if(status==='WITHDRAWN'&&steamOutcome==='CANCELED')return 'Canceled on Steam';
  if(status==='SUPERSEDED')return 'Item committed elsewhere';
- const labels:Record<TradeStatus,string>={SENT:'Sent',COUNTERED:'Countered',AGREED:'Agreed',PENDING_ON_STEAM:'Pending on Steam',TRADE_PROTECTION:'Trade protection',FINAL:'Final',WITHDRAWN:'Withdrawn',DECLINED:'Declined',EXPIRED:'Expired',REVERSED:'Reversed on Steam',MISMATCH:'Offer mismatch',CLOSED_UNVERIFIED:'Closed unverified',SUPERSEDED:'Item committed elsewhere'};
+ const labels:Record<TradeStatus,string>={SENT:'Sent',COUNTERED:'Countered',AGREED:'Agreed',PENDING_ON_STEAM:'Pending on Steam',TRADE_PROTECTION:'Trade protection',FINAL:'Final',WITHDRAWN:'Withdrawn in SkinTandem',DECLINED:'Declined in SkinTandem',EXPIRED:'Expired',REVERSED:'Reversed on Steam',MISMATCH:'Offer mismatch',CLOSED_UNVERIFIED:'Closed in SkinTandem · unverified',SUPERSEDED:'Item committed elsewhere'};
  return labels[status];
 }
 

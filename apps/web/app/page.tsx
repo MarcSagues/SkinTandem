@@ -1,5 +1,6 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
+import {friendlyError} from './trade-view';
 import {type Api,type Listing,type Item,type Prefill,type TradeSummary,type Notification,type Me,nameOf,rememberName} from './api-types';
 import {ModeContext,type AppMode} from './mode';
 import Market from './components/Market';
@@ -26,7 +27,7 @@ function Workspace({session,onActor,onLogout,authBusy,onInvalid}:{session:Sessio
  const actor=session.actor,mode:AppMode=session.mode==='steam'?'steam':'demo';
  const [tab,setTab]=useState<Tab>('Market'),[market,setMarket]=useState<Listing[]>([]),[inventory,setInventory]=useState<Item[]>([]),[trades,setTrades]=useState<TradeSummary[]>([]),[notifications,setNotifications]=useState<Notification[]>([]),[room,setRoom]=useState<Room|null>(null),[profile,setProfile]=useState<string|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[showNotes,setShowNotes]=useState(false),[guide,setGuide]=useState(false),[newRequest,setNewRequest]=useState(false),[me,setMe]=useState<Me|null>(null),[notices,setNotices]=useState(false),[setupOpen,setSetupOpen]=useState(false);
  const tabs:Tab[]=me?.is_moderator?[...baseTabs,'Moderation']:baseTabs;
- const api:Api=useCallback(async<T,>(path:string,method='GET',body?:unknown):Promise<T>=>{const res=await fetch(apiBase()+path,{method,credentials:'include',headers:{'content-type':'application/json','x-csrf-token':session.csrfToken},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});const d=await res.json();if(!res.ok){if(res.status===401||d.error==='CSRF_INVALID')onInvalid(session.csrfToken);throw Error(d.message||'Request failed')}return d as T},[session.csrfToken,onInvalid]);
+ const api:Api=useCallback(async<T,>(path:string,method='GET',body?:unknown):Promise<T>=>{const res=await fetch(apiBase()+path,{method,credentials:'include',headers:{'content-type':'application/json','x-csrf-token':session.csrfToken},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});const d=await res.json();if(!res.ok){if(res.status===401||d.error==='CSRF_INVALID')onInvalid(session.csrfToken);throw Error(friendlyError(d.error,d.message))}return d as T},[session.csrfToken,onInvalid]);
  const refresh=useCallback(async()=>{try{const [m,i,t,n,who]=await Promise.all([api<Listing[]>('/listings'),api<Item[]>('/me/inventory'),api<TradeSummary[]>('/trades'),api<Notification[]>('/notifications'),api<Me>('/me')]);rememberName(who.id,who.display_name);m.forEach(l=>rememberName(l.owner_id,l.owner_name));t.forEach(x=>rememberName(x.initiator_id===actor?x.recipient_id:x.initiator_id,x.counterparty_name));setMarket(m);setInventory(i);setTrades(t);setNotifications(n);setMe(who);setError('')}catch(e){setError(e instanceof Error?e.message:'API unavailable')}finally{setLoading(false)}},[api]);
  useEffect(()=>{void refresh();const t=setInterval(()=>{if(!document.hidden)void refresh()},8000);return()=>clearInterval(t)},[refresh]);
  const navigate=(t:Tab)=>{setTab(t);setRoom(null);setProfile(null);setNewRequest(false);setShowNotes(false);void refresh();window.scrollTo(0,0)};

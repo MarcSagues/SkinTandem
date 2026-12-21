@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const dir = new URL('..', import.meta.url);
 const read = f => readFileSync(new URL(f, dir), 'utf8');
-const sandbox = { atob: s => Buffer.from(s, 'base64').toString('binary'), escape, decodeURIComponent };
+const sandbox = { URL, TextEncoder, crypto: globalThis.crypto, Uint8Array, atob: s => Buffer.from(s, 'base64').toString('binary'), escape, decodeURIComponent };
 vm.runInNewContext(read('core.js'), sandbox);
 const core = sandbox.SkinTandemCore;
 const enc = o => '#skintandem=' + Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -22,7 +22,7 @@ test('stays silent for anything malformed, foreign or oversized', () => {
     '', '#', '#skintandem=', '#skintandem=%%%', '#skintandem=' + Buffer.from('not json').toString('base64url'),
     enc({ ...ok, v: 2 }), enc({ ...ok, origin: 'https://evil.example' }), enc({ ...ok, origin: 'https://skintandem-staging.lvh.me.evil.example' }),
     enc({ ...ok, trade: '../admin' }), enc({ ...ok, code: 'st-abcd1234' }), enc({ ...ok, give: ['01'] }), enc({ ...ok, give: [1000001] }),
-    enc({ ...ok, give: ['1000001', '1000001'] }), enc({ ...ok, give: [], receive: [] }), enc({ ...ok, receive: 'x' }),
+    enc({ ...ok, give: ['1000001', '1000001'] }), enc({ ...ok, give: [], receive: [] }), enc({ ...ok, receive: [] }), enc({ ...ok, give: [] }), enc({ ...ok, receive: 'x' }),
     enc({ ...ok, give: Array.from({ length: 51 }, (_, i) => String(1000000 + i)) }),
   ]) assert.equal(core.parseHandoff(bad), null, bad);
 });
@@ -88,4 +88,32 @@ test('phase 3: pending sightings keep one entry per offer, newest wins, capped',
   assert.equal(core.mergePending(p, { code: 'bad', offerId: '1', state: 'ACCEPTED', seenAt: '2026-12-21T11:00:00Z' }).length, 1, 'invalid entries are not added');
   for (let i = 0; i < 60; i++) p = core.mergePending(p, { code: 'ST-ABCD1234', offerId: String(6000000 + i), state: 'ACTIVE', seenAt: '2026-12-21T12:00:00Z' });
   assert.equal(p.length, 50);
+});
+
+test('S15-C: only the exact link pressed on SkinTandem is accepted, for 30 minutes', async () => {
+  const link = (partner, token, o = ok) => `https://steamcommunity.com/tradeoffer/new/?partner=${partner}&token=${token}${enc(o)}`;
+  const d = await core.linkDigest(link('1', 'AbC'));
+  assert.match(d, /^[0-9a-f]{64}$/);
+  const now = 1_000_000_000, list = core.rememberHandoff([], d, now);
+  assert.doesNotMatch(JSON.stringify(list), /AbC/, 'the private trade token is never stored');
+  assert.equal(core.isKnownHandoff(list, d, now + 60_000), true);
+  assert.equal(core.isKnownHandoff(list, d, now + core.HANDOFF_TTL_MS), false, 'expires');
+  // Same items sent to another account, or other items to the same account: a different link.
+  for (const other of [link('2', 'AbC'), link('1', 'XyZ'), link('1', 'AbC', { ...ok, give: ['1000001', '1000009'] })])
+    assert.equal(core.isKnownHandoff(list, await core.linkDigest(other), now), false);
+  for (const bad of ['https://steamcommunity.com.evil.example/tradeoffer/new/?partner=1&token=a' + enc(ok), link('1', 'a') .replace('partner=1', 'partner=1&partner=2'), 'nonsense'])
+    assert.equal(await core.linkDigest(bad), null);
+  assert.equal(core.isKnownHandoff([], null, now), false);
+  let many = []; for (let i = 0; i < 30; i++) many = core.rememberHandoff(many, i.toString(16).padStart(64, '0'), now);
+  assert.equal(many.length, 10);
+});
+
+test('S15-C: the store build keeps only the production origin', async () => {
+  const { buildExtension } = await import('../../../scripts/build-extension.mjs');
+  const files = buildExtension('https://skintandem.example');
+  const m = JSON.parse(files['manifest.json']);
+  assert.deepEqual(m.content_scripts.at(-1).matches, ['https://skintandem.example/*']);
+  assert.doesNotMatch(Object.values(files).filter(x => typeof x === 'string').join('\n'), /localhost|127\.0\.0\.1|lvh\.me/);
+  assert.ok(!Object.keys(files).some(f => f.startsWith('test')));
+  for (const bad of ['http://skintandem.example', 'https://skintandem.example/path', 'https://localhost', 'x']) assert.throws(() => buildExtension(bad));
 });

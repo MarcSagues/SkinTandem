@@ -17,8 +17,13 @@ def frag(give, receive):
     d = {'v': 1, 'trade': 't-fixture', 'code': 'ST-FIXTURE1', 'origin': ORIGIN, 'give': give, 'receive': receive}
     return '#skintandem=' + base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip('=')
 
-def helper_text(page):
-    return page.evaluate("() => { const h = document.getElementById('skintandem-helper'); return h ? 'present' : '' }")
+def open_from_site(ctx, url):
+    """Press a real link on the (synthetic) SkinTandem page, as a user does, and return the Steam tab it opens."""
+    site = ctx.new_page(); site.goto(ORIGIN + '/trades/t-fixture'); site.wait_for_timeout(300)
+    site.evaluate("u => { const a = document.createElement('a'); a.id = 'go'; a.href = u; a.target = '_blank'; a.textContent = 'Open trade offer on Steam'; document.body.append(a) }", url)
+    with ctx.expect_page() as opened: site.click('#go')
+    page = opened.value; page.wait_for_load_state(); page.wait_for_timeout(1200); site.close()
+    return page
 
 with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     ctx = p.chromium.launch_persistent_context(profile, channel='chromium', headless=True, args=[
@@ -50,7 +55,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     check(pg.locator('#skintandem-helper').count() == 0, 'no panel on a trade window not opened from SkinTandem')
 
     # 3. Opened from SkinTandem: panel, one click selects exactly the agreed items on both sides, note filled.
-    pg.goto('https://steamcommunity.com/tradeoffer/new/?partner=1&token=x3' + frag(['1000001', '1000003'], ['2000002'])); pg.wait_for_timeout(800)
+    pg = open_from_site(ctx, 'https://steamcommunity.com/tradeoffer/new/?partner=1&token=x3' + frag(['1000001', '1000003'], ['2000002']))
     check(pg.locator('#skintandem-helper').count() == 1, 'panel shown when opened from SkinTandem')
     check(pg.evaluate('g_moves.length') == 0, 'nothing selected before the click')
     pg.locator('#skintandem-helper').get_by_role('button', name='Select agreed items').click()
@@ -70,7 +75,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     check(back.url == ORIGIN + '/trades/t-fixture#steamOffer=5550001', 'report opens the trade room with the offer number: ' + back.url)
 
     # 5. Fail closed: an agreed item that is not in their inventory → nothing is moved.
-    pg2 = ctx.new_page(); pg2.goto('https://steamcommunity.com/tradeoffer/new/?partner=1&token=x5' + frag(['1000001'], ['2999999'])); pg2.wait_for_timeout(800)
+    pg2 = open_from_site(ctx, 'https://steamcommunity.com/tradeoffer/new/?partner=1&token=x5' + frag(['1000001'], ['2999999']))
     pg2.locator('#skintandem-helper').get_by_role('button', name='Select agreed items').click()
     pg2.locator('#skintandem-helper').get_by_text('was not found').wait_for(timeout=30000)  # the helper waits up to 20 s for Steam to load
     check(pg2.evaluate('g_moves.length') == 0, 'missing item: nothing selected (fail closed): ' + pg2.locator('#skintandem-helper').get_by_role('status').inner_text())
@@ -79,6 +84,11 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     bad = base64.urlsafe_b64encode(json.dumps({'v': 1, 'trade': 't', 'code': 'ST-ABCDEFGH', 'origin': 'https://evil.example', 'give': ['1000001'], 'receive': []}).encode()).decode().rstrip('=')
     pg2.goto('https://steamcommunity.com/tradeoffer/new/?partner=1&token=y#skintandem=' + bad); pg2.wait_for_timeout(800)
     check(pg2.locator('#skintandem-helper').count() == 0, 'fragment for another site is ignored')
+    # 6b. S15-C: a forged link (never pressed on SkinTandem), and the same trade redirected to another account → warning, no panel.
+    for label, url in (('forged link', '?partner=9&token=evil' + frag(['1000001'], ['2000001'])), ('same items, another recipient', '?partner=9&token=x3' + frag(['1000001', '1000003'], ['2000002']))):
+        f = ctx.new_page(); f.goto('https://steamcommunity.com/tradeoffer/new/' + url); f.wait_for_timeout(4500)
+        check(f.locator('#skintandem-helper').count() == 0 and f.locator('#skintandem-helper-warning').count() == 1 and f.evaluate('g_moves.length') == 0, label + ': warned, nothing selected')
+        f.close()
     # 7. Phase 3: the offers page notes SkinTandem offers (by code in the message, or by the offer id remembered at
     #    step 4) and the site receives them when it asks; unrelated offers are ignored.
     pg3 = ctx.new_page(); pg3.goto('https://steamcommunity.com/id/fixture/tradeoffers/'); pg3.wait_for_timeout(1200)

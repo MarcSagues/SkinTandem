@@ -6,7 +6,7 @@ import { fail } from './errors.ts';
 import { MIGRATIONS } from './db.ts';
 import { Actor, Anonymous } from './auth.ts';
 import { RateLimit } from './rate-limit.ts';
-import { CreateTradeInput, ReviseTradeInput, ExpectedVersion, LinkOfferInput, UnverifiedClosureInput, ListingInput, BulkListingInput, RequestInput, MessageInput, Category, Id } from '../../../packages/contracts/src/index.ts';
+import { CreateTradeInput, ReviseTradeInput, ExpectedVersion, LinkOfferInput, UnverifiedClosureInput, ListingInput, BulkListingInput, SettingsInput, RequestInput, MessageInput, Category, Id } from '../../../packages/contracts/src/index.ts';
 export const SERVICE='MARKETPLACE_SERVICE';
 const parse=<T>(schema:z.ZodType<T>,input:unknown):T=>{const parsed=schema.safeParse(input);if(!parsed.success)fail(422,'INVALID_INPUT',parsed.error.issues.map(x=>`${x.path.join('.')||'body'}: ${x.message}`).join('; '));return parsed.data};
 @ApiTags('SkinTandem MVP · demo')
@@ -21,6 +21,8 @@ export class ApiController {
   const missing=MIGRATIONS.filter(m=>!applied.has(m));if(missing.length)fail(503,'NOT_READY','Database schema is not up to date');
   return {status:'ready',schema:MIGRATIONS[MIGRATIONS.length-1],steamVerification:false}}
  @Get('me') async me(@Actor() actor:string){return this.svc.me(await this.svc.actor(actor))}
+ @Get('me/settings') async settings(@Actor() actor:string){return this.svc.settings(await this.svc.actor(actor))}
+ @Patch('me/settings') async saveSettings(@Actor() actor:string,@Body()body:unknown){return this.svc.saveSettings(await this.svc.actor(actor),parse(SettingsInput,body))}
  @Get('me/inventory') async inventory(@Actor() actor:string){return this.svc.inventory(await this.svc.actor(actor))}
  @Get('traders/:id') async trader(@Actor() actor:string,@Param('id')id:string){await this.svc.actor(actor);return this.svc.traderProfile(parse(Id,id))}
  @Get('traders/:id/inventory') async traderInventory(@Actor() actor:string,@Param('id')id:string,@Query('tradeId')tradeId?:string){return this.svc.traderInventory(await this.svc.actor(actor),parse(Id,id),tradeId===undefined?undefined:parse(Id,tradeId))}

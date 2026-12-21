@@ -4,7 +4,7 @@ import { fail, ApiError } from './errors.ts';
 import { RESTRICTED_NOW, assertCanTrade, activeRestriction } from './restrictions.ts';
 import { assertTradeReady } from './trading-setup.ts';
 import { createTrade, reviseTrade, acceptTrade, declineTrade, withdrawTrade, linkSteamOffer, supersedeTrade, applySteamObservation, requestUnverifiedClosure, withdrawUnverifiedClosure, confirmUnverifiedClosure, CLOSURE_WAIT_MS, assertParticipant, type SteamObservation, type Trade, type TradeStatus } from '../../../packages/trade-domain/src/index.ts';
-import type { CreateTradeDto, ReviseTradeDto, ListingDto, BulkListingDto, RequestDto } from '../../../packages/contracts/src/index.ts';
+import type { CreateTradeDto, ReviseTradeDto, ListingDto, BulkListingDto, SettingsDto, RequestDto } from '../../../packages/contracts/src/index.ts';
 
 type Asset=Row & {stickers?:string[]|null;id:string;owner_id:string;title:string;category:string;wear:string;phase:string|null;price_minor:number;tradable:boolean;listed:boolean;float:string|number|null;paint_seed?:number|null;paint_index?:number|null;inspect_link?:string|null;float_source?:string|null;seed_source?:string|null;finish_source?:string|null};
 type Listing=Asset & {listing_id:string;wanted_kind:string;wanted_category:string|null;wanted_title:string|null;wanted_min_minor:number|null;wanted_max_minor:number|null;owner_name:string};
@@ -95,6 +95,16 @@ export class MarketplaceService {
    catch(e){if(e instanceof ApiError&&['ASSET_UNAVAILABLE','ASSET_RESERVED','INVALID_ASSETS'].includes(e.code))skipped.push({assetId,code:e.code});else throw e}
   }
   return {listed,skipped};
+ }
+ /** S06-A: defaults for new listings; +8 % and no minimum until the player changes them. */
+ async settings(actor:string){
+  const [row]=await this.db.query<{m:number;d:number|null}>('SELECT default_margin_pct::float8 AS m,default_max_discount_pct::float8 AS d FROM user_settings WHERE user_id=$1',[actor]);
+  return {defaultMarginPct:row?Number(row.m):8,defaultMaxDiscountPct:row?.d==null?null:Number(row.d)};
+ }
+ async saveSettings(actor:string,dto:SettingsDto){
+  await this.db.query(`INSERT INTO user_settings(user_id,default_margin_pct,default_max_discount_pct,updated_at) VALUES($1,$2,$3,now())
+   ON CONFLICT(user_id) DO UPDATE SET default_margin_pct=EXCLUDED.default_margin_pct,default_max_discount_pct=EXCLUDED.default_max_discount_pct,updated_at=now()`,[actor,dto.defaultMarginPct,dto.defaultMaxDiscountPct]);
+  return this.settings(actor);
  }
  async hideListing(actor:string,id:string){return this.db.transaction(async q=>{
   const [existing]=await q.query<{asset_id:string}>('SELECT asset_id FROM listings WHERE id=$1 AND owner_id=$2',[id,actor]);if(!existing)fail(404,'NOT_FOUND','Listing not found');

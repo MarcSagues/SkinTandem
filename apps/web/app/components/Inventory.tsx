@@ -5,6 +5,7 @@ import {compareEstimate} from '../trade-view';
 import {useEffect,useMemo,useState,type FormEvent} from 'react';
 import {askingPrice,minimumOffer,DEFAULT_MARGIN_PCT} from '../listing-terms';
 import {BulkList} from './BulkList';
+import type {ListingDefaults} from './Settings';
 import {bulkEligible} from '../bulk-list';
 import {type Item,categories,fuzzyMatches,money,wantsText,SkinVisual,SkinInfo,AppliedStickers,LocalModal,Availability,PriceTag} from './Market';
 
@@ -68,13 +69,14 @@ function SteamSync({api,refresh,onOpenSetup,inventory,onAvailability}:{api:Api;r
 }
 type WantKind='open'|'category'|'item'|'range';
 type ListingForm={kind:WantKind;category:string;title:string;min:string;max:string;margin:string;discount:string};
-const formFor=(item:Item):ListingForm=>({
+const formFor=(item:Item,defaults:ListingDefaults={defaultMarginPct:DEFAULT_MARGIN_PCT,defaultMaxDiscountPct:null}):ListingForm=>({
  kind:(['open','category','item','range'].includes(item.wanted_kind??'')?item.wanted_kind:'open') as WantKind,
  category:item.wanted_category??'knife',title:item.wanted_title??'',
  min:item.wanted_min_minor!=null?(item.wanted_min_minor/100).toFixed(2):Math.round(item.price_minor*.9/100).toString(),
  max:item.wanted_max_minor!=null?(item.wanted_max_minor/100).toFixed(2):Math.round(item.price_minor*1.1/100).toString(),
  // S09-A: +8 % and no minimum unless this listing already set its own terms.
- margin:String(item.listing_id?item.ask_margin_pct??DEFAULT_MARGIN_PCT:DEFAULT_MARGIN_PCT),discount:item.listing_id&&item.max_discount_pct!=null?String(item.max_discount_pct):'',
+ // S06-A: a new listing starts from the account defaults (Settings); an existing one keeps its own terms.
+ margin:String(item.listing_id?item.ask_margin_pct??DEFAULT_MARGIN_PCT:defaults.defaultMarginPct),discount:item.listing_id?(item.max_discount_pct!=null?String(item.max_discount_pct):''):(defaults.defaultMaxDiscountPct!=null?String(defaults.defaultMaxDiscountPct):''),
 });
 function fieldCents(input:string){const value=Number(input);return input.trim()&&Number.isFinite(value)?Math.round(value*100):NaN}
 
@@ -82,6 +84,8 @@ export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryP
  const [syncAvailable,setSyncAvailable]=useState<boolean|null>(null);
  // S10-E: bulk listing — selection mode, selected ids and the confirmation dialog.
  const [selecting,setSelecting]=useState(false),[selected,setSelected]=useState<string[]>([]),[bulk,setBulk]=useState(false);
+ const [defaults,setDefaults]=useState<ListingDefaults>({defaultMarginPct:DEFAULT_MARGIN_PCT,defaultMaxDiscountPct:null});
+ useEffect(()=>{let live=true;api<ListingDefaults>('/me/settings').then(d=>{if(live)setDefaults(d)}).catch(()=>{});return()=>{live=false}},[api]);
  const mode=useMode();
  const [query,setQuery]=useState(''),[status,setStatus]=useState<'all'|'listed'|'hidden'|'locked'>('all'),[order,setOrder]=useState<'value-high'|'value-low'|'name'>('value-high');
  const [editing,setEditing]=useState<Item|null>(null),[form,setForm]=useState<ListingForm|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[feedback,setFeedback]=useState(''),[catalog,setCatalog]=useState<string[]>([]);
@@ -94,7 +98,7 @@ export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryP
   let active=true;const timer=setTimeout(()=>{void api<Array<{title:string}>>('/catalog?q='+encodeURIComponent(form.title)).then(rows=>{if(active)setCatalog([...new Set(rows.map(r=>r.title))])}).catch(()=>{if(active)setCatalog([])})},150);
   return ()=>{active=false;clearTimeout(timer)};
  },[editing,form?.kind,form?.title,api]);
- function open(item:Item){setError('');setFeedback('');setEditing(item);setForm(formFor(item));setCatalog([])}
+ function open(item:Item){setError('');setFeedback('');setEditing(item);setForm(formFor(item,defaults));setCatalog([])}
  function close(){if(busy)return;setEditing(null);setForm(null);setError('')}
  function patch(value:Partial<ListingForm>){setForm(current=>current?{...current,...value}:null)}
  function listingTerms(){
@@ -153,7 +157,7 @@ export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryP
    <button type="button" className="btn sm" onClick={()=>setSelected([])} disabled={!chosen.length}>Clear</button>
    <button type="button" className="btn sm primary" onClick={()=>setBulk(true)} disabled={!chosen.length}>List {chosen.length}</button>
   </div>})()}
-  {bulk&&<BulkList items={inventory.filter(x=>selected.includes(x.id))} api={api} onClose={()=>setBulk(false)} onDone={async message=>{setBulk(false);setSelecting(false);setSelected([]);await refresh();setFeedback(message)}}/>}
+  {bulk&&<BulkList defaults={defaults} items={inventory.filter(x=>selected.includes(x.id))} api={api} onClose={()=>setBulk(false)} onDone={async message=>{setBulk(false);setSelecting(false);setSelected([]);await refresh();setFeedback(message)}}/>}
   {filtered.length?<div className="invgrid">{filtered.map(item=><article key={item.id} className={'item invitem'+(selected.includes(item.id)?' bulk-selected':'')}>
    {selecting&&bulkEligible([item]).length>0&&<label className="bulk-check"><input type="checkbox" checked={selected.includes(item.id)} onChange={e=>setSelected(ids=>e.target.checked?[...ids,item.id]:ids.filter(id=>id!==item.id))} aria-label={'Select '+item.title}/></label>}
    <SkinVisual item={item}/>

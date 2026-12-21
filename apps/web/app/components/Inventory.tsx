@@ -4,6 +4,8 @@ import {compareEstimate} from '../trade-view';
 
 import {useEffect,useMemo,useState,type FormEvent} from 'react';
 import {askingPrice,minimumOffer,DEFAULT_MARGIN_PCT} from '../listing-terms';
+import {BulkList} from './BulkList';
+import {bulkEligible} from '../bulk-list';
 import {type Item,categories,fuzzyMatches,money,wantsText,SkinVisual,SkinInfo,AppliedStickers,LocalModal,Availability,PriceTag} from './Market';
 
 type Api=<T>(path:string,method?:string,body?:unknown)=>Promise<T>;
@@ -78,6 +80,8 @@ function fieldCents(input:string){const value=Number(input);return input.trim()&
 
 export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryProps){
  const [syncAvailable,setSyncAvailable]=useState<boolean|null>(null);
+ // S10-E: bulk listing — selection mode, selected ids and the confirmation dialog.
+ const [selecting,setSelecting]=useState(false),[selected,setSelected]=useState<string[]>([]),[bulk,setBulk]=useState(false);
  const mode=useMode();
  const [query,setQuery]=useState(''),[status,setStatus]=useState<'all'|'listed'|'hidden'|'locked'>('all'),[order,setOrder]=useState<'value-high'|'value-low'|'name'>('value-high');
  const [editing,setEditing]=useState<Item|null>(null),[form,setForm]=useState<ListingForm|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[feedback,setFeedback]=useState(''),[catalog,setCatalog]=useState<string[]>([]);
@@ -142,8 +146,16 @@ export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryP
    ].map(([value,label,count])=><button key={value} aria-pressed={status===value} className={status===value?'active':''} onClick={()=>setStatus(value as typeof status)}>{label} <small>{count}</small></button>)}</div>
    <select className="select sort" aria-label="Sort inventory" value={order} onChange={e=>setOrder(e.target.value as typeof order)}><option value="value-high">Highest value</option><option value="value-low">Lowest value</option><option value="name">Name</option></select>
   </div>
-  <div className="resultbar"><span><span className="count">{filtered.length}</span> {filtered.length===1?'skin':'skins'}</span><small>{listed.length} listed · {inventory.length-listed.length} hidden</small></div>
-  {filtered.length?<div className="invgrid">{filtered.map(item=><article key={item.id} className="item invitem">
+  <div className="resultbar"><span><span className="count">{filtered.length}</span> {filtered.length===1?'skin':'skins'}</span><small>{listed.length} listed · {inventory.length-listed.length} hidden</small><button type="button" className={'btn sm'+(selecting?' primary':'')} aria-pressed={selecting} onClick={()=>{setSelecting(v=>!v);setSelected([])}}>{selecting?'Done selecting':'Select to list'}</button></div>
+  {selecting&&(()=>{const eligible=bulkEligible(filtered),chosen=inventory.filter(x=>selected.includes(x.id));return <div className="bulk-bar" role="region" aria-label="Bulk listing">
+   <span><strong>{chosen.length}</strong> selected · {eligible.length} can be listed</span>
+   <button type="button" className="btn sm" onClick={()=>setSelected(eligible.map(x=>x.id))} disabled={!eligible.length}>Select all</button>
+   <button type="button" className="btn sm" onClick={()=>setSelected([])} disabled={!chosen.length}>Clear</button>
+   <button type="button" className="btn sm primary" onClick={()=>setBulk(true)} disabled={!chosen.length}>List {chosen.length}</button>
+  </div>})()}
+  {bulk&&<BulkList items={inventory.filter(x=>selected.includes(x.id))} api={api} onClose={()=>setBulk(false)} onDone={async message=>{setBulk(false);setSelecting(false);setSelected([]);await refresh();setFeedback(message)}}/>}
+  {filtered.length?<div className="invgrid">{filtered.map(item=><article key={item.id} className={'item invitem'+(selected.includes(item.id)?' bulk-selected':'')}>
+   {selecting&&bulkEligible([item]).length>0&&<label className="bulk-check"><input type="checkbox" checked={selected.includes(item.id)} onChange={e=>setSelected(ids=>e.target.checked?[...ids,item.id]:ids.filter(id=>id!==item.id))} aria-label={'Select '+item.title}/></label>}
    <SkinVisual item={item}/>
    <SkinInfo item={item}/>{/* S10-H: what a listing asks for is in Edit and in the tooltip of the Listed badge. */}
    <div className="itemfoot mi-inv-card-actions">

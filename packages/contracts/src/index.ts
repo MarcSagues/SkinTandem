@@ -12,13 +12,15 @@ export const ReviseTradeInput = RevisionInput.extend({ expectedVersion:z.number(
 export const UnverifiedClosureInput = ExpectedVersion.extend({confirmedNoOpenOffer:z.literal(true)}).strict();
 export const LinkOfferInput = ExpectedVersion.extend({offerId:z.string().regex(/^[1-9][0-9]{0,19}$/)}).strict();
 export const MessageInput = z.object({body:z.string().trim().min(1).max(500)}).strict();
-// S09-A: asking margin over the estimate and an optional maximum discount (advisory: offers are never blocked).
-export const ListingInput = z.object({assetId:Id,marginPct:z.number().min(-90).max(500).default(8),maxDiscountPct:z.number().min(0).max(95).nullable().default(null),wants:z.discriminatedUnion('kind',[
+// What a listing accepts in exchange (shared by single and bulk listing).
+export const Wants=z.discriminatedUnion('kind',[
  z.object({kind:z.literal('open')}).strict(),
  z.object({kind:z.literal('category'),category:Category}).strict(),
  z.object({kind:z.literal('item'),title:z.string().trim().min(2).max(160)}).strict(),
  z.object({kind:z.literal('range'),minMinor:z.number().int().nonnegative(),maxMinor:z.number().int().positive()}).strict()
-])}).strict().superRefine((v,ctx)=>{if(v.wants.kind==='range'&&v.wants.maxMinor<v.wants.minMinor)ctx.addIssue({code:'custom',path:['wants','maxMinor'],message:'Maximum must be at least minimum'})});
+]);
+// S09-A: asking margin over the estimate and an optional maximum discount (advisory: offers are never blocked).
+export const ListingInput = z.object({assetId:Id,marginPct:z.number().min(-90).max(500).default(8),maxDiscountPct:z.number().min(0).max(95).nullable().default(null),wants:Wants}).strict().superRefine((v,ctx)=>{if(v.wants.kind==='range'&&v.wants.maxMinor<v.wants.minMinor)ctx.addIssue({code:'custom',path:['wants','maxMinor'],message:'Maximum must be at least minimum'})});
 const wearLimits={FN:[0,.07],MW:[.07,.15],FT:[.15,.38],WW:[.38,.45],BS:[.45,1]} as const;
 export const RequestInput = z.object({target:z.discriminatedUnion('kind',[
  z.object({kind:z.literal('any')}).strict(),z.object({kind:z.literal('category'),category:Category}).strict(),z.object({kind:z.literal('skin'),title:z.string().trim().min(2).max(160)}).strict()
@@ -35,6 +37,10 @@ export type CreateTradeDto=z.infer<typeof CreateTradeInput>;
 export type ReviseTradeDto=z.infer<typeof ReviseTradeInput>;
 // Input type: marginPct and maxDiscountPct are optional (defaults 8 and none, S09-A).
 export type ListingDto=z.input<typeof ListingInput>;
+// S10-E: list up to 200 skins at once with the same terms (one write instead of one per skin).
+export const BulkListingInput=z.object({assetIds:z.array(Id).min(1).max(200).refine(ids=>new Set(ids).size===ids.length,'Duplicate asset ID'),marginPct:z.number().min(-90).max(500).default(8),maxDiscountPct:z.number().min(0).max(95).nullable().default(null),wants:Wants}).strict()
+ .superRefine((v,ctx)=>{if(v.wants.kind==='range'&&v.wants.maxMinor<v.wants.minMinor)ctx.addIssue({code:'custom',path:['wants','maxMinor'],message:'Maximum must be at least minimum'})});
+export type BulkListingDto=z.input<typeof BulkListingInput>;
 export type RequestDto=z.infer<typeof RequestInput>;
 
 // Moderation (0.5). Reports and disputes are claims for human review, never Steam evidence.

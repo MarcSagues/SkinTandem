@@ -9,12 +9,16 @@ import { Actor, Anonymous, AUTH_SETTINGS, type AuthSettings } from './auth.ts';
 import { RateLimit } from './rate-limit.ts';
 import { CreateTradeInput, ReviseTradeInput, ExpectedVersion, LinkOfferInput, UnverifiedClosureInput, ListingInput, BulkListingInput, SettingsInput, RequestInput, MessageInput, Category, Id, MarketQuery } from '../../../packages/contracts/src/index.ts';
 export const SERVICE='MARKETPLACE_SERVICE';
+/** S14-C: what an offer needs from the inventory sync (a literal token avoids an import cycle with inventory-sync.ts). */
+type HoldingCheck={verifyHolding(owner:string,assetIds:readonly string[]):Promise<{verified:boolean;missing:string[]}>};
+const PrecheckInput=z.object({recipientId:Id,requestedAssetIds:z.array(Id).max(20),offeredAssetIds:z.array(Id).max(20).default([])}).strict();
 const parse=<T>(schema:z.ZodType<T>,input:unknown):T=>{const parsed=schema.safeParse(input);if(!parsed.success)fail(422,'INVALID_INPUT',parsed.error.issues.map(x=>`${x.path.join('.')||'body'}: ${x.message}`).join('; '));return parsed.data};
 @ApiTags('SkinTandem MVP · demo')
 @ApiCookieAuth('session')
 @Controller('api/v1')
 export class ApiController {
  constructor(@Inject(SERVICE) private readonly svc:MarketplaceService,
+  @Inject('INVENTORY_SYNC_SERVICE') private readonly holdings:HoldingCheck,
   @Inject(AUTH_SETTINGS) private readonly auth:Pick<AuthSettings,'mode'>){}
  @Anonymous() @RateLimit(false) @Get('health/live') live(){return {status:'ok',mode:this.auth.mode==='steam'?'steam':'local-demo'}}
  @Anonymous() @RateLimit(false) @Get('health/ready') async ready(){
@@ -45,7 +49,21 @@ export class ApiController {
  @Patch('requests/:id') async editRequest(@Actor() actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.editRequest(await this.svc.actor(actor),parse(Id,id),parse(RequestInput,body))}
  @Patch('requests/:id/active') async activeRequest(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.setRequestActive(await this.svc.actor(actor),parse(Id,id),parse(z.object({active:z.boolean()}).strict(),body).active)}
  @Get('requests/:id/matches') async matches(@Actor()actor:string,@Param('id')id:string){return this.svc.matches(await this.svc.actor(actor),parse(Id,id))}
- @RateLimit('tradeCreate') @Post('trades') async send(@Actor()actor:string,@Body()body:unknown){return this.svc.send(await this.svc.actor(actor),parse(CreateTradeInput,body))}
+ // S14-C: both sides are re-read from Steam (at most once a minute per trader) right before the offer is created.
+ private async holdingCheck(actor:string,recipientId:string,offered:readonly string[],requested:readonly string[]){
+  const [mine,theirs]=await Promise.all([this.holdings.verifyHolding(actor,offered),this.holdings.verifyHolding(recipientId,requested)]);
+  return {verified:mine.verified&&theirs.verified,missingOffered:mine.missing,missingRequested:theirs.missing};
+ }
+ @RateLimit('tradeCreate') @HttpCode(200) @Post('trades/precheck') async precheck(@Actor()actor:string,@Body()body:unknown){
+  const dto=parse(PrecheckInput,body);return this.holdingCheck(await this.svc.actor(actor),dto.recipientId,dto.offeredAssetIds,dto.requestedAssetIds);
+ }
+ @RateLimit('tradeCreate') @Post('trades') async send(@Actor()actor:string,@Body()body:unknown){
+  const who=await this.svc.actor(actor),dto=parse(CreateTradeInput,body);
+  const check=await this.holdingCheck(who,dto.recipientId,dto.offeredAssetIds,dto.requestedAssetIds);
+  if(check.missingRequested.length)fail(409,'ASSET_GONE','A skin in this offer is no longer in the other trader\'s Steam inventory.');
+  if(check.missingOffered.length)fail(409,'ASSET_GONE','A skin you offered is no longer in your Steam inventory.');
+  return {...await this.svc.send(who,dto),inventoryVerified:check.verified};
+ }
  @Get('trades') async trades(@Actor()actor:string){return this.svc.listTrades(await this.svc.actor(actor))}
  @Get('trades/:id') async detail(@Actor()actor:string,@Param('id')id:string){return this.svc.detail(await this.svc.actor(actor),parse(Id,id))}
  @Post('trades/:id/revisions') async revise(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){const dto=parse(ReviseTradeInput,body);return this.svc.change(await this.svc.actor(actor),parse(Id,id),'revise',dto.expectedVersion,dto)}

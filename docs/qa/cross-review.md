@@ -35,3 +35,8 @@ inventory-safety prueba caducidad a 27 h y vigencia a 25 h. pricing-queue separa
 ## Puertas abiertas
 
 Sin observación nueva de Marc en staging no se cierran S07-A ni S08-A. S18-A y S23-A siguen condicionadas. S16-A permanece bloqueada. Inventario, precio o cierre manual no prueban rechazo, reversión ni culpabilidad. Sin despliegue, acciones externas en Steam ni acceso a credenciales.
+
+## Ampliación (Claude, 2026-12-21)
+
+- `infra/db/review-014-020.mjs` cubre ahora hasta 021 (S08-F). La vista conserva las mismas columnas y en el mismo orden; 021 cambia solo el cálculo (respaldo de Skinport y `main_price_feed()`).
+- Las PR #38–#46 (S08-F, S10-I, S10-J, S07-L, S10-K, S10-L, S24-C, S10-M, S24-D) se integraron hoy con CI en verde. La revisión cruzada de esas PR queda pendiente para Codex en una fila nueva.

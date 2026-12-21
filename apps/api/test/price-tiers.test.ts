@@ -11,12 +11,12 @@ import { FeedError, type Target, type RateInfo } from '../../../packages/pricing
 const ACTOR = 'fixture-owner', STEAM_ID = '76561198000000001';
 const rate = async () => ({ date: '2026-12-18', rate: 1.2 });
 const priced = { usd: 1200, eur: 1000 };
-type Item = { name: string; type?: string; exterior?: string | null };
+type Item = { name: string; type?: string; exterior?: string | null; descriptions?: unknown[] };
 function inventory(items: Item[]) {
   return JSON.stringify({
     success: 1, total_inventory_count: items.length,
     assets: items.map((_, i) => ({ appid: 730, contextid: '2', assetid: String(1001 + i), classid: String(1 + i), instanceid: '0', amount: '1' })),
-    descriptions: items.map((it, i) => ({ appid: 730, classid: String(1 + i), instanceid: '0', tradable: 1, market_hash_name: it.name,
+    descriptions: items.map((it, i) => ({ appid: 730, classid: String(1 + i), instanceid: '0', tradable: 1, market_hash_name: it.name, ...(it.descriptions ? { descriptions: it.descriptions } : {}),
       tags: [{ category: 'Type', internal_name: it.type ?? 'CSGO_Type_Rifle' }, ...(it.exterior === null ? [] : [{ category: 'Exterior', internal_name: it.exterior ?? 'WearCategory2' }])] })),
   });
 }
@@ -98,3 +98,24 @@ test('the CSFloat quota is stored and a reserve is kept until it resets', () => 
     assert.equal(await fresh.refresh(), 'RATE_LIMITED');
     assert.deepEqual(calls, []);
   }));
+
+test('S07-E: applied stickers and charms get a reference price, refreshed every 24 hours', () => {
+  const root = 'https://cdn.steamstatic.com/apps/730/icons/econ/';
+  return fixture([{ name: 'AK-47 | A (Field-Tested)', descriptions: [
+    { type: 'html', name: 'sticker_info', value: `<img src="${root}stickers/x/koi.abc.png"><img src="${root}stickers/x/koi.abc.png"><br>Sticker: KOI (Holo) | Copenhagen 2024, KOI (Holo) | Copenhagen 2024` },
+    { type: 'html', name: 'keychain_info', value: `<img src="${root}keychains/x/cat.abc.png"><br>Charm: Lil' Cat` }] }],
+  async db => {
+    const calls: string[] = [];
+    const service = new CSFloatRefresh(db, { rate, quote: async t => { calls.push(t.name); return t.name.startsWith('AK-47') ? priced : { usd: 600, eur: 500 }; } });
+    assert.equal(await service.refresh(), 'OK');
+    assert.deepEqual(calls, ['AK-47 | A (Field-Tested)', "Charm | Lil' Cat", 'Sticker | KOI (Holo) | Copenhagen 2024'], 'the item first, each accessory once');
+    const [row] = await db.query<{ accessory_prices: Record<string, number> }>('SELECT accessory_prices FROM valued_inventory_items');
+    assert.deepEqual(row!.accessory_prices, { "Charm | Lil' Cat": 500, 'Sticker | KOI (Holo) | Copenhagen 2024': 500 });
+    await age(db, '7 hours'); await allowNextRun(db); calls.length = 0;
+    await service.refresh();
+    assert.deepEqual(calls, ['AK-47 | A (Field-Tested)'], 'accessories wait 24 hours');
+    await age(db, '24 hours 1 minute'); await allowNextRun(db); calls.length = 0;
+    await service.refresh();
+    assert.deepEqual(calls.sort(), ["AK-47 | A (Field-Tested)", "Charm | Lil' Cat", 'Sticker | KOI (Holo) | Copenhagen 2024']);
+  });
+});

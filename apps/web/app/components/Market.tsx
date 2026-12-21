@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
-import {ITEM_CATEGORIES,categorySingular,railCategories} from '../categories';
+import {ITEM_CATEGORIES,categorySingular,railCategories,isSkinCategory} from '../categories';
 import {stickerLabel,estimateTooltip,formatItemFloat,metadataTooltip,safeInspectLink,type ItemDetails} from '../api-types';
 import {compareEstimate} from '../trade-view';
 import {Artwork,PreviewButton} from './ItemPreview';
@@ -100,7 +100,8 @@ export function SkinInfo({item,onClick,children}:{item:Item;onClick?:()=>void;ch
   {parts.length>1&&<div className="itemtype">{parts[0]}</div>}
   {onClick?<button type="button" className="itemname skin-title-button" title={item.title} onClick={onClick}>{display}</button>:<div className="itemname" title={item.title}>{display}</div>}
   <div className="pricebar"><span className="price" title={estimateTitle(item)}><PriceTag item={item}/></span><Availability item={item}/></div>
-  <div className="itemdata"><span title={metadataTooltip(item)}>{valid?formatItemFloat(item.float):'Float unavailable'}</span><span>{item.phase??(/\| (Gamma )?Doppler$/i.test(item.title)?'Phase unknown':wearNames[item.wear]??item.wear)}</span></div>
+  {/* S07-F/S07-E: stickers, cases, graffiti… have no float or exterior. */}
+  {isSkinCategory(item.category)||valid?<div className="itemdata"><span title={metadataTooltip(item)}>{valid?formatItemFloat(item.float):'Float unavailable'}</span><span>{item.phase??(/\| (Gamma )?Doppler$/i.test(item.title)?'Phase unknown':wearNames[item.wear]??item.wear)}</span></div>:<div className="itemdata"><span>{categorySingular(item.category).replace(/^./,c=>c.toUpperCase())}</span></div>}
   {valid&&<div className="floatline" title={`Float ${formatItemFloat(item.float)}`}><i style={{left:`${Math.min(100,Math.max(0,float!*100))}%`}}/></div>}
   {(item.paint_seed!=null||item.paint_index!=null)&&<div className="itemdata" title={metadataTooltip(item)}><span>{item.paint_seed!=null?'Pattern #'+item.paint_seed:''}</span>{item.paint_index!=null&&<span>Finish #{item.paint_index}</span>}</div>}
   <AppliedStickers item={item}/>

@@ -3,25 +3,34 @@ import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
 import {safeInspectLink,itemDetailText,type ItemDetails,type Decoration} from '../api-types';
 import {inspectURL,renderURL} from '../preview';
+import {decorationLines} from '../accessories';
 
 type PreviewItem=ItemDetails & {title:string;wear:string};
-function Decal({part,kind}:{part:Decoration;kind:'Sticker'|'Charm'}){
+/** S07-E: hover, focus or tap shows a CSFloat-style tooltip. Rendered in <body> so the card never clips it. */
+function Decal({part,kind,prices}:{part:Decoration;kind:'Sticker'|'Charm';prices?:Record<string,number>|null}){
  const [failed,setFailed]=useState(false);
- const label=kind+' · '+part.name;
- return <span className="st-decal" role="img" aria-label={label} title={label}>
+ const [tip,setTip]=useState<{x:number;y:number}|null>(null);
+ const ref=useRef<HTMLSpanElement>(null);
+ const lines=decorationLines(part,kind,prices);
+ const show=()=>{const r=ref.current?.getBoundingClientRect();if(r)setTip({x:Math.min(Math.max(r.left+r.width/2,120),window.innerWidth-120),y:r.bottom+6})};
+ const hide=()=>setTip(null);
+ useEffect(()=>{if(!tip)return;const close=()=>setTip(null);window.addEventListener('scroll',close,true);return()=>window.removeEventListener('scroll',close,true)},[tip]);
+ return <span ref={ref} className="st-decal" role="img" tabIndex={0} aria-label={[kind+' · '+part.name,...lines.slice(1)].join(', ')}
+   onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide} onClick={e=>{e.stopPropagation();tip?hide():show()}}>
   {part.icon&&!failed?<img src={part.icon} loading="lazy" alt="" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>:<span aria-hidden>{part.name.slice(0,2).toUpperCase()}</span>}
+  {tip&&createPortal(<span className="st-tip" role="tooltip" style={{left:tip.x,top:tip.y}}>{lines.map((l,i)=><span key={i} className={i===0?'st-tip-title':undefined}>{l}</span>)}</span>,document.body)}
  </span>;
 }
 export function Artwork({item}:{item:ItemDetails}){
  const charms=item.attachments?.charms??[],stickers=item.stickers??[];
  if(!charms.length&&!stickers.length)return null;
  return <div className="st-artwork">
-  {charms.map(c=><Decal key={c.name+c.icon} part={c} kind="Charm"/>)}
+  {charms.map(c=><Decal key={c.name+c.icon} part={c} kind="Charm" prices={item.accessory_prices}/>)}
   {/* --decals lets CSS shrink the row so up to five stickers never run under the inspect/zoom button. */}
   <div style={{'--decals':Math.max(stickers.length,1)} as CSSProperties}>{stickers.map((name,i)=>{
    const part=item.attachments?.stickers[i];
-   const icon=part?.name===name?part.icon:null;
-   return <Decal key={i+name+icon} part={{name,icon}} kind="Sticker"/>;
+   const known=part?.name===name?part:{name,icon:null};
+   return <Decal key={i+name+known.icon} part={known} kind="Sticker" prices={item.accessory_prices}/>;
   })}</div>
  </div>;
 }

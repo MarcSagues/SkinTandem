@@ -145,9 +145,9 @@ export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryP
   <div className="resultbar"><span><span className="count">{filtered.length}</span> {filtered.length===1?'skin':'skins'}</span><small>{listed.length} listed · {inventory.length-listed.length} hidden</small></div>
   {filtered.length?<div className="invgrid">{filtered.map(item=><article key={item.id} className="item invitem">
    <SkinVisual item={item}/>
-   <SkinInfo item={item}>{item.listed&&<div className="wants-line"><strong>Wants:</strong><span>{wantsText(item)}</span></div>}</SkinInfo>
+   <SkinInfo item={item}/>{/* S10-H: what a listing asks for is in Edit and in the tooltip of the Listed badge. */}
    <div className="itemfoot mi-inv-card-actions">
-    <span className={`listing-state${item.reserved?' reserved':item.listed?' listed':''}`}>{item.reserved?'Reserved in agreement':item.listed?'Listed':'Hidden'}</span>
+    <span className={`listing-state${item.reserved?' reserved':item.listed?' listed':''}`} title={item.listed&&!item.reserved?'Wants: '+wantsText(item):undefined}>{item.reserved?'Reserved in agreement':item.listed?'Listed':'Hidden'}</span>
     {item.listed?<div className="mi-listing-actions"><button className="btn sm" disabled={busy||!item.tradable||!!item.reserved} onClick={()=>open(item)} aria-label={`Edit listing for ${item.title}`}>Edit</button><button className="btn sm" disabled={busy||!item.listing_id} onClick={()=>void hide(item)} aria-label={`Hide ${item.title}`}>Hide</button></div>:<button className="offer" disabled={busy||!item.tradable||!!item.reserved} onClick={()=>open(item)}>{item.reserved?'Reserved':item.sync_required?'Sync required':item.tradable?'List skin':'Trade locked'}</button>}
    </div>
   </article>)}</div>:<div className="empty"><h3>No skins found</h3><button className="btn" onClick={()=>{setQuery('');setStatus('all')}}>Clear filters</button></div>}

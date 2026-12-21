@@ -1,0 +1,20 @@
+// S10-J: the Market search, moved to the API so it covers every listing. Same rules as the web's fuzzyMatches
+// (apps/web/app/components/Market.tsx); apps/api/test/market-page.test.ts checks both agree.
+export const WEAR_NAMES:Record<string,string>={FN:'Factory New',MW:'Minimal Wear',FT:'Field-Tested',WW:'Well-Worn',BS:'Battle-Scarred'};
+function normalized(s:string){return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
+function editDistance(a:string,b:string):number{
+ let prev=Array.from({length:b.length+1},(_,i)=>i);
+ for(let i=0;i<a.length;i++){const next=[i+1];for(let j=0;j<b.length;j++)next.push(Math.min((next[j]??0)+1,(prev[j+1]??0)+1,(prev[j]??0)+(a[i]===b[j]?0:1)));prev=next;}
+ return prev[b.length]??0;
+}
+/** Short queries stay exact; longer words tolerate common one-/two-character typos. */
+export function fuzzyMatches(value:string,query:string){
+ const source=normalized(value), q=normalized(query);
+ if(!q||source.includes(q))return true;
+ const words=source.split(' ');
+ return q.split(' ').every(term=>words.some(word=>word.includes(term)||
+  (term.length>=4&&Math.abs(term.length-word.length)<=2&&editDistance(term,word)<=(term.length>=8?2:1))));
+}
+type Searchable={title:string;phase?:string|null;category:string;wear:string;owner_name:string;stickers?:unknown;attachments?:{charms?:{name:string}[]}|null};
+/** What a Market search looks through: skin, phase, category, wear (code and name), trader, stickers and first charm. */
+export const marketHaystack=(l:Searchable)=>[l.title,l.phase,l.category,l.wear,WEAR_NAMES[l.wear],l.owner_name,...(Array.isArray(l.stickers)?l.stickers as string[]:[]),l.attachments?.charms?.[0]?.name].filter(Boolean).join(' ');

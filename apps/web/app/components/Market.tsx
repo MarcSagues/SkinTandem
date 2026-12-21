@@ -8,6 +8,8 @@ import {stickerLabel,estimateTooltip,formatItemFloat,metadataTooltip,safeInspect
 import {compareEstimate} from '../trade-view';
 import {Artwork,PreviewButton} from './ItemPreview';
 import './market-inventory.css';
+import './fade-badge.css';
+import {fadeBadge} from '../fade';
 
 /** Asset fields shared by the read-only market and the owner's inventory. Prices are integer euro cents. */
 export type Item = ItemDetails & {
@@ -80,7 +82,8 @@ export function Availability({item}:{item:Item}){
 export function SkinVisual({item,onClick}:{item:Item;onClick?:()=>void}){
  const url=steamImage(item)?.replace('/256fx256f','/1024fx768f');
  const demo=url?null:imageFor(item);
- const content=<><span className="visual-meta"><span className="wear">{item.wear}</span></span><SkinImage item={item}/></>;
+ const fade=fadeBadge(item.title,item.paint_seed);
+ const content=<><span className="visual-meta">{fade&&<span className={"fade-badge "+fade.tone} title={fade.title} aria-label={fade.label}>{fade.value}</span>}<span className="wear">{item.wear}</span></span><SkinImage item={item}/></>;
  return <div className="itemvisual">
   {onClick?<button type="button" className="skin-visual-button" onClick={onClick}><span className="sr-only">View </span>{content}</button>:content}
   <Artwork item={item}/>

@@ -66,7 +66,7 @@ test('S24-B: every Doppler phase is its own option in "Skin I want"; no separate
  const {skinOptions,skinLabel,phasesOf}=await import('../app/request-target');
  const opts=skinOptions([{catalog_key:'m9',title:'★ M9 Bayonet | Doppler',category:'knife'},{catalog_key:'g',title:'Glock-18 | Gamma Doppler',category:'pistol'},{catalog_key:'ak',title:'AK-47 | Redline',category:'rifle'}]);
  assert.deepEqual(opts.filter(o=>o.key.startsWith('m9')).map(o=>o.label),['★ M9 Bayonet | Doppler (any phase)','★ M9 Bayonet | Doppler (Phase 1)','★ M9 Bayonet | Doppler (Phase 2)','★ M9 Bayonet | Doppler (Phase 3)','★ M9 Bayonet | Doppler (Phase 4)','★ M9 Bayonet | Doppler (Ruby)','★ M9 Bayonet | Doppler (Sapphire)','★ M9 Bayonet | Doppler (Black Pearl)']);
- assert.deepEqual(opts.find(o=>o.label==='Glock-18 | Gamma Doppler (Emerald)'),{key:'g#Emerald',title:'Glock-18 | Gamma Doppler',phase:'Emerald',label:'Glock-18 | Gamma Doppler (Emerald)',category:'pistol'});
+ assert.deepEqual(opts.find(o=>o.label==='Glock-18 | Gamma Doppler (Emerald)'),{key:'g#Emerald',title:'Glock-18 | Gamma Doppler',phase:'Emerald',label:'Glock-18 | Gamma Doppler (Emerald)',category:'pistol',icon:null});
  assert.deepEqual(opts.filter(o=>o.key==='ak').map(o=>[o.label,o.phase]),[['AK-47 | Redline',null]],'non-Doppler skins are listed once');
  assert.equal(skinLabel('★ M9 Bayonet | Doppler','Phase 2'),'★ M9 Bayonet | Doppler (Phase 2)','an edited request shows its phase in the box');
  assert.deepEqual(phasesOf('★ Butterfly Knife | Gamma Doppler'),['Phase 1','Phase 2','Phase 3','Phase 4','Emerald']);

@@ -67,7 +67,11 @@ export class MarketplaceService {
    WHERE i.owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id AND r.trade_id IS DISTINCT FROM $2::text) ORDER BY i.title,i.id`,[id,tradeId??null]);
  }
  async catalog(query=''){
-  const rows=await this.db.query<{catalog_key:string;title:string;category:string;wears:string[]}>(`SELECT catalog_key,title,category,array_agg(DISTINCT wear ORDER BY wear) AS wears FROM inventory_items GROUP BY catalog_key,title,category ORDER BY title LIMIT 5000`);
+  // S10-T (Marc): each Doppler phase shows its own picture. Steam's icon differs per phase, so the catalogue keeps one
+  // public icon per (skin, phase) seen in any synced inventory; '' is the skin without a phase.
+  const rows=await this.db.query<{catalog_key:string;title:string;category:string;wears:string[];icons:Record<string,string>|null}>(`SELECT i.catalog_key,i.title,i.category,array_agg(DISTINCT i.wear ORDER BY i.wear) AS wears,
+   (SELECT jsonb_object_agg(x.k,x.icon) FROM (SELECT COALESCE(j.phase,'') AS k,min(j.icon_path) AS icon FROM inventory_items j WHERE j.catalog_key=i.catalog_key AND j.icon_path IS NOT NULL GROUP BY 1) x) AS icons
+   FROM inventory_items i GROUP BY i.catalog_key,i.title,i.category ORDER BY i.title LIMIT 5000`);
   return rows.map(row=>({...row,phases:fullPhases(row.title),score:searchScore(row.title,query.slice(0,100))})).filter(row=>Number.isFinite(row.score)).sort((a,b)=>a.score-b.score||a.title.localeCompare(b.title)).slice(0,50).map(({score,...row})=>row);
  }
 

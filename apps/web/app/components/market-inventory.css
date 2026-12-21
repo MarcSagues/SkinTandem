@@ -125,3 +125,18 @@
 .st-accessories li strong{font-size:13px;overflow-wrap:anywhere}
 .st-accessories .st-none{color:var(--muted);padding:12px 0}
 .st-details .st-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+
+/* S10-T (Marc, 2026-12-21): Inventories view — each trader's best listings, inside the card, two rows at most
+   (8 per row on wide screens, 6 / 4 on narrower ones); the rest are counted under "+N more". */
+.market-inventories{grid-template-columns:repeat(auto-fill,minmax(min(100%,640px),1fr))}
+.trader-thumbs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.trader-tile{--rarity:#8a8a8a;display:grid;grid-template-rows:64px auto;gap:4px;padding:5px 5px 6px;border-radius:8px;min-width:0;cursor:pointer;
+ background:var(--surface-2);border:1px solid var(--hairline,var(--border));border-bottom:2px solid var(--rarity)}
+.trader-tile:hover{border-color:var(--rarity)}
+.trader-tile-img{display:grid;place-items:center;border-radius:6px;background:radial-gradient(100% 90% at 50% 100%,color-mix(in srgb,var(--rarity) 40%,transparent),transparent 75%)}
+.trader-tile-img img{max-width:100%;max-height:58px;object-fit:contain}
+.trader-tile-price{font-size:12px;font-weight:650;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trader-tile-price .est{display:none}
+.trader-more{display:block;margin:0 0 12px;padding:0;color:var(--accent);font-size:13px;font-weight:600;background:none;border:0;cursor:pointer}
+@media(max-width:1100px){.trader-thumbs{grid-template-columns:repeat(6,minmax(0,1fr))}.trader-tile:nth-child(n+13){display:none}}
+@media(max-width:620px){.trader-thumbs{grid-template-columns:repeat(4,minmax(0,1fr))}.trader-tile:nth-child(n+9){display:none}}

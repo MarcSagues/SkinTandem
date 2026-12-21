@@ -55,13 +55,15 @@ export function phasesOf(title:string):string[]{
 }
 /** What the "Skin I want" box shows for a skin and an optional phase: "★ M9 Bayonet | Doppler (Phase 2)". */
 export const skinLabel=(title:string,phase:string|null)=>phase?`${title} (${phase})`:title;
-export type SkinOption={key:string;title:string;phase:string|null;label:string;category:string};
+export type SkinOption={key:string;title:string;phase:string|null;label:string;category:string;icon?:string|null};
 /** S24-B: each Doppler / Gamma Doppler is offered once per phase (and once for any phase) in the search results. */
-export function skinOptions(catalog:readonly {catalog_key:string;title:string;category:string}[]):SkinOption[]{
+export function skinOptions(catalog:readonly {catalog_key:string;title:string;category:string;icons?:Record<string,string>|null}[]):SkinOption[]{
  return catalog.flatMap(x=>{
-  const phases=phasesOf(x.title);
-  const any={key:x.catalog_key,title:x.title,phase:null,label:phases.length?x.title+' (any phase)':x.title,category:x.category};
-  return [any,...phases.map(phase=>({key:x.catalog_key+'#'+phase,title:x.title,phase,label:skinLabel(x.title,phase),category:x.category}))];
+  const phases=phasesOf(x.title),icons=x.icons??{};
+  // S10-T: a phase shows its own Steam picture when one is known; the "any phase" row uses any of them.
+  const anyIcon=icons['']??Object.values(icons)[0]??null;
+  const any={key:x.catalog_key,title:x.title,phase:null,label:phases.length?x.title+' (any phase)':x.title,category:x.category,icon:anyIcon};
+  return [any,...phases.map(phase=>({key:x.catalog_key+'#'+phase,title:x.title,phase,label:skinLabel(x.title,phase),category:x.category,icon:icons[phase]??null}))];
  });
 }
 

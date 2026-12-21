@@ -9,7 +9,7 @@ import {type Target,type DraftPrefill,broadTargets,targetName,targetOf,sameTarge
 
 import {itemDetailText,type ItemDetails} from "../api-types";
 export type LFItem=ItemDetails & {id:string;owner_id:string;title:string;category:string;wear:string;phase:string|null;price_minor:number;tradable:boolean;listed:boolean;reserved?:boolean;float?:number|string|null;price_known?:boolean;catalog_key?:string;source?:string;sampled_at?:string;price_source?:string|null;price_observed_at?:string|null};
-type CatalogItem={catalog_key:string;title:string;category:string;phases?:string[];wears?:string[]};
+type CatalogItem={catalog_key:string;title:string;category:string;phases?:string[];wears?:string[];icons?:Record<string,string>|null};
 type Wear='FN'|'MW'|'FT'|'WW'|'BS';
 type Request={id:string;owner_id:string;target_kind:'any'|'category'|'skin';target_category:string|null;target_title:string|null;wear:Wear|null;phase:string|null;max_float:number|string;tolerance:number;active:boolean;offered_asset_ids:string[]};
 type CommunityRequest=Omit<Request,'offered_asset_ids'>&{owner_name:string;openRequest?:boolean;offeredAssets:LFItem[];canFulfill:boolean;fulfillAssetIds:string[];offerUnavailable?:boolean};
@@ -32,7 +32,13 @@ const maxByWear:Record<Wear,number>={FN:.07,MW:.15,FT:.38,WW:.45,BS:1};
 const minByWear:Record<Wear,number>={FN:0,MW:.07,FT:.15,WW:.38,BS:.45};
 const wearOf=(n:number):Wear=>n<.07?'FN':n<.15?'MW':n<.38?'FT':n<.45?'WW':'BS';
 const available=(x:LFItem)=>x.tradable&&!x.reserved;
-function Thumb({title,category,small=false}:{title:string;category?:string;small?:boolean}){
+// S10-T (Marc): every Doppler phase has its own picture. Without a known Steam icon for that phase, a colour swatch
+// stands in rather than another phase's picture.
+const PHASE_COLOURS:Record<string,string>={'Phase 1':'linear-gradient(135deg,#1b1b22,#7a2a5c)','Phase 2':'linear-gradient(135deg,#7a2a6a,#e05aa8)','Phase 3':'linear-gradient(135deg,#1f6b5a,#4aa0b8)','Phase 4':'linear-gradient(135deg,#1d3fa8,#6a8cff)',Ruby:'linear-gradient(135deg,#6a0d16,#e0243a)',Sapphire:'linear-gradient(135deg,#0b2c8c,#2f7bff)','Black Pearl':'linear-gradient(135deg,#120c1c,#5a3a7a)',Emerald:'linear-gradient(135deg,#0b5a2c,#2fd27a)'};
+function Thumb({title,category,small=false,icon,phase}:{title:string;category?:string;small?:boolean;icon?:string|null;phase?:string|null}){
+ const steam=icon&&/^[A-Za-z0-9_-]{1,2048}$/.test(icon)?`https://community.cloudflare.steamstatic.com/economy/image/${icon}/128fx128f`:null;
+ if(steam)return <div className={'lf-thumb'+(small?' lf-thumb-small':'')}><img alt="" src={steam} referrerPolicy="no-referrer" loading="lazy"/></div>;
+ if(phase)return <div className={'lf-thumb lf-thumb-phase'+(small?' lf-thumb-small':'')} style={{background:PHASE_COLOURS[phase]??'var(--surface-2)'}}><span aria-hidden="true">{phase.replace('Phase ','P').replace('Black Pearl','BP').replace('Sapphire','SA').replace('Emerald','EM').replace('Ruby','RU')}</span></div>;
  const names:[string,string][]=[['tiger tooth','tigertooth'],['butterfly knife | doppler','butterfly'],['m9 bayonet | doppler','m9'],['karambit | doppler','karambit'],['vice','vice'],['vulcan','vulcan'],['redline','redline'],['fire serpent','fireserpent'],['kill confirmed','killconfirmed'],['glock-18 | fade','fade'],['gungnir','gungnir'],['printstream','printstream'],['neo-noir','neonoir'],['asiimov','asiimov'],['blaze','blaze']];
  const img=names.find(([name])=>title.toLowerCase().includes(name))?.[1];
  return <div className={'lf-thumb'+(small?' lf-thumb-small':'')}>{img?<img alt="" src={'/assets/'+img+'.png'}/>:<span aria-hidden="true">{category==='knife'?'KNIFE':category==='glove'?'GLOVE':'ANY'}</span>}</div>;
@@ -70,7 +76,7 @@ function RequestForm({initial,inventory,catalog,api,onClose,onSave,busy}:{initia
    <div className="lf-field">
     <label htmlFor="lf-skin-search">Skin I want</label>
     <div><input id="lf-skin-search" autoComplete="off" type="search" placeholder="Search skin name…" value={query} onFocus={()=>setSuggestions(true)} onKeyDown={e=>{if(e.key==='Escape')setSuggestions(false)}} onChange={e=>{setQuery(e.target.value);setConfirmed(false);setSuggestions(true)}} aria-label="Search skin catalog"/>
-     {suggestions&&<div className="lf-autocomplete" aria-label="Skin suggestions">{options.length?options.map(x=><button type="button" className="lf-suggestion" key={x.key} onClick={()=>select({kind:'skin',title:x.title},x.phase)}><Thumb title={x.title} category={x.category} small/><span>{x.label}</span></button>):<div className="lf-empty-small">No skins found in the demo catalog.</div>}<button type="button" className="lf-autocomplete-close" onClick={()=>setSuggestions(false)}>Close suggestions</button></div>}
+     {suggestions&&<div className="lf-autocomplete" aria-label="Skin suggestions">{options.length?options.map(x=><button type="button" className="lf-suggestion" key={x.key} onClick={()=>select({kind:'skin',title:x.title},x.phase)}><Thumb title={x.title} category={x.category} small icon={x.icon} phase={x.phase}/><span>{x.label}</span></button>):<div className="lf-empty-small">No skins found in the demo catalog.</div>}<button type="button" className="lf-autocomplete-close" onClick={()=>setSuggestions(false)}>Close suggestions</button></div>}
     </div>
     <div className="lf-broad-options" aria-label="Flexible request targets">{broadTargets.map(x=>{const active=confirmed&&sameTarget(x.target,form.target);return <button type="button" key={x.label} className={'lf-chip'+(active?' lf-selected':'')} aria-pressed={active} onClick={()=>select(x.target)}>{x.label}</button>})}</div>
     {confirmed&&form.target.kind==='skin'&&<small>Selected: {skinLabel(form.target.title,form.phase)}</small>}

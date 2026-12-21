@@ -12,7 +12,8 @@ export const ReviseTradeInput = RevisionInput.extend({ expectedVersion:z.number(
 export const UnverifiedClosureInput = ExpectedVersion.extend({confirmedNoOpenOffer:z.literal(true)}).strict();
 export const LinkOfferInput = ExpectedVersion.extend({offerId:z.string().regex(/^[1-9][0-9]{0,19}$/)}).strict();
 export const MessageInput = z.object({body:z.string().trim().min(1).max(500)}).strict();
-export const ListingInput = z.object({assetId:Id,wants:z.discriminatedUnion('kind',[
+// S09-A: asking margin over the estimate and an optional maximum discount (advisory: offers are never blocked).
+export const ListingInput = z.object({assetId:Id,marginPct:z.number().min(-90).max(500).default(8),maxDiscountPct:z.number().min(0).max(95).nullable().default(null),wants:z.discriminatedUnion('kind',[
  z.object({kind:z.literal('open')}).strict(),
  z.object({kind:z.literal('category'),category:Category}).strict(),
  z.object({kind:z.literal('item'),title:z.string().trim().min(2).max(160)}).strict(),
@@ -32,7 +33,8 @@ export const RequestInput = z.object({target:z.discriminatedUnion('kind',[
  });
 export type CreateTradeDto=z.infer<typeof CreateTradeInput>;
 export type ReviseTradeDto=z.infer<typeof ReviseTradeInput>;
-export type ListingDto=z.infer<typeof ListingInput>;
+// Input type: marginPct and maxDiscountPct are optional (defaults 8 and none, S09-A).
+export type ListingDto=z.input<typeof ListingInput>;
 export type RequestDto=z.infer<typeof RequestInput>;
 
 // Moderation (0.5). Reports and disputes are claims for human review, never Steam evidence.

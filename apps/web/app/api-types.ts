@@ -18,7 +18,7 @@ export const itemDetailText=(item:ItemDetails & {wear?:string|null;title?:string
 export const safeInspectLink=(value:ItemDetails['inspect_link'])=>typeof value==='string'&&value.length<=4200&&/^steam:\/\/run\/730\/\/\+csgo_econ_action_preview%20(?:[0-9A-F]{2}){8,2048}$/.test(value)?value:null;
 export const metadataTooltip=(item:ItemDetails)=>[item.float_source?'Float: '+item.float_source:null,item.seed_source?'Pattern: '+item.seed_source:null,item.finish_source?'Finish: '+item.finish_source:null].filter(Boolean).join(' · ')||'Item details';
 export interface Item extends ItemDetails {
- price_state?:string|null;quote_listings?:number|null;
+ price_state?:string|null;quote_listings?:number|null;ask_margin_pct?:number|null;max_discount_pct?:number|null;
  id:string;owner_id:string;title:string;category:string;wear:string;phase:string|null;price_minor:number;tradable:boolean;listed:boolean;float:string|number|null;price_known?:boolean;icon_path?:string|null;sync_required?:boolean;
  source?:string;sampled_at?:string;price_source?:string|null;price_observed_at?:string|null;catalog_key?:string;reserved?:boolean;listing_id?:string|null;wanted_kind?:string|null;wanted_category?:string|null;wanted_title?:string|null;wanted_min_minor?:number|null;wanted_max_minor?:number|null;
 }

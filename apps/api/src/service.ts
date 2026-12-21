@@ -11,6 +11,37 @@ type Asset=Row & {stickers?:string[]|null;id:string;owner_id:string;title:string
 type Listing=Asset & {listing_id:string;wanted_kind:string;wanted_category:string|null;wanted_title:string|null;wanted_min_minor:number|null;wanted_max_minor:number|null;owner_name:string};
 const uuid=()=>randomUUID();
 const STEAM_SEEN_TEXT:Record<string,string>={ACTIVE:'waiting for a reply',NEEDS_CONFIRMATION:'awaiting mobile confirmation',ACCEPTED:'accepted',DECLINED:'declined',CANCELED:'canceled',COUNTERED:'countered',IN_ESCROW:'on hold',EXPIRED:'expired',INVALID:'no longer valid'};
+// S24-G: every skin a request wants: the first lives in requests, the others in request_targets (position order).
+type RequestIn=Omit<RequestDto,'alsoWant'>&{alsoWant?:RequestDto['alsoWant']};
+type Wanted={title:string;phase:string|null;wear:string|null;max_float:number};
+type Bundle={ownerId:string;ownerName:string;items:Listing[];valueMinor:number;deltaMinor:number;deltaPercentage:number;covered:number;wanted:number;complete:boolean;twoWayMatch:boolean};
+const ALSO_WANT=`(SELECT coalesce(jsonb_agg(jsonb_build_object('title',t.title,'phase',t.phase,'wear',t.wear,'maxFloat',t.max_float) ORDER BY t.position),'[]'::jsonb) FROM request_targets t WHERE t.request_id=r.id) AS also_want`;
+function wantedOf(r:Row):Wanted[]{
+ const extra=(Array.isArray(r.also_want)?r.also_want:[]) as {title:string;phase:string|null;wear:string|null;maxFloat:number|string}[];
+ if(r.target_kind!=='skin'||!extra.length)return [{title:String(r.target_title??''),phase:r.phase==null?null:String(r.phase),wear:r.wear==null?null:String(r.wear),max_float:Number(r.max_float)}];
+ return [{title:String(r.target_title),phase:r.phase==null?null:String(r.phase),wear:r.wear==null?null:String(r.wear),max_float:Number(r.max_float)},...extra.map(x=>({title:x.title,phase:x.phase,wear:x.wear,max_float:Number(x.maxFloat)}))];
+}
+const fits=(w:Wanted,x:{title:string;wear:string;phase:string|null;float:unknown})=>x.title.toLowerCase()===w.title.toLowerCase()&&(!w.wear||x.wear===w.wear)&&(!w.phase||x.phase===w.phase)&&(x.float==null?w.max_float===1:Number(x.float)<=w.max_float);
+/** One distinct item per wanted skin, in order (greedy), or undefined where none is left. */
+function pickDistinct<T extends {id:string}>(pools:T[][]):(T|undefined)[]{const used=new Set<string>();return pools.map(p=>{const x=p.find(y=>!used.has(y.id));if(x)used.add(x.id);return x})}
+/**
+ * Best set of distinct items, one per wanted skin where possible: most skins covered first, then the total closest to
+ * the target value (or the cheapest when there is no target). At most 6 candidates per skin are tried (≤ 6^5 sets).
+ */
+function bestBundle<T extends {id:string;price_minor:number}>(pools:T[][],target:number|null):(T|undefined)[]{
+ let best:(T|undefined)[]=pools.map(()=>undefined),bestKey=[-1,Infinity];
+ const walk=(k:number,acc:(T|undefined)[],used:Set<string>,covered:number,total:number)=>{
+  if(k===pools.length){const score=target==null?total:Math.abs(total-target);if(covered>bestKey[0]!||(covered===bestKey[0]&&score<bestKey[1]!)){best=[...acc];bestKey=[covered,score]}return}
+  let any=false;
+  for(const x of pools[k]!){if(used.has(x.id))continue;any=true;used.add(x.id);acc.push(x);walk(k+1,acc,used,covered+1,total+x.price_minor);acc.pop();used.delete(x.id)}
+  if(!any||pools[k]!.length===0){acc.push(undefined);walk(k+1,acc,used,covered,total);acc.pop()}
+ };
+ walk(0,[],new Set(),0,0);return best;
+}
+async function saveAlsoWant(q:SQL,requestId:string,also:{title:string;phase:string|null;wear:string|null;maxFloat:number}[]){
+ await q.query('DELETE FROM request_targets WHERE request_id=$1',[requestId]);
+ for(const [i,x] of also.entries())await q.query('INSERT INTO request_targets(request_id,position,title,phase,wear,max_float) VALUES($1,$2,$3,$4,$5,$6)',[requestId,i+1,x.title,x.phase,x.wear,x.maxFloat]);
+}
 const timestamp=(v:unknown)=>v?(v instanceof Date?v:new Date(String(v))).toISOString():null;
 // Stored snapshots survive outages for history and the owner. Never expose
 // cached Steam inventory as currently actionable after privacy changes,
@@ -164,24 +195,53 @@ export class MarketplaceService {
  })}
 
  private async validateRequestAssets(q:SQL,actor:string,ids:string[]){if(!ids.length)return;await this.assets(q,actor,ids);if((await q.query('SELECT asset_id FROM trade_reservations WHERE asset_id=ANY($1::text[])',[ids])).length)fail(409,'ASSET_RESERVED','An offered request item is already reserved');}
- async createRequest(actor:string,dto:RequestDto){return this.db.transaction(async q=>{
+ async createRequest(actor:string,dto:RequestIn){return this.db.transaction(async q=>{
   await assertCanTrade(q,actor);await assertTradeReady(q,actor);
   await this.validateRequestAssets(q,actor,dto.offeredAssetIds);const id=uuid(),t=dto.target;
   const [request]=await q.query('INSERT INTO requests(id,owner_id,target_kind,target_category,target_title,wear,phase,max_float,tolerance) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *',[id,actor,t.kind,t.kind==='category'?t.category:null,t.kind==='skin'?t.title:null,dto.wear,dto.phase,dto.maxFloat,dto.tolerance]);
-  for(const a of dto.offeredAssetIds)await q.query('INSERT INTO request_assets(request_id,asset_id) VALUES($1,$2)',[id,a]);return {...request,offeredAssetIds:dto.offeredAssetIds};
+  for(const a of dto.offeredAssetIds)await q.query('INSERT INTO request_assets(request_id,asset_id) VALUES($1,$2)',[id,a]);await saveAlsoWant(q,id,dto.alsoWant??[]);return {...request,offeredAssetIds:dto.offeredAssetIds,also_want:dto.alsoWant??[]};
  })}
- async requests(actor:string){return this.db.query('SELECT r.*, ARRAY(SELECT asset_id FROM request_assets WHERE request_id=r.id ORDER BY asset_id) AS offered_asset_ids FROM requests r WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 100',[actor])}
+ async requests(actor:string){return this.db.query('SELECT r.*, ARRAY(SELECT asset_id FROM request_assets WHERE request_id=r.id ORDER BY asset_id) AS offered_asset_ids,'+ALSO_WANT+' FROM requests r WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 100',[actor])}
  async community(actor:string){
   const mine=await this.db.query<Asset>(`SELECT i.* FROM valued_inventory_items i WHERE owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id)`,[actor]);
-  const requests=await this.db.query(`SELECT r.*,u.display_name AS owner_name,(SELECT count(*)::int FROM request_assets a WHERE a.request_id=r.id) AS offered_count FROM requests r JOIN users u ON u.id=r.owner_id WHERE r.active AND r.owner_id<>$1 AND NOT ${RESTRICTED_NOW('r.owner_id')} ORDER BY r.created_at DESC LIMIT 100`,[actor]);
-  return Promise.all(requests.map(async r=>{const offered=await this.db.query<Asset>(`SELECT i.* FROM request_assets a JOIN valued_inventory_items i ON i.id=a.asset_id WHERE a.request_id=$1 AND i.owner_id=$2 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id)`,[r.id,r.owner_id]);const fulfill=mine.filter(x=>(!r.target_category||x.category===r.target_category)&&(!r.target_title||x.title.toLowerCase()===String(r.target_title).toLowerCase())&&(!r.wear||x.wear===r.wear)&&(!r.phase||x.phase===r.phase)&&(x.float===null?Number(r.max_float)===1:Number(x.float)<=Number(r.max_float)));return {...r,offeredAssets:offered,canFulfill:fulfill.length>0&&offered.length===Number(r.offered_count),openRequest:Number(r.offered_count)===0,offerUnavailable:offered.length!==Number(r.offered_count),fulfillAssetIds:fulfill.map(x=>x.id)}}));
+  const requests=await this.db.query(`SELECT r.*,u.display_name AS owner_name,(SELECT count(*)::int FROM request_assets a WHERE a.request_id=r.id) AS offered_count,${ALSO_WANT} FROM requests r JOIN users u ON u.id=r.owner_id WHERE r.active AND r.owner_id<>$1 AND NOT ${RESTRICTED_NOW('r.owner_id')} ORDER BY r.created_at DESC LIMIT 100`,[actor]);
+  return Promise.all(requests.map(async r=>{const offered=await this.db.query<Asset>(`SELECT i.* FROM request_assets a JOIN valued_inventory_items i ON i.id=a.asset_id WHERE a.request_id=$1 AND i.owner_id=$2 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id)`,[r.id,r.owner_id]);const wanted=wantedOf(r);
+   // S24-G: with several wanted skins, you can fulfil it only with one distinct item for each (fulfillAssetIds = that set).
+   if(wanted.length>1){const pick=pickDistinct(wanted.map(w=>mine.filter(x=>fits(w,x)).sort((a,b)=>b.price_minor-a.price_minor)));const have=pick.filter(Boolean).length;
+    return {...r,offeredAssets:offered,canFulfill:have===wanted.length&&offered.length===Number(r.offered_count),openRequest:Number(r.offered_count)===0,offerUnavailable:offered.length!==Number(r.offered_count),fulfillAssetIds:have===wanted.length?pick.map(x=>x!.id):[],fulfillAll:true,fulfilledCount:have,wantedCount:wanted.length}}
+   const fulfill=mine.filter(x=>(!r.target_category||x.category===r.target_category)&&(!r.target_title||x.title.toLowerCase()===String(r.target_title).toLowerCase())&&(!r.wear||x.wear===r.wear)&&(!r.phase||x.phase===r.phase)&&(x.float===null?Number(r.max_float)===1:Number(x.float)<=Number(r.max_float)));return {...r,offeredAssets:offered,canFulfill:fulfill.length>0&&offered.length===Number(r.offered_count),openRequest:Number(r.offered_count)===0,offerUnavailable:offered.length!==Number(r.offered_count),fulfillAssetIds:fulfill.map(x=>x.id)}}));
  }
- async editRequest(actor:string,id:string,dto:RequestDto){return this.db.transaction(async q=>{await assertCanTrade(q,actor);await assertTradeReady(q,actor);const locked=await q.query('SELECT id FROM requests WHERE id=$1 AND owner_id=$2 FOR UPDATE',[id,actor]);if(!locked.length)fail(404,'NOT_FOUND','Request not found');await this.validateRequestAssets(q,actor,dto.offeredAssetIds);const t=dto.target;const [request]=await q.query('UPDATE requests SET target_kind=$1,target_category=$2,target_title=$3,wear=$4,phase=$5,max_float=$6,tolerance=$7 WHERE id=$8 AND owner_id=$9 RETURNING *',[t.kind,t.kind==='category'?t.category:null,t.kind==='skin'?t.title:null,dto.wear,dto.phase,dto.maxFloat,dto.tolerance,id,actor]);await q.query('DELETE FROM request_assets WHERE request_id=$1',[id]);for(const a of dto.offeredAssetIds)await q.query('INSERT INTO request_assets(request_id,asset_id) VALUES($1,$2)',[id,a]);return {...request,offeredAssetIds:dto.offeredAssetIds}})}
+ async editRequest(actor:string,id:string,dto:RequestIn){return this.db.transaction(async q=>{await assertCanTrade(q,actor);await assertTradeReady(q,actor);const locked=await q.query('SELECT id FROM requests WHERE id=$1 AND owner_id=$2 FOR UPDATE',[id,actor]);if(!locked.length)fail(404,'NOT_FOUND','Request not found');await this.validateRequestAssets(q,actor,dto.offeredAssetIds);const t=dto.target;const [request]=await q.query('UPDATE requests SET target_kind=$1,target_category=$2,target_title=$3,wear=$4,phase=$5,max_float=$6,tolerance=$7 WHERE id=$8 AND owner_id=$9 RETURNING *',[t.kind,t.kind==='category'?t.category:null,t.kind==='skin'?t.title:null,dto.wear,dto.phase,dto.maxFloat,dto.tolerance,id,actor]);await q.query('DELETE FROM request_assets WHERE request_id=$1',[id]);for(const a of dto.offeredAssetIds)await q.query('INSERT INTO request_assets(request_id,asset_id) VALUES($1,$2)',[id,a]);await saveAlsoWant(q,id,dto.alsoWant??[]);return {...request,offeredAssetIds:dto.offeredAssetIds,also_want:dto.alsoWant??[]}})}
  async setRequestActive(actor:string,id:string,active:boolean){if(active){await assertCanTrade(this.db,actor);await assertTradeReady(this.db,actor);}const [row]=await this.db.query('UPDATE requests SET active=$1 WHERE id=$2 AND owner_id=$3 RETURNING *',[active,id,actor]);if(!row)fail(404,'NOT_FOUND','Request not found');return row}
+ /**
+  * S24-G: a request that wants several skins is matched against traders, not single listings. For each trader the
+  * best set of distinct listings covering every wanted skin is chosen (closest total to the offered value, or the
+  * cheapest when nothing is offered). Traders who have only some of them are near matches.
+  */
+ private async bundleMatches(actor:string,r:Row,wanted:Wanted[],offered:Asset[],value:number,open:boolean,offerUnavailable:boolean){
+  const base={offeredValueMinor:value,openRequest:open,matches:[],nearMatches:[],offerUnavailable,valuationUnavailable:false,bundles:[] as Bundle[],nearBundles:[] as Bundle[]};
+  if(!r.active||offerUnavailable)return base;
+  if(!open&&(offered.some(a=>a.price_known===false)||!value))return {...base,valuationUnavailable:true};
+  const pools=await Promise.all(wanted.map(w=>this.db.query<Listing>(MARKET_SELECT+` ${open?'':'AND i.price_known'} AND i.owner_id<>$1 AND lower(i.title)=lower($2) AND ($3::text IS NULL OR i.wear=$3) AND ($4::text IS NULL OR i.phase=$4) AND (i.float<=$5 OR (i.float IS NULL AND $5=1)) ORDER BY i.price_minor,i.id LIMIT 300`,[actor,w.title,w.wear,w.phase,w.max_float])));
+  const owners=new Map<string,Listing[][]>();
+  pools.forEach((pool,k)=>{for(const x of pool){const o=String(x.owner_id);if(!owners.has(o))owners.set(o,wanted.map(()=>[]));owners.get(o)![k]!.push(x)}});
+  const bundles:Bundle[]=[];
+  for(const per of owners.values()){
+   const choice=bestBundle(per.map(c=>c.slice(0,6)),open?null:value);
+   const items=choice.filter((x):x is Listing=>!!x);if(!items.length)continue;
+   const total=items.reduce((n,x)=>n+x.price_minor,0),delta=total-value;
+   bundles.push({ownerId:String(items[0]!.owner_id),ownerName:String((items[0] as {owner_name?:string}).owner_name??''),items,valueMinor:total,deltaMinor:open?0:delta,deltaPercentage:open||!value?0:delta*100/value,covered:items.length,wanted:wanted.length,complete:items.length===wanted.length,twoWayMatch:!open&&items.every(x=>includeWants(x,offered))});
+  }
+  const fitsValue=(b:Bundle)=>open||Math.abs(b.deltaMinor)*100<=value*Number(r.tolerance);
+  const order=(a:Bundle,b:Bundle)=>b.covered-a.covered||Math.abs(a.deltaMinor)-Math.abs(b.deltaMinor)||a.valueMinor-b.valueMinor;
+  return {...base,bundles:bundles.filter(b=>b.complete&&fitsValue(b)).sort(order).slice(0,30),nearBundles:bundles.filter(b=>!(b.complete&&fitsValue(b))).sort(order).slice(0,10)};
+ }
  async matches(actor:string,id:string){
-  const [r]=await this.db.query('SELECT * FROM requests WHERE id=$1 AND owner_id=$2',[id,actor]);if(!r)fail(404,'NOT_FOUND','Request not found');
+  const [r]=await this.db.query(`SELECT r.*,${ALSO_WANT} FROM requests r WHERE id=$1 AND owner_id=$2`,[id,actor]);if(!r)fail(404,'NOT_FOUND','Request not found');
   const offered=await this.db.query<Asset>(`SELECT i.* FROM request_assets a JOIN valued_inventory_items i ON i.id=a.asset_id WHERE a.request_id=$1 AND i.owner_id=$2 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id)`,[id,actor]);
   const value=offered.reduce((n,x)=>n+x.price_minor,0);const [count]=await this.db.query('SELECT count(*)::int AS count FROM request_assets WHERE request_id=$1',[id]);const offerUnavailable=offered.length!==Number(count?.count);
+  const wanted=wantedOf(r);
+  if(wanted.length>1)return this.bundleMatches(actor,r,wanted,offered,value,!Number(count?.count),offerUnavailable);
   // S24-C: nothing offered: every listing of the wanted skin is a match; the other side proposes what it wants in return.
   if(!Number(count?.count)){
    if(!r.active)return {matches:[],nearMatches:[],offeredValueMinor:0,openRequest:true,offerUnavailable:false};

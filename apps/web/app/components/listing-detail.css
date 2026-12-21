@@ -54,3 +54,12 @@
 @media(max-width:760px){.ld-back{padding:0;place-items:stretch}.ld-box{grid-template-columns:1fr;max-height:100dvh;border-radius:0;padding:12px}.ld-info{grid-row:auto}.ld-stage{min-height:240px}.ld-stage-image{padding:12px 48px 18px}.ld-viewer{padding:0}.ld-viewer-box{height:100dvh;border-radius:0}.ld-viewer-box footer span:last-child{display:none}}
 .ld-price .est{font-size:13px;font-weight:500;color:var(--muted);margin-left:5px}
 @media(max-width:760px){.ld-main{order:-1}.ld-title h2{font-size:19px}.ld-price strong{font-size:24px}}
+/* S10-U: the viewer is shared by the card magnifier and the listing sheet; accessories under the image. */
+.ld-viewer-box{grid-template-rows:auto 1fr auto auto}
+.ld-viewer-actions{display:flex;align-items:center;gap:10px;margin-left:auto}
+.ld-viewer-actions button{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit}
+.ld-viewer-box header .ld-viewer-actions .btn{margin-left:0}
+.ld-viewer-parts{list-style:none;margin:0;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;border-top:1px solid var(--hairline,var(--border))}
+.ld-viewer-parts li{display:flex;align-items:center;gap:8px;min-width:0}
+.ld-viewer-parts .st-decal{width:40px;height:40px}
+.ld-viewer-parts strong{display:block;font-size:13px}.ld-viewer-parts small{display:block;color:var(--muted);font-size:12px}

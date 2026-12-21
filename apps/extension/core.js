@@ -49,5 +49,37 @@
     try { var id = String(JSON.parse(responseText).tradeofferid); return ASSET.test(id) ? id : null; } catch (e) { return null; }
   }
 
-  root.SkinTandemCore = { VERSION: VERSION, ALLOWED_ORIGINS: ALLOWED_ORIGINS, MAX_ITEMS: MAX_ITEMS, parseHandoff: parseHandoff, returnUrl: returnUrl, offerNote: offerNote, offerIdFrom: offerIdFrom };
+  // ── Phase 3 (S16-B): what Steam's own trade offers page shows for an offer ──
+  var STATES = ['ACTIVE', 'NEEDS_CONFIRMATION', 'ACCEPTED', 'DECLINED', 'CANCELED', 'COUNTERED', 'IN_ESCROW', 'EXPIRED', 'INVALID'];
+  // Banner text in English and Spanish (Steam's language follows the account). Unknown text → null (not reported).
+  var BANNERS = [
+    ['NEEDS_CONFIRMATION', /mobile confirmation|confirmaci[oó]n (m[oó]vil|en el m[oó]vil)|awaiting (email|mobile)/i],
+    ['ACCEPTED', /trade accepted|intercambio aceptado|oferta aceptada/i],
+    ['DECLINED', /trade declined|declined|intercambio rechazado|rechazad/i],
+    ['CANCELED', /cancel(l)?ed|cancelad/i],
+    ['COUNTERED', /counter ?offer|contraoferta/i],
+    ['IN_ESCROW', /on hold|in escrow|en espera|retenid/i],
+    ['EXPIRED', /expired|caducad|expirad/i],
+    ['INVALID', /no longer available|invalid|ya no (est[aá]n|est[aá]) disponible|no v[aá]lid/i],
+  ];
+  /** State of one offer card: an active card without a banner is ACTIVE; Steam's "accepted" class wins over text. */
+  function classifyOffer(card) {
+    var cls = ' ' + String(card.bannerClass || '') + ' ';
+    if (/ accepted /.test(cls)) return 'ACCEPTED';
+    var text = String(card.bannerText || '').trim();
+    if (text) { for (var i = 0; i < BANNERS.length; i++) if (BANNERS[i][1].test(text)) return BANNERS[i][0]; return null; }
+    return card.active ? 'ACTIVE' : null;
+  }
+  /** The trade code SkinTandem writes into the offer message (phase 1). */
+  function codeIn(text) { var m = /SkinTandem trade (ST-[A-Z0-9]{8})\b/.exec(String(text || '')); return m ? m[1] : null; }
+  /** Pending sightings waiting for SkinTandem: one per offer, newest wins, at most 50. */
+  function mergePending(list, item) {
+    if (!item || !CODE.test(item.code) || !ASSET.test(item.offerId) || STATES.indexOf(item.state) < 0 || isNaN(Date.parse(item.seenAt))) return list.slice(0, MAX_ITEMS);
+    var out = (Array.isArray(list) ? list : []).filter(function (x) { return x && x.offerId !== item.offerId; });
+    out.push({ code: item.code, offerId: item.offerId, state: item.state, seenAt: item.seenAt });
+    return out.slice(-MAX_ITEMS);
+  }
+  function sameItem(a, b) { return a.code === b.code && a.offerId === b.offerId && a.state === b.state && a.seenAt === b.seenAt; }
+
+  root.SkinTandemCore = { VERSION: VERSION, ALLOWED_ORIGINS: ALLOWED_ORIGINS, MAX_ITEMS: MAX_ITEMS, STATES: STATES, parseHandoff: parseHandoff, returnUrl: returnUrl, offerNote: offerNote, offerIdFrom: offerIdFrom, classifyOffer: classifyOffer, codeIn: codeIn, mergePending: mergePending, sameItem: sameItem };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

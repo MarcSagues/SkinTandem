@@ -2,8 +2,9 @@
   "manifest_version": 3,
   "name": "SkinTandem Helper",
   "short_name": "SkinTandem",
-  "version": "0.1.0",
-  "description": "Optional. Pre-selects the items agreed on SkinTandem in Steam's trade offer window and passes the offer number back. You always press Send yourself.",
+  "version": "0.2.0",
+  "description": "Optional. Pre-selects the items agreed on SkinTandem in Steam's trade offer window, passes the offer number back and tells SkinTandem what Steam shows for it. You always press Send yourself.",
+  "permissions": ["storage"],
   "minimum_chrome_version": "111",
   "icons": { "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
   "content_scripts": [
@@ -16,6 +17,11 @@
     {
       "matches": ["https://steamcommunity.com/tradeoffer/new/*"],
       "js": ["core.js", "steam.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://steamcommunity.com/id/*/tradeoffers*", "https://steamcommunity.com/profiles/*/tradeoffers*"],
+      "js": ["core.js", "offers.js"],
       "run_at": "document_idle"
     },
     {

@@ -10,6 +10,7 @@ import { fuzzyMatches, marketHaystack, weaponOf, specialOf, skinKey } from './ma
 type Asset=Row & {stickers?:string[]|null;id:string;owner_id:string;title:string;category:string;wear:string;phase:string|null;price_minor:number;tradable:boolean;listed:boolean;float:string|number|null;paint_seed?:number|null;paint_index?:number|null;inspect_link?:string|null;float_source?:string|null;seed_source?:string|null;finish_source?:string|null};
 type Listing=Asset & {listing_id:string;wanted_kind:string;wanted_category:string|null;wanted_title:string|null;wanted_min_minor:number|null;wanted_max_minor:number|null;owner_name:string};
 const uuid=()=>randomUUID();
+const STEAM_SEEN_TEXT:Record<string,string>={ACTIVE:'waiting for a reply',NEEDS_CONFIRMATION:'awaiting mobile confirmation',ACCEPTED:'accepted',DECLINED:'declined',CANCELED:'canceled',COUNTERED:'countered',IN_ESCROW:'on hold',EXPIRED:'expired',INVALID:'no longer valid'};
 const timestamp=(v:unknown)=>v?(v instanceof Date?v:new Date(String(v))).toISOString():null;
 // Stored snapshots survive outages for history and the owner. Never expose
 // cached Steam inventory as currently actionable after privacy changes,
@@ -235,11 +236,41 @@ export class MarketplaceService {
  })}
  async listTrades(actor:string){return this.db.query(`SELECT t.*, rev.proposer_id, u.display_name AS counterparty_name,
  (SELECT count(*)::int FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='offered') AS offered_count,
+ (SELECT jsonb_build_object('state',o.state,'observerId',o.observer_id,'offerId',o.steam_offer_id,'seenAt',o.seen_at) FROM steam_offer_observations o WHERE o.trade_id=t.id ORDER BY o.seen_at DESC,o.observer_id LIMIT 1) AS steam_seen,
  (SELECT count(*)::int FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='requested') AS requested_count,
  (SELECT CASE WHEN bool_or(a.snapshot_price_minor<=0) THEN NULL ELSE COALESCE(sum(a.snapshot_price_minor),0)::text END FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='offered') AS offered_minor,
  (SELECT CASE WHEN bool_or(a.snapshot_price_minor<=0) THEN NULL ELSE COALESCE(sum(a.snapshot_price_minor),0)::text END FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='requested') AS requested_minor,
  CASE WHEN t.status IN ('SENT','COUNTERED') THEN CASE WHEN rev.proposer_id=$1 THEN 'Waiting' ELSE 'Action needed' END WHEN t.closure_requested_by IS NOT NULL THEN CASE WHEN t.closure_requested_by<>$1 OR now()>=t.closure_requested_at+interval '48 hours' THEN 'Action needed' ELSE 'Waiting' END WHEN t.status IN ('AGREED','PENDING_ON_STEAM','TRADE_PROTECTION','MISMATCH') THEN 'On Steam' ELSE 'Completed' END AS tab FROM trades t JOIN trade_revisions rev ON rev.trade_id=t.id AND rev.revision=t.current_revision JOIN users u ON u.id=CASE WHEN t.initiator_id=$1 THEN t.recipient_id ELSE t.initiator_id END WHERE t.initiator_id=$1 OR t.recipient_id=$1 ORDER BY t.updated_at DESC LIMIT 100`,[actor])}
- async detail(actor:string,id:string){const t=await this.load(this.db,id,actor),history=await this.db.query('SELECT r.revision,r.proposer_id,a.side,a.asset_id,a.snapshot_title,a.snapshot_owner_id,a.snapshot_price_minor,a.snapshot_price_source,a.snapshot_price_observed_at,a.snapshot_wear,a.snapshot_float,a.snapshot_phase,a.snapshot_paint_seed,a.snapshot_paint_index,a.snapshot_float_source,a.snapshot_seed_source,a.snapshot_finish_source,a.snapshot_stickers,a.snapshot_attachments FROM trade_revisions r JOIN revision_assets a ON a.trade_id=r.trade_id AND a.revision=r.revision WHERE r.trade_id=$1 ORDER BY r.revision,a.side,a.asset_id',[id]),events=await this.db.query('SELECT id,actor_id,status,kind,created_at,payload FROM trade_events WHERE trade_id=$1 ORDER BY created_at,id',[id]);return {...t,history,events,verificationAvailable:false,closureCanFinishNow:Boolean(t.closureRequest&&(t.closureRequest.requestedBy!==actor||(await this.db.query<{ready:boolean}>("SELECT now() >= $1::timestamptz AS ready",[t.closureRequest.canFinishAt]))[0]?.ready))}}
+ async detail(actor:string,id:string){const t=await this.load(this.db,id,actor),history=await this.db.query('SELECT r.revision,r.proposer_id,a.side,a.asset_id,a.snapshot_title,a.snapshot_owner_id,a.snapshot_price_minor,a.snapshot_price_source,a.snapshot_price_observed_at,a.snapshot_wear,a.snapshot_float,a.snapshot_phase,a.snapshot_paint_seed,a.snapshot_paint_index,a.snapshot_float_source,a.snapshot_seed_source,a.snapshot_finish_source,a.snapshot_stickers,a.snapshot_attachments FROM trade_revisions r JOIN revision_assets a ON a.trade_id=r.trade_id AND a.revision=r.revision WHERE r.trade_id=$1 ORDER BY r.revision,a.side,a.asset_id',[id]),events=await this.db.query('SELECT id,actor_id,status,kind,created_at,payload FROM trade_events WHERE trade_id=$1 ORDER BY created_at,id',[id]);const steamObservations=(await this.db.query('SELECT observer_id,steam_offer_id,state,seen_at FROM steam_offer_observations WHERE trade_id=$1 ORDER BY seen_at DESC,observer_id',[id])).map(o=>({observerId:String(o.observer_id),offerId:String(o.steam_offer_id),state:String(o.state),seenAt:timestamp(o.seen_at)!}));return {...t,history,events,steamObservations,verificationAvailable:false,closureCanFinishNow:Boolean(t.closureRequest&&(t.closureRequest.requestedBy!==actor||(await this.db.query<{ready:boolean}>("SELECT now() >= $1::timestamptz AS ready",[t.closureRequest.canFinishAt]))[0]?.ready))}}
+ /**
+  * S16-B (ADR-014 phase 3): sightings of a trade's Steam offer on the user's own Steam trade offers page, relayed by
+  * the optional extension. Matched by trade code among the actor's own trades; recorded as a participant observation.
+  * It never changes the trade status, never counts as Steam evidence and never affects reputation.
+  */
+ async observeSteam(actor:string,items:{code:string;offerId:string;state:string;seenAt:string}[]){
+  const accepted:{code:string;offerId:string;state:string}[]=[],ignored:{code:string;offerId:string;state:string;reason:string}[]=[];
+  for(const it of items){
+   const key={code:it.code,offerId:it.offerId,state:it.state},seen=Date.parse(it.seenAt);
+   if(!(seen<=Date.now()+60_000&&seen>=Date.now()-30*86_400_000)){ignored.push({...key,reason:'OUT_OF_RANGE'});continue}
+   const rows=await this.db.query<{id:string}>(`SELECT id FROM trades WHERE (initiator_id=$1 OR recipient_id=$1)
+     AND status IN ('AGREED','PENDING_ON_STEAM','TRADE_PROTECTION','MISMATCH','CLOSED_UNVERIFIED')
+     AND 'ST-'||left(upper(regexp_replace(id,'[^A-Za-z0-9]','','g'))||'00000000',8)=$2`,[actor,it.code]);
+   if(rows.length!==1){ignored.push({...key,reason:rows.length?'AMBIGUOUS':'UNKNOWN_TRADE'});continue}
+   const reason=await this.db.transaction(async q=>{
+    const t=await this.load(q,String(rows[0]!.id),actor,true);
+    if(t.steamOfferId&&t.steamOfferId!==it.offerId)return 'OTHER_OFFER';
+    const [prev]=await q.query('SELECT steam_offer_id,state,seen_at FROM steam_offer_observations WHERE trade_id=$1 AND observer_id=$2',[t.id,actor]);
+    if(prev&&Date.parse(timestamp(prev.seen_at)!)>=seen)return null;
+    await q.query(`INSERT INTO steam_offer_observations(trade_id,observer_id,steam_offer_id,state,seen_at) VALUES($1,$2,$3,$4,$5)
+      ON CONFLICT (trade_id,observer_id) DO UPDATE SET steam_offer_id=EXCLUDED.steam_offer_id,state=EXCLUDED.state,seen_at=EXCLUDED.seen_at,received_at=now()`,[t.id,actor,it.offerId,it.state,new Date(seen).toISOString()]);
+    if(!prev||prev.state!==it.state||String(prev.steam_offer_id)!==it.offerId)
+     await this.event(q,t,actor,'STEAM_SEEN_'+it.state,`Steam offer seen as ${STEAM_SEEN_TEXT[it.state]??it.state.toLowerCase()} by a participant's browser — not verified`,{steamOfferId:it.offerId,source:'EXTENSION'});
+    return null;
+   });
+   if(reason)ignored.push({...key,reason});else accepted.push(key);
+  }
+  return {accepted,ignored};
+ }
  async change(actor:string,id:string,kind:'revise'|'accept'|'decline'|'withdraw'|'link',expectedVersion:number,extra?:ReviseTradeDto|string){return this.db.transaction(async q=>{
   await this.lockTradeWrites(q);
   const old=await this.load(q,id,actor,true);let t:Trade;

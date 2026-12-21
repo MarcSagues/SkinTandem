@@ -1,0 +1,16 @@
+/* S16-B: trade progress bar (trade room) and next-step line (Trades list). */
+.trade-progress{border:1px solid var(--hairline,var(--border));border-radius:10px;background:var(--surface);padding:12px 14px;margin:0 0 12px}
+.tp-next{margin:0 0 10px;font-weight:650;display:flex;align-items:center;gap:8px}
+.tp-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+.tp-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.tp-step{display:flex;gap:8px;align-items:flex-start;min-width:0;padding-top:8px;border-top:3px solid var(--surface-3,var(--border))}
+.tp-step strong{display:block;font-size:13px}
+.tp-step small{display:block;color:var(--muted);font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.tp-mark{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;background:var(--surface-2);color:var(--muted);border:1px solid var(--hairline,var(--border))}
+.tp-step.done{border-top-color:var(--green,#5fb35f)}.tp-step.done .tp-mark{background:var(--green,#5fb35f);color:#111;border-color:transparent}
+.tp-step.current{border-top-color:var(--accent)}.tp-step.current .tp-mark{background:var(--accent);color:var(--accent-text,#111);border-color:transparent}
+.tp-step.failed{border-top-color:var(--red,#e06c5c)}.tp-step.failed .tp-mark{background:var(--red,#e06c5c);color:#111;border-color:transparent}
+.tp-step.todo strong{color:var(--muted)}
+.trade-list-status .tp-line{display:block;max-width:240px;color:var(--muted);font-size:12px;line-height:1.35}
+@media(max-width:900px){.tp-steps{grid-template-columns:1fr}.tp-step{border-top:0;border-left:3px solid var(--surface-3,var(--border));padding:0 0 0 8px}
+ .tp-step.done{border-left-color:var(--green,#5fb35f)}.tp-step.current{border-left-color:var(--accent)}.tp-step.failed{border-left-color:var(--red,#e06c5c)}}

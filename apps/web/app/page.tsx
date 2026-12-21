@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import Settings from './components/Settings';
 import ExtensionPage from './components/ExtensionPage';
+import {useExtensionSync,type SteamSightingItem} from './extension';
 import UserMenu from './components/UserMenu';
 import {applyAppearance,loadAppearance} from './themes';
 import {friendlyError,precheckMessage} from './trade-view';
@@ -35,6 +36,9 @@ function Workspace({session,onActor,onLogout,authBusy,onInvalid}:{session:Sessio
  const tabs:Tab[]=me?.is_moderator?[...baseTabs,'Moderation']:baseTabs;
  const api:Api=useCallback(async<T,>(path:string,method='GET',body?:unknown):Promise<T>=>{const res=await fetch(apiBase()+path,{method,credentials:'include',headers:{'content-type':'application/json','x-csrf-token':session.csrfToken},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});const d=await res.json();if(!res.ok){if(res.status===401||d.error==='CSRF_INVALID')onInvalid(session.csrfToken);throw Error(friendlyError(d.error,d.message))}return d as T},[session.csrfToken,onInvalid]);
  const refresh=useCallback(async()=>{try{const [i,t,n,who]=await Promise.all([api<Item[]>('/me/inventory'),api<TradeSummary[]>('/trades'),api<Notification[]>('/notifications'),api<Me>('/me')]);rememberName(who.id,who.display_name);t.forEach(x=>rememberName(x.initiator_id===actor?x.recipient_id:x.initiator_id,x.counterparty_name));setReloadKey(k=>k+1);setInventory(i);setTrades(t);setNotifications(n);setMe(who);setError('')}catch(e){setError(e instanceof Error?e.message:'API unavailable')}finally{setLoading(false)}},[api]);
+ // S16-B: Steam offer states noted by the optional extension, recorded with this session.
+ const postSightings=useCallback((items:SteamSightingItem[])=>api<{accepted:unknown[]}>('/me/steam-observations','POST',{items}),[api]);
+ useExtensionSync(postSightings,!!me,refresh);
  useEffect(()=>{void refresh();const t=setInterval(()=>{if(!document.hidden)void refresh()},8000);return()=>clearInterval(t)},[refresh]);
  // S10-O: the screen follows the URL. go() pushes a history entry; Back/Forward (popstate) re-apply the URL.
  const applyRoute=useCallback((r:Route)=>{setTab(r.tab);setProfile(r.profile??null);setRoom(r.trade?{kind:'trade',id:r.trade}:null);setNewRequest(false);setShowNotes(false)},[]);

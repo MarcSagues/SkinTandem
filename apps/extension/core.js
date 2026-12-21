@@ -35,7 +35,7 @@
     if (typeof d.code !== 'string' || !CODE.test(d.code)) return null;
     if (ALLOWED_ORIGINS.indexOf(d.origin) < 0) return null;
     var give = assets(d.give), receive = assets(d.receive);
-    if (!give || !receive || give.length + receive.length === 0) return null;
+    if (!give || !receive || !give.length || !receive.length) return null; // an agreed trade always has both sides
     return { v: VERSION, trade: d.trade, code: d.code, origin: d.origin, give: give, receive: receive };
   }
   /** Where "Report it to SkinTandem" goes: the trade room, with the offer number in a fragment the site pre-fills. */
@@ -47,6 +47,34 @@
   /** Steam answers /tradeoffer/new/send with JSON carrying `tradeofferid`. Only that number is kept. */
   function offerIdFrom(responseText) {
     try { var id = String(JSON.parse(responseText).tradeofferid); return ASSET.test(id) ? id : null; } catch (e) { return null; }
+  }
+
+  // ── S15-C: only links the user pressed on SkinTandem ──
+  // Anyone can write a Steam link with a #skintandem fragment, so the fragment alone proves nothing. web.js records a
+  // digest of the exact link (recipient, token and items) when the user presses it on SkinTandem; steam.js accepts only
+  // a recorded, recent one. A digest, so the recipient's private trade token is never stored.
+  var HANDOFF_TTL_MS = 30 * 60 * 1000, MAX_HANDOFFS = 10;
+  function normalLink(href) {
+    var u;
+    try { u = new URL(String(href)); } catch (e) { return null; }
+    if (u.origin !== 'https://steamcommunity.com' || !/^\/tradeoffer\/new\/?$/.test(u.pathname) || u.username || u.password) return null;
+    var partner = u.searchParams.getAll('partner'), token = u.searchParams.getAll('token');
+    if (partner.length !== 1 || token.length !== 1 || !parseHandoff(u.hash)) return null;
+    return partner[0] + '\n' + token[0] + '\n' + u.hash;
+  }
+  async function linkDigest(href) {
+    var text = normalLink(href);
+    if (!text) return null;
+    var d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('skintandem-handoff-v1\n' + text));
+    return Array.from(new Uint8Array(d)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+  function rememberHandoff(list, digest, now) {
+    var out = (Array.isArray(list) ? list : []).filter(function (x) { return x && x.digest !== digest && isKnownHandoff([x], x.digest, now); });
+    if (/^[0-9a-f]{64}$/.test(String(digest))) out.push({ digest: digest, at: now });
+    return out.slice(-MAX_HANDOFFS);
+  }
+  function isKnownHandoff(list, digest, now) {
+    return !!digest && (Array.isArray(list) ? list : []).some(function (x) { return x && x.digest === digest && typeof x.at === 'number' && x.at <= now && now - x.at < HANDOFF_TTL_MS; });
   }
 
   // ── Phase 3 (S16-B): what Steam's own trade offers page shows for an offer ──
@@ -81,5 +109,5 @@
   }
   function sameItem(a, b) { return a.code === b.code && a.offerId === b.offerId && a.state === b.state && a.seenAt === b.seenAt; }
 
-  root.SkinTandemCore = { VERSION: VERSION, ALLOWED_ORIGINS: ALLOWED_ORIGINS, MAX_ITEMS: MAX_ITEMS, STATES: STATES, parseHandoff: parseHandoff, returnUrl: returnUrl, offerNote: offerNote, offerIdFrom: offerIdFrom, classifyOffer: classifyOffer, codeIn: codeIn, mergePending: mergePending, sameItem: sameItem };
+  root.SkinTandemCore = { VERSION: VERSION, ALLOWED_ORIGINS: ALLOWED_ORIGINS, MAX_ITEMS: MAX_ITEMS, STATES: STATES, parseHandoff: parseHandoff, returnUrl: returnUrl, offerNote: offerNote, offerIdFrom: offerIdFrom, classifyOffer: classifyOffer, codeIn: codeIn, mergePending: mergePending, sameItem: sameItem, linkDigest: linkDigest, rememberHandoff: rememberHandoff, isKnownHandoff: isKnownHandoff, HANDOFF_TTL_MS: HANDOFF_TTL_MS };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

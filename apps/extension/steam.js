@@ -5,6 +5,26 @@
   var core = globalThis.SkinTandemCore;
   var handoff = core && core.parseHandoff(location.hash);
   if (!handoff) return;
+  // S15-C: the fragment proves nothing by itself. Wait briefly for the record web.js makes on the click, then decide.
+  (async function () {
+    var digest = await core.linkDigest(location.href).catch(function () { return null; });
+    for (var i = 0; i < 12; i++) {
+      var s = await chrome.storage.local.get({ handoffs: [] });
+      if (core.isKnownHandoff(s.handoffs, digest, Date.now())) return start();
+      await new Promise(function (r) { setTimeout(r, 250); });
+    }
+    warn();
+  })();
+
+  function warn() {
+    var box = document.createElement('div'), sh = box.attachShadow({ mode: 'open' });
+    box.id = 'skintandem-helper-warning';
+    sh.innerHTML = '<style>div{position:fixed;right:18px;bottom:18px;z-index:2147483000;width:300px;font:13px/1.45 system-ui,sans-serif;color:#e8e6df;background:#1c1c1a;border:1px solid #b5483b;border-radius:10px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.45)}b{display:block;color:#ff8a7a;margin-bottom:4px}</style>' +
+      '<div role="alert"><b>Not opened from SkinTandem</b>This link was not opened from a SkinTandem trade in this browser in the last 30 minutes, so the helper is off. If someone sent you this link, do not trade here. Otherwise open the trade on SkinTandem and press the Steam button again.</div>';
+    (document.body || document.documentElement).appendChild(box);
+  }
+
+  function start() {
 
   var host = document.createElement('div');
   host.id = 'skintandem-helper';
@@ -55,4 +75,5 @@
     }
   });
   (document.body || document.documentElement).appendChild(host);
+  }
 })();

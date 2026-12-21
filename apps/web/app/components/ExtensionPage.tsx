@@ -22,6 +22,7 @@ export default function ExtensionPage(){
    <section className="panel ext-card" aria-labelledby="ext-never">
     <h2 id="ext-never">What it never does</h2>
     <ul className="ext-never">
+     <li>Work on a Steam link that you did not open from SkinTandem. Forged links get a warning instead.</li>
      <li>Send, accept or confirm a trade offer. Steam's buttons and the Steam app's confirmation stay yours.</li>
      <li>Read or send your Steam login, cookies, API key or Steam Guard codes.</li>
      <li>Talk to any server, including SkinTandem's. Its only permission is to keep a short list of seen offers in this browser; the SkinTandem page records them with your own session.</li>

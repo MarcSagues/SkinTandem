@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "SkinTandem Helper",
   "short_name": "SkinTandem",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Optional. Pre-selects the items agreed on SkinTandem in Steam's trade offer window, passes the offer number back and tells SkinTandem what Steam shows for it. You always press Send yourself.",
   "permissions": ["storage"],
   "minimum_chrome_version": "111",
@@ -26,7 +26,7 @@
     },
     {
       "matches": ["http://localhost:3000/*", "http://127.0.0.1:3000/*", "https://skintandem-staging.lvh.me/*"],
-      "js": ["web.js"],
+      "js": ["core.js", "web.js"],
       "run_at": "document_start"
     }
   ]

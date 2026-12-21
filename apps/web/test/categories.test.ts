@@ -1,12 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {ITEM_CATEGORIES,CATEGORY_IDS,railCategories,isSkinCategory,categorySingular} from '../app/categories';
-import {Category} from '../../../packages/contracts/src/index';
 import {itemDetailText} from '../app/api-types';
 
-test('the web knows exactly the categories the API accepts',()=>{
- assert.deepEqual([...CATEGORY_IDS],[...Category.options]);
- assert.equal(new Set(ITEM_CATEGORIES.map(c=>c.name)).size,ITEM_CATEGORIES.length,'names are unique');
+// The web = contract check lives in apps/api/test/item-categories.test.ts: the web Docker image contains only
+// apps/web and its build typechecks these tests (S07-G).
+test('category names are unique',()=>{
+ assert.equal(new Set(ITEM_CATEGORIES.map(c=>c.name)).size,ITEM_CATEGORIES.length);
+ assert.equal(new Set(CATEGORY_IDS).size,CATEGORY_IDS.length);
 });
 
 test('the market rail always shows weapon types and only the item types that are listed',()=>{

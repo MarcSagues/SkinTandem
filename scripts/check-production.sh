@@ -22,6 +22,7 @@ export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
 export TRADE_LINK_KEY="$(openssl rand -base64 32)"
 export METRICS_TOKEN="$(openssl rand -hex 32)"
 export PRICE_SOURCE=disabled INSPECTION_SOURCE=disabled
+export NEXT_PUBLIC_OPERATOR_NAME="CI Operator" NEXT_PUBLIC_CONTACT_EMAIL=ci@example.test
 unset CSFLOAT_API_KEY NEXT_PUBLIC_INSPEKT_KEY CS2_SPACE_API_KEY COMPOSE_PROFILES
 compose() {
   docker compose -p "$project" --env-file /dev/null -f infra/deploy/compose.prod.yaml -f "$tmp/check.yml" "$@"
@@ -56,3 +57,20 @@ if compose exec -T web node -e 'require("node:net").connect(5432,"postgres").on(
 fi
 compose exec -T backup sh /backup.sh verify
 echo 'PASS unprivileged containers, isolated database and restorable backup'
+# S06-E: the real web image sends a nonce CSP that matches its own scripts, and the legal pages name the operator.
+compose exec -T web node - <<'JS'
+const fail=m=>{console.error(m);process.exit(1)};
+(async()=>{
+ const seen=new Set();
+ for(const path of ['/','/privacy','/terms']){
+  const res=await fetch('http://127.0.0.1:3000'+path),html=await res.text(),csp=res.headers.get('content-security-policy')??'';
+  const nonce=/script-src 'self' 'nonce-([^']+)' 'strict-dynamic';/.exec(csp)?.[1];
+  if(res.status!==200||!nonce)fail(path+' has no strict CSP');
+  if(seen.has(nonce))fail('CSP nonce is reused');seen.add(nonce);
+  const scripts=html.match(/<script\b[^>]*>/g)??[];
+  if(!scripts.length||scripts.some(tag=>!tag.includes(`nonce="${nonce}"`)))fail(path+' has a script without the nonce');
+  if(path!=='/'&&(!html.includes('CI Operator')||!html.includes('mailto:ci@example.test')))fail(path+' does not name the operator');
+ }
+})();
+JS
+echo 'PASS web CSP and legal pages'

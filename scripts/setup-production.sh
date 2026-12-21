@@ -24,6 +24,11 @@ METRICS_TOKEN=$(openssl rand -hex 32)
 LOG_FORMAT=json
 # local_certs: Caddy signs the certificate with its own local CA (local test). Empty: Let's Encrypt.
 CADDY_LOCAL_CERTS=$LOCAL_CERTS
+# Fill in both before opening the site: who runs it and where people can write (shown on /privacy and /terms).
+# These three are public and baked into the web image: rebuild "web" after changing them.
+NEXT_PUBLIC_OPERATOR_NAME=
+NEXT_PUBLIC_CONTACT_EMAIL=
+NEXT_PUBLIC_EXTENSION_URL=
 ENV
 echo "Created $OUT for https://$DOMAIN"
 UP="docker compose -f infra/deploy/compose.prod.yaml --env-file infra/deploy/.env.production up -d --build"

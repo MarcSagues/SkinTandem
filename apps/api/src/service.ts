@@ -63,7 +63,7 @@ export class MarketplaceService {
    WHERE i.owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id AND r.trade_id IS DISTINCT FROM $2::text) ORDER BY i.title,i.id`,[id,tradeId??null]);
  }
  async catalog(query=''){
-  const rows=await this.db.query<{catalog_key:string;title:string;category:string;wears:string[]}>(`SELECT catalog_key,title,category,array_agg(DISTINCT wear ORDER BY wear) AS wears FROM inventory_items GROUP BY catalog_key,title,category ORDER BY title LIMIT 500`);
+  const rows=await this.db.query<{catalog_key:string;title:string;category:string;wears:string[]}>(`SELECT catalog_key,title,category,array_agg(DISTINCT wear ORDER BY wear) AS wears FROM inventory_items GROUP BY catalog_key,title,category ORDER BY title LIMIT 5000`);
   return rows.map(row=>({...row,phases:fullPhases(row.title),score:searchScore(row.title,query.slice(0,100))})).filter(row=>Number.isFinite(row.score)).sort((a,b)=>a.score-b.score||a.title.localeCompare(b.title)).slice(0,50).map(({score,...row})=>row);
  }
 

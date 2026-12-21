@@ -16,7 +16,7 @@ type CommunityRequest=Omit<Request,'offered_asset_ids'>&{owner_name:string;openR
 type Match=LFItem&{listing_id:string;owner_name:string;wanted_kind:string;wanted_category:string|null;wanted_title:string|null;wanted_min_minor:number|null;wanted_max_minor:number|null;deltaMinor:number;deltaPercentage:number;twoWayMatch:boolean};
 type Matches={offeredValueMinor:number;openRequest?:boolean;matches:Match[];nearMatches:Match[];offerUnavailable?:boolean;valuationUnavailable?:boolean};
 type API=<T>(path:string,method?:string,body?:unknown)=>Promise<T>;
-export type LookingForProps={actor:string;inventory:LFItem[];market:LFItem[];api:API;initialNewRequest?:boolean;onMakeOffer:(prefill:DraftPrefill)=>void;onRefresh?:()=>void|Promise<void>};
+export type LookingForProps={actor:string;inventory:LFItem[];api:API;initialNewRequest?:boolean;onMakeOffer:(prefill:DraftPrefill)=>void;onRefresh?:()=>void|Promise<void>};
 const currency=new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR'}),money=(n:number)=>currency.format(n/100);
 const count=(n:number,s:string,p=s+'s')=>n+' '+(n===1?s:p);
 const norm=(s:string)=>s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
@@ -43,13 +43,17 @@ const balanceText=(delta:number,pct?:number)=>(delta===0?'Even trade':(delta>0?'
 const requestMeta=(r:Pick<Request,'wear'|'phase'|'tolerance'|'max_float'>)=>[r.wear?wearLabels[r.wear]:'Any condition',r.phase,Number(r.max_float)<1?'Float ≤ '+Number(r.max_float).toFixed(6):null,'±'+r.tolerance+'%'].filter(Boolean).join(' · ');
 type FormState={id?:string;target:Target;wear:Wear|null;maxFloat:string;phase:string|null;tolerance:number;offeredAssetIds:string[]};
 const freshForm=():FormState=>({target:{kind:'any'},wear:null,maxFloat:'1',phase:null,tolerance:10,offeredAssetIds:[]});
-function RequestForm({initial,inventory,catalog,onClose,onSave,busy}:{initial:FormState;inventory:LFItem[];catalog:CatalogItem[];onClose:()=>void;onSave:(form:FormState)=>Promise<void>;busy:boolean}){
+function RequestForm({initial,inventory,catalog,api,onClose,onSave,busy}:{initial:FormState;inventory:LFItem[];catalog:CatalogItem[];api?:API;onClose:()=>void;onSave:(form:FormState)=>Promise<void>;busy:boolean}){
  const [form,setForm]=useState(initial),[query,setQuery]=useState(initial.target.kind==='skin'?skinLabel(initial.target.title,initial.phase):''),[suggestions,setSuggestions]=useState(false),[confirmed,setConfirmed]=useState(true),[inventoryQuery,setInventoryQuery]=useState(''),[sort,setSort]=useState<'name'|'price'>('name'),[validation,setValidation]=useState('');
  const selectedIds=form.offeredAssetIds.filter(id=>inventory.some(x=>x.id===id&&available(x)));
  const total=sum(inventory.filter(x=>selectedIds.includes(x.id)));
  const phases=confirmed&&form.target.kind==='skin'?phasesOf(form.target.title):[];
  // S24-B: the phase is part of the option ("★ M9 Bayonet | Doppler (Phase 2)"); there is no separate Phase field.
- const options=skinOptions(catalog).filter(x=>fuzzy(query,x.label)).slice(0,12);
+ // S24-D: the API searches every known skin as you type (the local list only seeds the first suggestions).
+ const [remote,setRemote]=useState<CatalogItem[]>([]);
+ useEffect(()=>{const q=query.trim();if(!api||q.length<2){setRemote([]);return}let current=true;const t=setTimeout(()=>{api<CatalogItem[]>('/catalog?q='+encodeURIComponent(q.slice(0,100))).then(rows=>{if(current)setRemote(rows)}).catch(()=>{})},250);return()=>{current=false;clearTimeout(t)}},[api,query]);
+ const merged=useMemo(()=>{const m=new Map<string,CatalogItem>();for(const x of [...catalog,...remote])m.set(x.title.toLowerCase(),x);return [...m.values()]},[catalog,remote]);
+ const options=skinOptions(merged).filter(x=>fuzzy(query,x.label)).slice(0,12);
  const items=inventory.filter(x=>fuzzy(inventoryQuery,x.title)).sort((a,b)=>sort==='name'?a.title.localeCompare(b.title):compareEstimate(a,b,true));
  function select(target:Target,phase:string|null=null){setForm(f=>({...f,target,phase}));setQuery(target.kind==='skin'?skinLabel(target.title,phase):'');setConfirmed(true);setSuggestions(false);setValidation('')}
  async function submit(e:FormEvent){
@@ -86,10 +90,10 @@ function RequestForm({initial,inventory,catalog,onClose,onSave,busy}:{initial:Fo
   </form>
  </section>;
 }
-export default function LookingFor({actor,inventory,market,api,onMakeOffer,onRefresh,initialNewRequest=false}:LookingForProps){
+export default function LookingFor({actor,inventory,api,onMakeOffer,onRefresh,initialNewRequest=false}:LookingForProps){
  const [view,setView]=useState<'own'|'community'>('own'),[requests,setRequests]=useState<Request[]>([]),[community,setCommunity]=useState<CommunityRequest[]>([]),[catalogRows,setCatalogRows]=useState<CatalogItem[]>([]),[selectedId,setSelectedId]=useState<string|null>(null),[matches,setMatches]=useState<Matches|null>(null),[matchLoading,setMatchLoading]=useState(false),[form,setForm]=useState<FormState|null>(initialNewRequest?freshForm():null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[dismissed,setDismissed]=useState<Record<string,string[]>>({}),[reload,setReload]=useState(0),[formVersion,setFormVersion]=useState(0);
  const activeRequest=requests.find(x=>x.id===selectedId)||requests[0],activeId=activeRequest?.id;
- const catalog=useMemo(()=>{const items=new Map<string,CatalogItem>();for(const x of [...inventory,...market])items.set(norm(x.title),{catalog_key:x.catalog_key||norm(x.title),title:x.title,category:x.category});for(const x of catalogRows)items.set(norm(x.title),x);return Array.from(items.values()).sort((a,b)=>a.title.localeCompare(b.title))},[inventory,market,catalogRows]);
+ const catalog=useMemo(()=>{const items=new Map<string,CatalogItem>();for(const x of inventory)items.set(norm(x.title),{catalog_key:x.catalog_key||norm(x.title),title:x.title,category:x.category});for(const x of catalogRows)items.set(norm(x.title),x);return Array.from(items.values()).sort((a,b)=>a.title.localeCompare(b.title))},[inventory,catalogRows]);
  const refresh=useCallback(async()=>{const [r,c,cat]=await Promise.all([api<Request[]>('/requests'),api<CommunityRequest[]>('/requests/community'),api<CatalogItem[]>('/catalog').catch(()=>[])]);setRequests(r);setCommunity(c);setCatalogRows(cat);setSelectedId(id=>id&&r.some(x=>x.id===id)?id:r[0]?.id||null)},[api]);
  useEffect(()=>{let current=true;setLoading(true);setError('');refresh().catch(e=>{if(current)setError(e instanceof Error?e.message:'Could not load requests')}).finally(()=>{if(current)setLoading(false)});const timer=setInterval(()=>{if(!document.hidden)void refresh().then(()=>{if(current)setReload(x=>x+1)}).catch(()=>{})},8000);return()=>{current=false;clearInterval(timer)}},[actor,refresh]);
  useEffect(()=>{let current=true;setMatches(null);if(!activeId){setMatchLoading(false);return}setMatchLoading(true);api<Matches>('/requests/'+encodeURIComponent(activeId)+'/matches').then(x=>{if(current)setMatches(x)}).catch(e=>{if(current)setError(e instanceof Error?e.message:'Could not load matches')}).finally(()=>{if(current)setMatchLoading(false)});return()=>{current=false}},[activeId,api,reload]);
@@ -109,7 +113,7 @@ export default function LookingFor({actor,inventory,market,api,onMakeOffer,onRef
   <div className="lf-heading"><div><h1>Looking for</h1><p>Tell traders what skin you want. Add what you can offer, or just let them make you offers.</p></div><button className="lf-btn lf-primary" onClick={newRequest}>+ New request</button></div>
   <div className="lf-tabs" aria-label="Request views"><button className={view==='own'?'lf-tab-active':''} aria-pressed={view==='own'} onClick={()=>setView('own')}>My requests ({requests.length})</button><button className={view==='community'?'lf-tab-active':''} aria-pressed={view==='community'} onClick={()=>setView('community')}>Community requests</button></div>
   {error&&<div className="lf-error" role="alert">{error} <button className="lf-text-button" onClick={()=>void refresh().then(()=>{setReload(x=>x+1);setError('')}).catch(e=>setError(String(e)))}>Try again</button></div>}
-  {form&&<RequestForm key={(form.id||'new')+'-'+formVersion} initial={form} inventory={inventory} catalog={catalog} busy={busy} onClose={()=>setForm(null)} onSave={save}/>}
+  {form&&<RequestForm key={(form.id||'new')+'-'+formVersion} initial={form} inventory={inventory} catalog={catalog} api={api} busy={busy} onClose={()=>setForm(null)} onSave={save}/>}
   {loading?<div className="lf-panel lf-empty" role="status">Loading requests…</div>:view==='own'?<div className="lf-columns">
    <section className="lf-panel"><div className="lf-panel-head"><h2>Your requests</h2><small>{requests.filter(x=>x.active).length} active</small></div>
     {requests.length?requests.map(r=>{const offered=inventory.filter(x=>r.offered_asset_ids.includes(x.id)&&available(x)),value=offered.length===r.offered_asset_ids.length?sum(offered):null,selected=r.id===activeId;const detail=selected&&matches?(matches.offerUnavailable?'Items unavailable':matches.valuationUnavailable?'Price estimates unavailable':matches.matches.length?count(matches.matches.length,'match','matches'):matches.nearMatches.length?count(matches.nearMatches.length,'listing')+' outside tolerance'+(matches.nearMatches.length===1?' ('+matches.nearMatches[0].deltaPercentage.toFixed(1)+'%)':''):'No compatible listings'):'Active';

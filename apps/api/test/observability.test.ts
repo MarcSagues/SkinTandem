@@ -93,5 +93,5 @@ test('/metrics: disabled without a token, Bearer-protected, bounded labels, aggr
 
 test('readiness reports the schema version this build expects', async () => withApp({}, async base => {
   const r = await (await fetch(base + '/api/v1/health/ready')).json() as { status: string; schema: string };
-  assert.deepEqual(r, { status: 'ready', schema: '020_user_settings', steamVerification: false });
+  assert.deepEqual(r, { status: 'ready', schema: '021_skinport_fallback', steamVerification: false });
 }));

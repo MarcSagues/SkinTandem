@@ -14,10 +14,18 @@ async function main(){
  let stop=false,wake:()=>void=()=>{};
  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>{stop=true;wake()});
  try{
-  await migrate(db,config);const service=provider==='csfloat'?new CSFloatRefresh(db,new CSFloatClient(process.env.CSFLOAT_API_KEY)):new CatalogRefreshService(db,new SkinportCatalogClient());
+  await migrate(db,config);
+  // ADR-012: with CSFloat as the main source, the Skinport catalog stays fresh as the fallback.
+  // Each service keeps its own lease and interval in pricing_refresh, so a cycle with nothing due is one query.
+  const services:{provider:'csfloat'|'skinport';service:{refresh():Promise<string>}}[]=provider==='csfloat'
+   ?[{provider:'csfloat',service:new CSFloatRefresh(db,new CSFloatClient(process.env.CSFLOAT_API_KEY))},{provider:'skinport',service:new CatalogRefreshService(db,new SkinportCatalogClient())}]
+   :[{provider:'skinport',service:new CatalogRefreshService(db,new SkinportCatalogClient())}];
   do{
-   try{const result=await service.refresh();console.log(JSON.stringify({msg:'pricing_refresh',provider,result}));if(process.argv.includes('--once')&&result!=='OK'&&result!=='COOLDOWN')process.exitCode=1}
-   catch{console.error(JSON.stringify({msg:'pricing_refresh_failed',provider}));if(process.argv.includes('--once'))process.exitCode=1}
+   for(const {provider:name,service} of services){
+    try{const result=await service.refresh();console.log(JSON.stringify({msg:'pricing_refresh',provider:name,result}));if(process.argv.includes('--once')&&name===provider&&result!=='OK'&&result!=='COOLDOWN')process.exitCode=1}
+    catch{console.error(JSON.stringify({msg:'pricing_refresh_failed',provider:name}));if(process.argv.includes('--once')&&name===provider)process.exitCode=1}
+    if(stop)break;
+   }
    if(stop||process.argv.includes('--once'))break;
    // The database lease also throttles concurrent instances.
    await new Promise<void>(resolve=>{const t=setTimeout(resolve,provider==='csfloat'?30_000:60_000);wake=()=>{clearTimeout(t);resolve()}});

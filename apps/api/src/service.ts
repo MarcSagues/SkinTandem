@@ -3,7 +3,7 @@ import type { Database, SQL, Row } from './db.ts';
 import { fail, ApiError } from './errors.ts';
 import { RESTRICTED_NOW, assertCanTrade, activeRestriction } from './restrictions.ts';
 import { assertTradeReady } from './trading-setup.ts';
-import { createTrade, reviseTrade, acceptTrade, declineTrade, withdrawTrade, linkSteamOffer, supersedeTrade, applySteamObservation, requestUnverifiedClosure, withdrawUnverifiedClosure, confirmUnverifiedClosure, CLOSURE_WAIT_MS, assertParticipant, type SteamObservation, type Trade, type TradeStatus } from '../../../packages/trade-domain/src/index.ts';
+import { createTrade, reviseTrade, acceptTrade, declineTrade, withdrawTrade, linkSteamOffer, supersedeTrade, applySteamObservation, requestUnverifiedClosure, withdrawUnverifiedClosure, confirmUnverifiedClosure, CLOSURE_WAIT_MS, assertParticipant, type SteamObservation, type Trade, type TradeStatus, closeUnverifiedTrade } from '../../../packages/trade-domain/src/index.ts';
 import type { CreateTradeDto, ReviseTradeDto, ListingDto, BulkListingDto, SettingsDto, RequestDto, MarketQueryDto } from '../../../packages/contracts/src/index.ts';
 import { fuzzyMatches, marketHaystack, weaponOf, specialOf, skinKey } from './market-search.ts';
 
@@ -301,6 +301,7 @@ export class MarketplaceService {
  async listTrades(actor:string){return this.db.query(`SELECT t.*, rev.proposer_id, u.display_name AS counterparty_name,
  (SELECT count(*)::int FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='offered') AS offered_count,
  (SELECT jsonb_build_object('state',o.state,'observerId',o.observer_id,'offerId',o.steam_offer_id,'seenAt',o.seen_at) FROM steam_offer_observations o WHERE o.trade_id=t.id ORDER BY o.seen_at DESC,o.observer_id LIMIT 1) AS steam_seen,
+ (SELECT count(DISTINCT o.observer_id)::int FROM steam_offer_observations o WHERE o.trade_id=t.id AND o.state='ACCEPTED')=2 AS steam_accepted_both,
  (SELECT count(*)::int FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='requested') AS requested_count,
  (SELECT CASE WHEN bool_or(a.snapshot_price_minor<=0) THEN NULL ELSE COALESCE(sum(a.snapshot_price_minor),0)::text END FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='offered') AS offered_minor,
  (SELECT CASE WHEN bool_or(a.snapshot_price_minor<=0) THEN NULL ELSE COALESCE(sum(a.snapshot_price_minor),0)::text END FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='requested') AS requested_minor,
@@ -321,6 +322,7 @@ export class MarketplaceService {
      AND 'ST-'||left(upper(regexp_replace(id,'[^A-Za-z0-9]','','g'))||'00000000',8)=$2`,[actor,it.code]);
    if(rows.length!==1){ignored.push({...key,reason:rows.length?'AMBIGUOUS':'UNKNOWN_TRADE'});continue}
    const reason=await this.db.transaction(async q=>{
+    await this.lockTradeWrites(q);
     const t=await this.load(q,String(rows[0]!.id),actor,true);
     if(t.steamOfferId&&t.steamOfferId!==it.offerId)return 'OTHER_OFFER';
     const [prev]=await q.query('SELECT steam_offer_id,state,seen_at FROM steam_offer_observations WHERE trade_id=$1 AND observer_id=$2',[t.id,actor]);
@@ -328,7 +330,21 @@ export class MarketplaceService {
     await q.query(`INSERT INTO steam_offer_observations(trade_id,observer_id,steam_offer_id,state,seen_at) VALUES($1,$2,$3,$4,$5)
       ON CONFLICT (trade_id,observer_id) DO UPDATE SET steam_offer_id=EXCLUDED.steam_offer_id,state=EXCLUDED.state,seen_at=EXCLUDED.seen_at,received_at=now()`,[t.id,actor,it.offerId,it.state,new Date(seen).toISOString()]);
     if(!prev||prev.state!==it.state||String(prev.steam_offer_id)!==it.offerId)
-     await this.event(q,t,actor,'STEAM_SEEN_'+it.state,`Steam offer seen as ${STEAM_SEEN_TEXT[it.state]??it.state.toLowerCase()} by a participant's browser — not verified`,{steamOfferId:it.offerId,source:'EXTENSION'});
+     await this.event(q,t,actor,'STEAM_SEEN_'+it.state,`Steam offer seen as ${STEAM_SEEN_TEXT[it.state]??it.state.toLowerCase()} by a participant's browser — not verified`+(it.state==='ACCEPTED'?". The other trader confirms it by opening their Steam trade offers with the Helper.":''),{steamOfferId:it.offerId,source:'EXTENSION'});
+    // S16-C (Marc, 2026-12-21): when BOTH traders' browsers saw the same Steam offer accepted, the trade is closed in
+    // SkinTandem and both are notified. Still a participant observation: closed as unverified (not a Steam result,
+    // no reputation), reservations released and the items resynced, exactly like a closure confirmed by both.
+    if(it.state==='ACCEPTED'&&(t.status==='AGREED'||t.status==='PENDING_ON_STEAM')&&t.steamVerification!=='VERIFIED'){
+     const [both]=await q.query<{n:number}>("SELECT count(DISTINCT observer_id)::int AS n FROM steam_offer_observations WHERE trade_id=$1 AND state='ACCEPTED' AND steam_offer_id=$2 AND observer_id IN ($3,$4)",[t.id,it.offerId,t.initiatorId,t.recipientId]);
+     if(Number(both?.n)===2){
+      const closed=closeUnverifiedTrade(t,t.version);
+      const changed=await q.query('UPDATE trades SET status=$1,version=$2,closure_requested_by=NULL,closure_requested_at=NULL,steam_offer_id=COALESCE(steam_offer_id,$3),updated_at=now() WHERE id=$4 AND version=$5 RETURNING id',[closed.status,closed.version,it.offerId,t.id,t.version]);
+      if(!changed.length)fail(409,'VERSION_CONFLICT','Trade changed; reload');
+      await this.invalidateTradeInventory(q,closed,true);
+      await q.query('DELETE FROM trade_reservations WHERE trade_id=$1',[t.id]);
+      await this.event(q,closed,null,'STEAM_ACCEPTED_BY_BOTH',"Both traders' browsers saw the Steam offer accepted: trade completed and closed in SkinTandem (not verified by Steam)",{steamOfferId:it.offerId,source:'EXTENSION'});
+     }
+    }
     return null;
    });
    if(reason)ignored.push({...key,reason});else accepted.push(key);

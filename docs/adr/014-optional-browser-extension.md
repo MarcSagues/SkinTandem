@@ -95,3 +95,12 @@ ADR-013 is reserved for the pre-offer holding check (S14-C).
 - **Evidence.**
   - Synthetic pages only.
   - The Steam markup (`.tradeoffer`, `tradeofferid_<n>`, `.tradeoffer_items_ctn.active`, `.tradeoffer_items_banner`, `.tradeoffer_message`) and the Spanish banner texts are assumptions to check with a real account.
+
+## Decision 3, taken by Marc (S16-C, 2026-12-21)
+"Both must accept, and notify."
+- **Rule.** When both participants' browsers have seen the **same** Steam offer as accepted, the trade is closed in SkinTandem as completed.
+  - It uses the same path as a closure confirmed by both traders: `CLOSED_UNVERIFIED`.
+  - Reservations are released and the items are resynced.
+  - Event `STEAM_ACCEPTED_BY_BOTH`, notified to both traders.
+- **One browser alone.** A single sighting only informs. Its notification tells the other trader how to confirm.
+- **Unchanged.** It is still not Steam evidence (`steamVerification` stays unverified) and it does not affect reputation.

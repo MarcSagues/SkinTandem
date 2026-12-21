@@ -42,3 +42,33 @@ test('sightings are matched by trade code among the actor\'s own trades, stored 
     assert.deepEqual({ ...list.find(x => x.id === t.id)!.steam_seen, seenAt: undefined, offerId: undefined }, { state: 'ACCEPTED', observerId: 'bob', seenAt: undefined, offerId: undefined });
   } finally { await db.close(); }
 });
+
+test('S16-C: when both traders\' browsers see the same offer accepted, the trade closes (unverified) and both are notified', async () => {
+  const config = await testConfig();
+  const db = await connectDb(config);
+  try {
+    await migrate(db, config);
+    await seedDemoTradingSetup(db, TradeTokenCipher.fromConfig(true));
+    const market = new MarketplaceService(db);
+    const t = await market.send('alice', { recipientId: 'bob', offeredAssetIds: ['a-knife'], requestedAssetIds: ['b-gloves'] });
+    const code = tradeCode(t.id), at = (s: number) => new Date(Date.now() + s * 1000).toISOString();
+    await market.change('bob', t.id, 'accept', 1);
+    // One browser only: shown, not closed.
+    await market.observeSteam('bob', [{ code, offerId: '5550001', state: 'ACCEPTED', seenAt: at(0) }]);
+    assert.equal((await market.detail('alice', t.id)).status, 'AGREED');
+    // The other browser sees a DIFFERENT offer accepted: no closure.
+    await market.observeSteam('alice', [{ code, offerId: '5559999', state: 'ACCEPTED', seenAt: at(1) }]);
+    assert.equal((await market.detail('alice', t.id)).status, 'AGREED');
+    // Same offer from both: closed in SkinTandem, offer id linked, reservations released, both notified.
+    await market.observeSteam('alice', [{ code, offerId: '5550001', state: 'ACCEPTED', seenAt: at(2) }]);
+    const d = await market.detail('alice', t.id) as unknown as { status: string; steamOfferId: string; steamVerification: string | undefined; events: { kind: string }[] };
+    assert.equal(d.status, 'CLOSED_UNVERIFIED');
+    assert.equal(d.steamOfferId, '5550001');
+    assert.notEqual(d.steamVerification, 'VERIFIED', 'never Steam evidence');
+    assert.ok(d.events.some(e => e.kind === 'STEAM_ACCEPTED_BY_BOTH'));
+    assert.equal((await db.query('SELECT 1 FROM trade_reservations WHERE trade_id=$1', [t.id])).length, 0);
+    for (const u of ['alice', 'bob']) assert.equal((await db.query("SELECT 1 FROM notifications WHERE user_id=$1 AND trade_id=$2 AND kind='STEAM_ACCEPTED_BY_BOTH'", [u, t.id])).length, 1, u);
+    const row = (await market.listTrades('bob') as { id: string; steam_accepted_both: boolean }[]).find(x => x.id === t.id)!;
+    assert.equal(row.steam_accepted_both, true);
+  } finally { await db.close(); }
+});

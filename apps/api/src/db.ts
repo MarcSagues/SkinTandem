@@ -20,7 +20,7 @@ export type Config={demo:boolean;databaseUrl?:string;dataDir?:string;seed?:boole
  // Steam inventory sync (0.10): injectable for tests; defaults to the runtime fetch and 60 s / 300 s cooldowns.
  inventoryFetch?:import('../../../packages/steam-adapter/src/inventory.ts').InventoryFetch;inventorySync?:Partial<import('./inventory-sync.ts').SyncOptions>;
  inspection?:{apiKey:string};inspectionFetch?:import('../../../packages/steam-adapter/src/inspection.ts').InspectionFetch};
-export const MIGRATIONS=['001_initial','002_superseded','003_sessions','004_steam_onboarding','005_moderation','006_sanctions','007_trading_setup','008_steam_inventory','009_inventory_sync_lease','010_pricing_catalog','011_item_details','012_unverified_closure','013_applied_stickers','014_csfloat_accessories','015_price_diagnostics','016_price_tiers','017_item_categories','018_accessory_prices'] as const;
+export const MIGRATIONS=['001_initial','002_superseded','003_sessions','004_steam_onboarding','005_moderation','006_sanctions','007_trading_setup','008_steam_inventory','009_inventory_sync_lease','010_pricing_catalog','011_item_details','012_unverified_closure','013_applied_stickers','014_csfloat_accessories','015_price_diagnostics','016_price_tiers','017_item_categories','018_accessory_prices','019_listing_terms'] as const;
 // Production adapter uses a connection pool and transaction-scoped clients. PGlite runs PostgreSQL SQL locally for deterministic smoke tests.
 export async function connectDb(config:Config):Promise<Database>{
  if(config.databaseUrl){

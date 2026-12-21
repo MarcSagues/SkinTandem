@@ -779,3 +779,9 @@ small,.small{font-size:13px}
 /* S17-A: which copy to send, and what to check in Steam. */
 .check-item .copy-hint{color:var(--warning,#e0b44c);font-weight:600}
 .handoff-warning{margin:8px 0;padding:8px 10px;border-left:3px solid var(--warning,#e0b44c);background:#e0b44c14;border-radius:4px}
+
+/* S09-A: asking price on listings; below-minimum warnings in the negotiation (never blocking). */
+.asking-line{font-size:12px;color:var(--muted);margin-top:2px}
+.listing-terms{border:1px solid var(--border,#ffffff1f);border-radius:8px;padding:10px 12px;margin:10px 0;display:grid;gap:6px}
+.listing-terms legend{padding:0 4px;font-weight:600}
+.offer-floor{margin:8px 0}

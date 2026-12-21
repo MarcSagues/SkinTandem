@@ -50,7 +50,7 @@ export async function runSmoke(request, { report = console.log } = {}) {
   const ready = await request('/api/v1/health/ready');
   check(ready.status === 200, 'API not ready');
   const health = json(ready, 'Readiness');
-  check(health.status === 'ready' && health.schema === '018_accessory_prices' && health.steamVerification === false,
+  check(health.status === 'ready' && health.schema === '019_listing_terms' && health.steamVerification === false,
     'Unexpected schema or offer-verification capability');
   report('PASS database schema and readiness');
 

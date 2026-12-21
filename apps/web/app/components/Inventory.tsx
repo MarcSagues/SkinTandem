@@ -3,6 +3,7 @@ import {useMode} from '../mode';
 import {compareEstimate} from '../trade-view';
 
 import {useEffect,useMemo,useState,type FormEvent} from 'react';
+import {askingPrice,minimumOffer,DEFAULT_MARGIN_PCT} from '../listing-terms';
 import {type Item,categories,fuzzyMatches,money,wantsText,SkinVisual,SkinInfo,AppliedStickers,LocalModal,Availability,PriceTag} from './Market';
 
 type Api=<T>(path:string,method?:string,body?:unknown)=>Promise<T>;
@@ -64,12 +65,14 @@ function SteamSync({api,refresh,onOpenSetup,inventory,onAvailability}:{api:Api;r
  </div>;
 }
 type WantKind='open'|'category'|'item'|'range';
-type ListingForm={kind:WantKind;category:string;title:string;min:string;max:string};
+type ListingForm={kind:WantKind;category:string;title:string;min:string;max:string;margin:string;discount:string};
 const formFor=(item:Item):ListingForm=>({
  kind:(['open','category','item','range'].includes(item.wanted_kind??'')?item.wanted_kind:'open') as WantKind,
  category:item.wanted_category??'knife',title:item.wanted_title??'',
  min:item.wanted_min_minor!=null?(item.wanted_min_minor/100).toFixed(2):Math.round(item.price_minor*.9/100).toString(),
  max:item.wanted_max_minor!=null?(item.wanted_max_minor/100).toFixed(2):Math.round(item.price_minor*1.1/100).toString(),
+ // S09-A: +8 % and no minimum unless this listing already set its own terms.
+ margin:String(item.listing_id?item.ask_margin_pct??DEFAULT_MARGIN_PCT:DEFAULT_MARGIN_PCT),discount:item.listing_id&&item.max_discount_pct!=null?String(item.max_discount_pct):'',
 });
 function fieldCents(input:string){const value=Number(input);return input.trim()&&Number.isFinite(value)?Math.round(value*100):NaN}
 
@@ -90,14 +93,25 @@ export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryP
  function open(item:Item){setError('');setFeedback('');setEditing(item);setForm(formFor(item));setCatalog([])}
  function close(){if(busy)return;setEditing(null);setForm(null);setError('')}
  function patch(value:Partial<ListingForm>){setForm(current=>current?{...current,...value}:null)}
- function listingBody(){
+ function listingTerms(){
+  if(!form)return null;
+  const marginPct=Number(form.margin),maxDiscountPct=form.discount.trim()===''?null:Number(form.discount);
+  if(form.margin.trim()===''||!Number.isFinite(marginPct)||marginPct<-90||marginPct>500)throw new Error('Enter an asking margin between −90 % and 500 %.');
+  if(maxDiscountPct!==null&&(!Number.isFinite(maxDiscountPct)||maxDiscountPct<0||maxDiscountPct>95))throw new Error('Enter a maximum discount between 0 % and 95 %, or leave it empty for no minimum.');
+  return {marginPct,maxDiscountPct};
+ }
+ function wants(){
   if(!editing||!form)return null;
   switch(form.kind){
-   case 'open':return {assetId:editing.id,wants:{kind:'open'}};
-   case 'category':return {assetId:editing.id,wants:{kind:'category',category:form.category}};
-   case 'item':{const title=form.title.trim();if(title.length<2||title.length>160)throw new Error('Enter the exact skin name you want (2–160 characters).');return {assetId:editing.id,wants:{kind:'item',title}}}
-   case 'range':{const minMinor=fieldCents(form.min),maxMinor=fieldCents(form.max);if(!Number.isSafeInteger(minMinor)||!Number.isSafeInteger(maxMinor)||minMinor<0||maxMinor<=0||minMinor>maxMinor)throw new Error('Enter a valid minimum and maximum estimated value.');return {assetId:editing.id,wants:{kind:'range',minMinor,maxMinor}}}
+   case 'open':return {kind:'open'};
+   case 'category':return {kind:'category',category:form.category};
+   case 'item':{const title=form.title.trim();if(title.length<2||title.length>160)throw new Error('Enter the exact skin name you want (2–160 characters).');return {kind:'item',title}}
+   case 'range':{const minMinor=fieldCents(form.min),maxMinor=fieldCents(form.max);if(!Number.isSafeInteger(minMinor)||!Number.isSafeInteger(maxMinor)||minMinor<0||maxMinor<=0||minMinor>maxMinor)throw new Error('Enter a valid minimum and maximum estimated value.');return {kind:'range',minMinor,maxMinor}}
   }
+ }
+ function listingBody(){
+  if(!editing||!form)return null;
+  return {assetId:editing.id,...listingTerms(),wants:wants()};
  }
  async function save(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!editing||!form||busy)return;
   setBusy(true);setError('');
@@ -148,8 +162,23 @@ export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryP
     {form.kind==='category'&&<label className="field">Accepted category<select className="select" value={form.category} onChange={e=>patch({category:e.target.value})}>{categories.filter(c=>c.id!=='all').map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
     {form.kind==='item'&&<label className="field">Exact skin name<input list="mi-catalog-list" className="input full" placeholder="e.g. AK-47 | Vulcan" value={form.title} maxLength={160} minLength={2} onChange={e=>patch({title:e.target.value})} required/><datalist id="mi-catalog-list">{[...new Set([...catalog,...inventory.map(i=>i.title)])].map(title=><option key={title} value={title}/>)}</datalist></label>}
     {form.kind==='range'&&<><div className="rangefields"><label className="field">Minimum (€)<input type="number" min="0" step=".01" className="input" value={form.min} onChange={e=>patch({min:e.target.value})} required/></label><label className="field">Maximum (€)<input type="number" min=".01" step=".01" className="input" value={form.max} onChange={e=>patch({max:e.target.value})} required/></label></div><small>These are estimated item values, not cash payments.</small></>}
+    <ListingTermsFields form={form} item={editing} patch={patch}/>
     {error&&<div className="mi-feedback red" role="alert">{error}</div>}
    </form>
   </LocalModal>}
  </section>
+}
+
+/** S09-A: asking margin and optional minimum, with a live preview. The minimum only warns; it never blocks. */
+function ListingTermsFields({form,item,patch}:{form:ListingForm;item:Item;patch:(v:Partial<ListingForm>)=>void}){
+ const margin=Number(form.margin),discount=form.discount.trim()===''?null:Number(form.discount);
+ const preview={...item,listing_id:'preview',ask_margin_pct:Number.isFinite(margin)?margin:DEFAULT_MARGIN_PCT,max_discount_pct:discount!==null&&Number.isFinite(discount)?discount:null};
+ const ask=askingPrice(preview),min=minimumOffer(preview);
+ return <fieldset className="listing-terms"><legend>Price</legend>
+  <div className="rangefields">
+   <label className="field">Asking margin (%)<input type="number" step=".5" min="-90" max="500" className="input" value={form.margin} onChange={e=>patch({margin:e.target.value})} required/></label>
+   <label className="field">Maximum discount (%)<input type="number" step=".5" min="0" max="95" className="input" placeholder="No minimum" value={form.discount} onChange={e=>patch({discount:e.target.value})}/></label>
+  </div>
+  <small>{ask===null?'Asking price appears once this skin has an estimate.':`Asking ${money(ask)} (estimate ${form.margin.trim()&&margin>=0?'+':''}${form.margin||0} %).`} {min!==null?`Offers below ${money(min)} show a warning to both sides; they are never blocked.`:'No minimum: any offer can be sent.'}</small>
+ </fieldset>;
 }

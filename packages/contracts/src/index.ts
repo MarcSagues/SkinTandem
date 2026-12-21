@@ -29,13 +29,17 @@ const wearLimits={FN:[0,.07],MW:[.07,.15],FT:[.15,.38],WW:[.38,.45],BS:[.45,1]} 
 export const OptionalAssetIds = z.array(Id).max(20).refine(ids => new Set(ids).size === ids.length, 'Duplicate asset ID').default([]);
 export const RequestInput = z.object({target:z.discriminatedUnion('kind',[
  z.object({kind:z.literal('any')}).strict(),z.object({kind:z.literal('category'),category:Category}).strict(),z.object({kind:z.literal('skin'),title:z.string().trim().min(2).max(160)}).strict()
-]), offeredAssetIds:OptionalAssetIds, wear:z.enum(['FN','MW','FT','WW','BS']).nullable().default(null), phase:z.string().min(1).max(40).nullable().default(null),maxFloat:z.number().min(0).max(1).optional(),tolerance:z.number().int().min(0).max(100).default(10)}).strict()
- .transform(v=>({...v,maxFloat:v.maxFloat??(v.wear?wearLimits[v.wear][1]:1)}))
+]), offeredAssetIds:OptionalAssetIds, wear:z.enum(['FN','MW','FT','WW','BS']).nullable().default(null), phase:z.string().min(1).max(40).nullable().default(null),maxFloat:z.number().min(0).max(1).optional(),tolerance:z.number().int().min(0).max(100).default(10),
+ // S24-G (Marc): more skins wanted together with the first one ("two €500 skins for my €1,000 one"). Skins only.
+ alsoWant:z.array(z.object({title:z.string().trim().min(2).max(160),phase:z.string().min(1).max(40).nullable().default(null),wear:z.enum(['FN','MW','FT','WW','BS']).nullable().default(null)}).strict()).max(4).default([])}).strict()
+ .transform(v=>({...v,maxFloat:v.maxFloat??(v.wear?wearLimits[v.wear][1]:1),alsoWant:v.alsoWant.map(x=>({...x,maxFloat:x.wear?wearLimits[x.wear][1]:1}))}))
  .superRefine((v,ctx)=>{
   // The wear predicate still filters exact conditions, so accepting the common
   // inclusive maximum (e.g. FN <= 0.07) cannot leak an item from the next wear.
   if(v.wear&&(v.maxFloat<wearLimits[v.wear][0]||v.maxFloat>wearLimits[v.wear][1]))ctx.addIssue({code:'custom',path:['maxFloat'],message:'Float and condition must agree'});
   if(v.phase&&(v.target.kind!=='skin'||!/\|\s*(?:Gamma )?Doppler$/i.test(v.target.title)))ctx.addIssue({code:'custom',path:['phase'],message:'Select a specific Doppler skin for phase filtering'});
+  if(v.alsoWant.length&&v.target.kind!=='skin')ctx.addIssue({code:'custom',path:['alsoWant'],message:'Several skins can be wanted only together with a specific skin'});
+  v.alsoWant.forEach((x,i)=>{if(!x.phase)return;const ok=/\|\s*Gamma Doppler$/i.test(x.title)?['Phase 1','Phase 2','Phase 3','Phase 4','Emerald']:/\|\s*Doppler$/i.test(x.title)?['Phase 1','Phase 2','Phase 3','Phase 4','Ruby','Sapphire','Black Pearl']:[];if(!ok.includes(x.phase))ctx.addIssue({code:'custom',path:['alsoWant',i,'phase'],message:'Unsupported phase for skin'})});
   if(v.phase&&v.target.kind==='skin'){const phases=['Phase 1','Phase 2','Phase 3','Phase 4',...(/\|\s*Gamma Doppler$/i.test(v.target.title)?['Emerald']:['Ruby','Sapphire','Black Pearl'])];if(!phases.includes(v.phase))ctx.addIssue({code:'custom',path:['phase'],message:'Unsupported phase for skin'})}
  });
 export type CreateTradeDto=z.infer<typeof CreateTradeInput>;

@@ -29,7 +29,7 @@ const includeWants=(listing:Listing,assets:Asset[])=>{
  return false;
 };
 const listingFields='l.id AS listing_id,l.wanted_kind,l.wanted_category,l.wanted_title,l.wanted_min_minor,l.wanted_max_minor,l.ask_margin_pct::float8 AS ask_margin_pct,l.max_discount_pct::float8 AS max_discount_pct';
-const tokenize=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(/\s+/).filter(Boolean);
+const tokenize=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]+/g,' ').replace(/\bak47\b/g,'ak 47').trim().split(/\s+/).filter(Boolean);
 const distance=(a:string,b:string)=>{let prev=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]!+1,prev[j]!+1,prev[j-1]!+(a[i-1]===b[j-1]?0:1));prev=next}return prev[b.length]!};
 function searchScore(title:string,query:string){const normalized=tokenize(title).join(' '),q=tokenize(query).join(' ');if(!q)return 0;if(normalized.includes(q))return 0;const words=tokenize(title);let score=0;for(const term of tokenize(query)){const costs=words.map(word=>word.includes(term)?0:term.length>=4?distance(word,term):Infinity);const best=Math.min(...costs);if(best>(term.length>=7?2:term.length>=4?1:0))return Infinity;score+=best}return score}
 const fullPhases=(title:string)=>/\|\s*gamma doppler$/i.test(title)?['Phase 1','Phase 2','Phase 3','Phase 4','Emerald']:/\|\s*doppler$/i.test(title)?['Phase 1','Phase 2','Phase 3','Phase 4','Ruby','Sapphire','Black Pearl']:[];

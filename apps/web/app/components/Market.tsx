@@ -7,6 +7,8 @@ import {cardFacts} from '../card-facts';
 import {stickerLabel,estimateTooltip,formatItemFloat,metadataTooltip,safeInspectLink,type ItemDetails} from '../api-types';
 import {compareEstimate} from '../trade-view';
 import {Artwork,PreviewButton} from './ItemPreview';
+import {fuzzyMatches} from '../item-search';
+export {fuzzyMatches} from '../item-search';
 import './market-inventory.css';
 
 /** Asset fields shared by the read-only market and the owner's inventory. Prices are integer euro cents. */
@@ -50,20 +52,6 @@ export function wantsText(item:Item):string {
  }
 }
 export function estimateTitle(item:Item){return estimateTooltip(item)}
-function normalized(s:string){return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
-function editDistance(a:string,b:string):number{
- let prev=Array.from({length:b.length+1},(_,i)=>i);
- for(let i=0;i<a.length;i++){const next=[i+1];for(let j=0;j<b.length;j++)next.push(Math.min((next[j]??0)+1,(prev[j+1]??0)+1,(prev[j]??0)+(a[i]===b[j]?0:1)));prev=next;}
- return prev[b.length]??0;
-}
-/** Short queries stay exact; longer words tolerate common one-/two-character typos. */
-export function fuzzyMatches(value:string,query:string){
- const source=normalized(value), q=normalized(query);
- if(!q||source.includes(q))return true;
- const words=source.split(' ');
- return q.split(' ').every(term=>words.some(word=>word.includes(term)||
-  (term.length>=4&&Math.abs(term.length-word.length)<=2&&editDistance(term,word)<=(term.length>=8?2:1))));
-}
 function icon(name:'search'|'grid'|'list'|'close'|'filter'|'check'|'more'|'arrow'|'lock'){
  const paths={search:<><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></>,grid:<><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></>,list:<><path d="M4 5h16M4 12h16M4 19h16"/></>,close:<path d="m6 6 12 12M18 6 6 18"/>,filter:<><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></>,check:<path d="m5 12 4 4L19 6"/>,more:<><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></>,arrow:<path d="m9 6 6 6-6 6"/>,lock:<><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></>};
  return <svg className="icon" aria-hidden="true" viewBox="0 0 24 24">{paths[name]}</svg>;

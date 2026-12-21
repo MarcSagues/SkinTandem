@@ -22,6 +22,6 @@ test('the site and the extension speak the same fragment format', async () => {
  const box:Record<string,unknown>={atob:(s:string)=>Buffer.from(s,'base64').toString('binary'),escape,decodeURIComponent};
  vm.runInNewContext(readFileSync(new URL('../../extension/core.js',import.meta.url),'utf8'),box);
  const core=box.SkinTandemCore as {parseHandoff:(h:string)=>unknown};
- const f=handoffFragment({code:'ST-ABCD1234',give:[{assetId:'1000001',title:'é'}],receive:[]},'t-1','http://localhost:3000');
- assert.deepEqual(JSON.parse(JSON.stringify(core.parseHandoff(f))),{v:1,trade:'t-1',code:'ST-ABCD1234',origin:'http://localhost:3000',give:['1000001'],receive:[]});
+ const f=handoffFragment({code:'ST-ABCD1234',give:[{assetId:'1000001',title:'é'}],receive:[{assetId:'2000001',title:'x'}]},'t-1','http://localhost:3000');
+ assert.deepEqual(JSON.parse(JSON.stringify(core.parseHandoff(f))),{v:1,trade:'t-1',code:'ST-ABCD1234',origin:'http://localhost:3000',give:['1000001'],receive:['2000001']});
 });

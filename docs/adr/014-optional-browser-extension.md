@@ -104,3 +104,9 @@ ADR-013 is reserved for the pre-offer holding check (S14-C).
   - Event `STEAM_ACCEPTED_BY_BOTH`, notified to both traders.
 - **One browser alone.** A single sighting only informs. Its notification tells the other trader how to confirm.
 - **Unchanged.** It is still not Steam evidence (`steamVerification` stays unverified) and it does not affect reputation.
+
+## Security review (S15-C, 2026-12-21)
+- **Problem.** The panel trusted the `#skintandem=` fragment. Anyone could write a Steam link carrying it, so a scammer could send a link that showed the SkinTandem panel and selected the victim's skins for the scammer's account.
+- **Fix.** `web.js` records a SHA-256 digest of the exact link (recipient, token, fragment) when the user really presses it on SkinTandem. `steam.js` starts only for a recorded link less than 30 minutes old; otherwise it warns and selects nothing. The private trade token is never stored.
+- **Store build.** `scripts/build-extension.mjs` keeps only the production origin; localhost and staging stay in the development copy.
+- **Still not proven.** Everything is tested against synthetic Steam pages only.

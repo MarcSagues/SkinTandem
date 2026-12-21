@@ -6,7 +6,19 @@
   var version = chrome.runtime.getManifest().version;
   document.documentElement.setAttribute('data-skintandem-extension', version);
   document.dispatchEvent(new CustomEvent('skintandem-extension', { detail: { version: version } }));
-  var core = { sameItem: function (a, b) { return a.code === b.code && a.offerId === b.offerId && a.state === b.state && a.seenAt === b.seenAt; } };
+  var core = globalThis.SkinTandemCore;
+  // S15-C: remember (as a digest, for 30 minutes) the Steam link the user presses here, so the helper on Steam can tell
+  // it from a forged one. Only real clicks count, and only links made for this very site.
+  function remember(e) {
+    if (!e.isTrusted) return;
+    var a = e.target instanceof Element && e.target.closest('a[href^="https://steamcommunity.com/tradeoffer/new/"]');
+    var h = a && core.parseHandoff(a.hash);
+    if (!h || h.origin !== location.origin) return;
+    core.linkDigest(a.href).then(function (digest) {
+      if (digest) chrome.storage.local.get({ handoffs: [] }, function (s) { chrome.storage.local.set({ handoffs: core.rememberHandoff(s.handoffs, digest, Date.now()) }); });
+    }, function () { /* crypto unavailable: the helper simply stays off */ });
+  }
+  ['click', 'auxclick', 'contextmenu'].forEach(function (t) { document.addEventListener(t, remember, true); });
   window.addEventListener('message', function (e) {
     var d = e.data;
     if (e.source !== window || e.origin !== location.origin || !d || d.source !== 'skintandem-web') return;

@@ -60,6 +60,7 @@ export function friendlyError(code:string|undefined,message:string|undefined):st
  switch(code){
   case 'VERSION_CONFLICT':return 'This offer changed while you were acting: the other player accepted, countered or withdrew it first. Your action was not applied. Refresh to see the latest version.';
   case 'INVALID_TRADE_STATUS':return 'This offer is no longer open (it was accepted, closed or one of its items was committed to another agreement). Nothing was changed. Refresh to see what happened.';
+  case 'ASSET_GONE':return (message||'A skin in this offer is no longer in its owner\'s Steam inventory.')+' It may have been sold or traded elsewhere; it has been removed from the Market. Nothing was sent.';
   case 'ASSET_RESERVED':return 'One of these items was just committed to another agreement. Nothing was changed; review the items and send a new offer.';
   default:return message||'Request failed';
  }
@@ -72,4 +73,11 @@ export function copyHint(item:CopyItem,inventory:readonly CopyItem[]):string|nul
  const n=item.float==null?NaN:Number(item.float);
  const marks=[Number.isFinite(n)?'float '+n.toFixed(8):null,item.paint_seed!=null?'pattern #'+item.paint_seed:null,item.phase??null].filter(Boolean);
  return `You own ${copies+1} copies: send the one with ${marks.length?marks.join(', '):'the same details shown here'}.`;
+}
+
+/** S14-C: what the Offer button says after checking the seller's Steam inventory. Null: open the offer. */
+export function precheckMessage(r:{verified:boolean;missingRequested:string[];missingOffered:string[]},owner:string):string|null{
+ if(r.missingRequested.length)return `This skin is no longer in ${owner}'s Steam inventory (sold or traded elsewhere). It has been removed from the Market.`;
+ if(r.missingOffered.length)return 'One of your skins is no longer in your Steam inventory. Sync your inventory and try again.';
+ return null;
 }

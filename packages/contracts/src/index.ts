@@ -11,6 +11,9 @@ export const ExpectedVersion = z.object({ expectedVersion:z.number().int().posit
 export const ReviseTradeInput = RevisionInput.extend({ expectedVersion:z.number().int().positive() }).strict();
 export const UnverifiedClosureInput = ExpectedVersion.extend({confirmedNoOpenOffer:z.literal(true)}).strict();
 export const LinkOfferInput = ExpectedVersion.extend({offerId:z.string().regex(/^[1-9][0-9]{0,19}$/)}).strict();
+// S16-B (ADR-014 phase 3): what the optional extension saw on the user's own Steam trade offers page.
+export const STEAM_OBSERVED_STATES=['ACTIVE','NEEDS_CONFIRMATION','ACCEPTED','DECLINED','CANCELED','COUNTERED','IN_ESCROW','EXPIRED','INVALID'] as const;
+export const SteamObservationsInput=z.object({items:z.array(z.object({code:z.string().regex(/^ST-[A-Z0-9]{8}$/),offerId:z.string().regex(/^[1-9][0-9]{0,19}$/),state:z.enum(STEAM_OBSERVED_STATES),seenAt:z.string().datetime()}).strict()).min(1).max(50)}).strict();
 export const MessageInput = z.object({body:z.string().trim().min(1).max(500)}).strict();
 // What a listing accepts in exchange (shared by single and bulk listing).
 export const Wants=z.discriminatedUnion('kind',[

@@ -7,7 +7,7 @@ import { fail } from './errors.ts';
 import { MIGRATIONS } from './db.ts';
 import { Actor, Anonymous, AUTH_SETTINGS, type AuthSettings } from './auth.ts';
 import { RateLimit } from './rate-limit.ts';
-import { CreateTradeInput, ReviseTradeInput, ExpectedVersion, LinkOfferInput, UnverifiedClosureInput, ListingInput, BulkListingInput, SettingsInput, RequestInput, MessageInput, Category, Id, MarketQuery } from '../../../packages/contracts/src/index.ts';
+import { CreateTradeInput, ReviseTradeInput, ExpectedVersion, LinkOfferInput, SteamObservationsInput, UnverifiedClosureInput, ListingInput, BulkListingInput, SettingsInput, RequestInput, MessageInput, Category, Id, MarketQuery } from '../../../packages/contracts/src/index.ts';
 export const SERVICE='MARKETPLACE_SERVICE';
 /** S14-C: what an offer needs from the inventory sync (a literal token avoids an import cycle with inventory-sync.ts). */
 type HoldingCheck={verifyHolding(owner:string,assetIds:readonly string[]):Promise<{verified:boolean;missing:string[]}>};
@@ -70,6 +70,7 @@ export class ApiController {
  @Post('trades/:id/accept') async accept(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.change(await this.svc.actor(actor),parse(Id,id),'accept',parse(ExpectedVersion,body).expectedVersion)}
  @Post('trades/:id/decline') async decline(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.change(await this.svc.actor(actor),parse(Id,id),'decline',parse(ExpectedVersion,body).expectedVersion)}
  @Post('trades/:id/withdraw') async withdraw(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.change(await this.svc.actor(actor),parse(Id,id),'withdraw',parse(ExpectedVersion,body).expectedVersion)}
+ @HttpCode(200) @Post('me/steam-observations') async steamObservations(@Actor()actor:string,@Body()body:unknown){return this.svc.observeSteam(await this.svc.actor(actor),parse(SteamObservationsInput,body).items)}
  @Post('trades/:id/steam-offer') async link(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){const d=parse(LinkOfferInput,body);return this.svc.change(await this.svc.actor(actor),parse(Id,id),'link',d.expectedVersion,d.offerId)}
  @RateLimit('tradeCreate') @Post('trades/:id/closure/request') async requestClosure(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){const d=parse(UnverifiedClosureInput,body);return this.svc.changeClosure(await this.svc.actor(actor),parse(Id,id),'request',d.expectedVersion,d.confirmedNoOpenOffer)}
  @Post('trades/:id/closure/withdraw') async withdrawClosure(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.changeClosure(await this.svc.actor(actor),parse(Id,id),'withdraw',parse(ExpectedVersion,body).expectedVersion)}

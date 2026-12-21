@@ -45,17 +45,18 @@ test('reads only the offer number from Steam\'s send response', () => {
 test('manifest: MV3, no permissions, only Steam\'s new-offer page and SkinTandem origins', () => {
   const m = JSON.parse(read('manifest.json'));
   assert.equal(m.manifest_version, 3);
-  for (const k of ['permissions', 'host_permissions', 'optional_permissions', 'optional_host_permissions', 'background', 'externally_connectable', 'web_accessible_resources', 'content_security_policy'])
+  assert.deepEqual(m.permissions, ['storage'], 'only local storage (phase 3 keeps sightings in this browser)');
+  for (const k of ['host_permissions', 'optional_permissions', 'optional_host_permissions', 'background', 'externally_connectable', 'web_accessible_resources', 'content_security_policy'])
     assert.equal(m[k], undefined, k);
   const matches = m.content_scripts.flatMap(c => c.matches);
   const web = m.content_scripts.find(c => c.js.includes('web.js')).matches.map(x => x.replace(/\/\*$/, ''));
-  assert.deepEqual([...new Set(matches)].sort(), ['https://steamcommunity.com/tradeoffer/new/*', ...core.ALLOWED_ORIGINS.map(o => o + '/*')].sort());
+  assert.deepEqual([...new Set(matches)].sort(), ['https://steamcommunity.com/tradeoffer/new/*', 'https://steamcommunity.com/id/*/tradeoffers*', 'https://steamcommunity.com/profiles/*/tradeoffers*', ...core.ALLOWED_ORIGINS.map(o => o + '/*')].sort());
   assert.deepEqual(web.sort(), [...core.ALLOWED_ORIGINS].sort(), 'manifest origins and core.js allowlist must match');
 });
 
 test('scripts never send data anywhere or touch cookies, and never press Steam\'s send or confirm buttons', () => {
   const files = readdirSync(dir).filter(f => f.endsWith('.js'));
-  assert.deepEqual(files.sort(), ['core.js', 'steam-page.js', 'steam.js', 'web.js']);
+  assert.deepEqual(files.sort(), ['core.js', 'offers.js', 'steam-page.js', 'steam.js', 'web.js']);
   for (const f of files) {
     const s = read(f);
     for (const banned of [/\bfetch\s*\(/, /sendBeacon/, /WebSocket/, /document\.cookie/, /chrome\.cookies/, /localStorage/, /\beval\s*\(/, /new Function/, /importScripts/, /ToggleReady|ConfirmTradeOffer|SendTradeOffer|AcceptTradeOffer/, /#you_notready|#trade_confirmbtn|\.click\s*\(\s*\)/])
@@ -64,4 +65,27 @@ test('scripts never send data anywhere or touch cookies, and never press Steam\'
   }
   // The only XHR the helper looks at is the user's own send; it reads the response, never opens a request itself.
   assert.doesNotMatch(read('steam-page.js'), /new XMLHttpRequest/);
+});
+
+test('phase 3: classifies Steam offer cards conservatively, in English and Spanish', () => {
+  const c = x => core.classifyOffer(x);
+  assert.equal(c({ active: true }), 'ACTIVE');
+  assert.equal(c({ active: false }), null, 'no banner and not active: unknown, not reported');
+  assert.equal(c({ bannerClass: 'tradeoffer_items_banner accepted', bannerText: 'Whatever' }), 'ACCEPTED');
+  for (const [t, s] of [['Trade Accepted', 'ACCEPTED'], ['Intercambio aceptado', 'ACCEPTED'], ['Trade Declined', 'DECLINED'], ['Oferta de intercambio rechazada', 'DECLINED'],
+    ['Trade Offer Canceled', 'CANCELED'], ['Oferta cancelada', 'CANCELED'], ['Counter Offer Made', 'COUNTERED'], ['Contraoferta realizada', 'COUNTERED'],
+    ['Awaiting Mobile Confirmation', 'NEEDS_CONFIRMATION'], ['Trade on hold', 'IN_ESCROW'], ['Trade Offer Expired', 'EXPIRED'], ['Items no longer available', 'INVALID'], ['Something new', null]])
+    assert.equal(c({ active: false, bannerText: t }), s, t);
+  assert.equal(core.codeIn('hey\nSkinTandem trade ST-ABCD1234 thanks'), 'ST-ABCD1234');
+  assert.equal(core.codeIn('SkinTandem trade ST-abcd1234'), null);
+});
+
+test('phase 3: pending sightings keep one entry per offer, newest wins, capped', () => {
+  let p = [];
+  p = core.mergePending(p, { code: 'ST-ABCD1234', offerId: '5550001', state: 'ACTIVE', seenAt: '2026-12-21T10:00:00Z' });
+  p = core.mergePending(p, { code: 'ST-ABCD1234', offerId: '5550001', state: 'ACCEPTED', seenAt: '2026-12-21T11:00:00Z' });
+  assert.deepEqual(JSON.parse(JSON.stringify(p)), [{ code: 'ST-ABCD1234', offerId: '5550001', state: 'ACCEPTED', seenAt: '2026-12-21T11:00:00Z' }]);
+  assert.equal(core.mergePending(p, { code: 'bad', offerId: '1', state: 'ACCEPTED', seenAt: '2026-12-21T11:00:00Z' }).length, 1, 'invalid entries are not added');
+  for (let i = 0; i < 60; i++) p = core.mergePending(p, { code: 'ST-ABCD1234', offerId: String(6000000 + i), state: 'ACTIVE', seenAt: '2026-12-21T12:00:00Z' });
+  assert.equal(p.length, 50);
 });

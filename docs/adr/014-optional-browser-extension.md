@@ -1,6 +1,6 @@
 # ADR-014 — Optional browser extension for the Steam handoff (proposal)
 
-**Status:** phases 1–2 accepted and built (S15-B, 2026-12-21: Marc asked to "carry on with the Chrome extension, its part on the web and the notice to install it"). Phase 3 still proposed. SkinTandem must keep working fully without it.
+**Status:** phases 1–2 built (S15-B) and phase 3 built as display-only observations (S16-B), 2026-12-21, at Marc's request ("the web must say where each trade stands: sent or not, accepted…"). SkinTandem must keep working fully without it.
 ADR-013 is reserved for the pre-offer holding check (S14-C).
 
 ## Context
@@ -70,3 +70,28 @@ ADR-013 is reserved for the pre-offer holding check (S14-C).
   - `pnpm test:extension`: parsing, allowlist, manifest and a static ban on network, cookies and Steam's send/confirm.
   - `apps/extension/test/e2e-fixture.py`: the real extension in Chromium against a **synthetic** Steam page.
   - **Not tested on the real Steam page.** Steam's internal functions (`TradePageSelectInventory`, `MoveItemToTrade`, `item730_2_<assetid>`) are assumptions to check with Marc's account.
+
+## Implementation of phase 3 (S16-B)
+- **Reading Steam's page.**
+  - `offers.js` runs on the user's own `steamcommunity.com/{id,profiles}/*/tradeoffers*` pages.
+  - For each offer card whose message carries `SkinTandem trade ST-XXXXXXXX`, or whose id the helper remembered after the user's Send, it reads the state Steam shows.
+  - The state comes from Steam's `accepted` class or the banner text, in English or Spanish. Unknown text is not reported.
+  - It keeps the sightings in `chrome.storage.local`. This is the only permission, `storage`, with at most 50 entries.
+- **Relay with no network.**
+  - When the signed-in site is open, it asks `web.js` for the pending sightings and records them with the user's own session via `POST /me/steam-observations`, then acknowledges them.
+  - The extension still never calls any server.
+- **Storage.**
+  - Each sighting is matched by trade code among the actor's own agreed trades. It is ignored if the reported Steam offer id differs.
+  - Table `steam_offer_observations` (migration 023) keeps one row per trade and observer; the newest sighting wins.
+  - Each change is written to the trade history and notified.
+- **Decision 3 (weight), default applied:**
+  - A sighting is shown as "seen by X's browser · not verified".
+  - It never changes the trade status, never counts as Steam evidence and never affects reputation.
+  - S16-A (an authorized source) stays BLOCKED.
+  - Marc may later decide that matching sightings from both sides close the trade.
+- **Web.**
+  - A progress bar in the trade room: Offer → Agreed → Sent on Steam → Steam result → Completed, with whose turn it is.
+  - A next-step line in the Trades list.
+- **Evidence.**
+  - Synthetic pages only.
+  - The Steam markup (`.tradeoffer`, `tradeofferid_<n>`, `.tradeoffer_items_ctn.active`, `.tradeoffer_items_banner`, `.tradeoffer_message`) and the Spanish banner texts are assumptions to check with a real account.

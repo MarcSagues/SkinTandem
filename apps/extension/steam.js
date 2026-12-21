@@ -47,6 +47,9 @@
       else say('Steam\'s trade window changed and the helper could not select anything. Add the items by hand.', 'bad');
     } else if (d.type === 'OFFER_SENT' && /^[1-9][0-9]{0,19}$/.test(String(d.offerId))) {
       reported = core.returnUrl(handoff, d.offerId);
+      // Remember which SkinTandem trade this offer belongs to, so the trade offers page can recognise it later
+      // even if the message was edited. Stored only in this browser.
+      try { chrome.storage.local.get({ offers: {} }, function (s) { var o = s.offers || {}; o[d.offerId] = handoff.code; var k = Object.keys(o); while (k.length > 200) delete o[k.shift()]; chrome.storage.local.set({ offers: o }); }); } catch (e) { /* storage unavailable */ }
       say('Offer ' + d.offerId + ' created. Confirm it in the Steam app if Steam asks, then report it.', 'ok');
       var r = $('.report'); r.hidden = !reported; r.textContent = 'Report offer ' + d.offerId + ' to SkinTandem';
     }

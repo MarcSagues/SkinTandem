@@ -9,6 +9,8 @@ from playwright.sync_api import sync_playwright
 
 EXT = pathlib.Path(__file__).resolve().parents[1]
 FIXTURE = (EXT / 'test/fixture/tradeoffer.html').read_text()
+OFFERS = (EXT / 'test/fixture/tradeoffers.html').read_text()
+VERSION = __import__('json').loads((EXT / 'manifest.json').read_text())['version']
 ORIGIN = 'https://skintandem-staging.lvh.me'
 
 def frag(give, receive):
@@ -26,6 +28,8 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
         url = r.request.url
         if url.startswith('https://steamcommunity.com/tradeoffer/new/send'):
             sent.append(url); return r.fulfill(status=200, content_type='application/json', body='{"tradeofferid":"5550001","needs_mobile_confirmation":true}')
+        if url.startswith('https://steamcommunity.com/id/fixture/tradeoffers'):
+            return r.fulfill(status=200, content_type='text/html', body=OFFERS)
         if url.startswith('https://steamcommunity.com/tradeoffer/new/'):
             return r.fulfill(status=200, content_type='text/html', body=FIXTURE)
         if url.startswith(ORIGIN):
@@ -39,7 +43,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
 
     # 1. The site sees the helper.
     pg = ctx.new_page(); pg.goto(ORIGIN + '/trades/t-fixture'); pg.wait_for_timeout(500)
-    check(pg.evaluate("document.documentElement.getAttribute('data-skintandem-extension')") == '0.1.0', 'site detects the helper (data-skintandem-extension)')
+    check(pg.evaluate("document.documentElement.getAttribute('data-skintandem-extension')") == VERSION, 'site detects the helper (data-skintandem-extension)')
 
     # 2. Without the fragment, the helper stays out of Steam's page.
     pg.goto('https://steamcommunity.com/tradeoffer/new/?partner=1&token=x'); pg.wait_for_timeout(800)
@@ -75,6 +79,18 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     bad = base64.urlsafe_b64encode(json.dumps({'v': 1, 'trade': 't', 'code': 'ST-ABCDEFGH', 'origin': 'https://evil.example', 'give': ['1000001'], 'receive': []}).encode()).decode().rstrip('=')
     pg2.goto('https://steamcommunity.com/tradeoffer/new/?partner=1&token=y#skintandem=' + bad); pg2.wait_for_timeout(800)
     check(pg2.locator('#skintandem-helper').count() == 0, 'fragment for another site is ignored')
+    # 7. Phase 3: the offers page notes SkinTandem offers (by code in the message, or by the offer id remembered at
+    #    step 4) and the site receives them when it asks; unrelated offers are ignored.
+    pg3 = ctx.new_page(); pg3.goto('https://steamcommunity.com/id/fixture/tradeoffers/'); pg3.wait_for_timeout(1200)
+    site = ctx.new_page(); site.goto(ORIGIN + '/trades'); site.wait_for_timeout(400)
+    got = site.evaluate('''() => new Promise(res => { addEventListener('message', e => { if (e.data && e.data.source === 'skintandem-ext' && e.data.type === 'OBSERVATIONS') res(e.data.items) });
+      postMessage({source:'skintandem-web',type:'GET_OBSERVATIONS'}, location.origin) })''')
+    pairs = sorted((x['offerId'], x['code'], x['state']) for x in got)
+    check(pairs == [('5550001', 'ST-FIXTURE1', 'ACCEPTED'), ('5550002', 'ST-FIXTURE2', 'ACTIVE')], 'site receives the noted offers: ' + str(pairs))
+    site.evaluate('items => postMessage({source:"skintandem-web",type:"OBSERVATIONS_ACK",items}, location.origin)', got); site.wait_for_timeout(400)
+    left = site.evaluate('''() => new Promise(res => { addEventListener('message', e => { if (e.data && e.data.type === 'OBSERVATIONS') res(e.data.items) });
+      postMessage({source:'skintandem-web',type:'GET_OBSERVATIONS'}, location.origin) })''')
+    check(left == [], 'acknowledged sightings are dropped')
     ctx.close()
 print('E2E fixture: ' + ('all passed' if ok else 'FAILED'))
 sys.exit(0 if ok else 1)

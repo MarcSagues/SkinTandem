@@ -62,3 +62,12 @@ test('closure actions depend on role, authoritative deadline and unverified stat
  assert.equal(tradeActions({...trade,status:'PENDING_ON_STEAM',steamVerification:'VERIFIED'},'alice').canRequestClosure,false);
  assert.match(statusNotice(requested,false),/still reserved/);
 });
+
+test('S14-C: the Offer button explains a skin sold elsewhere; a failed send says nothing was sent',async()=>{
+ const {precheckMessage,friendlyError}=await import('../app/trade-view');
+ assert.equal(precheckMessage({verified:true,missingRequested:[],missingOffered:[]},'Bob'),null);
+ assert.equal(precheckMessage({verified:false,missingRequested:[],missingOffered:[]},'Bob'),null,'Steam unreachable: the offer still opens');
+ assert.match(precheckMessage({verified:true,missingRequested:['x'],missingOffered:[]},'Bob')!,/no longer in Bob's Steam inventory/);
+ assert.match(precheckMessage({verified:true,missingRequested:[],missingOffered:['y']},'Bob')!,/your Steam inventory/);
+ assert.match(friendlyError('ASSET_GONE',undefined),/Nothing was sent/);
+});

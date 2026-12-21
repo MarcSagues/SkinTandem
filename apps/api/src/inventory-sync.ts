@@ -24,6 +24,9 @@ import { SteamInventoryClient, type SteamInventoryItem, type SteamInventoryResul
 // - no float, no price: price_known = false until a price source is approved.
 
 export const INVENTORY_SYNC_SERVICE = 'INVENTORY_SYNC_SERVICE';
+/** S14-C: an inventory read this recent counts as current when an offer is made. */
+export const FRESH_SECONDS=60;
+const VERIFY_RETRY_SECONDS=20;
 export type SyncOptions = { cooldownSeconds: number; rateLimitedCooldownSeconds: number };
 export const DEFAULT_SYNC_OPTIONS: SyncOptions = { cooldownSeconds: 60, rateLimitedCooldownSeconds: 300 };
 type Eligibility = { steamId: string };
@@ -119,6 +122,44 @@ export class InventorySyncService {
     }
     const applied=await this.apply(actor,steamId,attempt,result,enrichment?.kind==='OK'?enrichment.items:undefined);
     return withDetails?{...applied,inspectionResult:enrichment?.kind??'UNAVAILABLE'}:applied;
+  }
+
+  /**
+   * S14-C (Marc, 2026-12-21): before an offer, make sure the owner still holds these skins on Steam; they may have
+   * sold them elsewhere seconds ago. Reads the owner's public inventory at most once per FRESH_SECONDS. A successful
+   * read is applied as an ordinary sync (gone skins leave the Market). A failed read changes nothing for the owner:
+   * a buyer's click must never hide the seller's listings because Steam hiccuped. Demo items are not checked.
+   */
+  async verifyHolding(owner:string,assetIds:readonly string[]):Promise<{verified:boolean;missing:string[]}>{
+    const ids=[...new Set(assetIds)];
+    if(!ids.length)return {verified:true,missing:[]};
+    const steamRows=await this.db.query<{id:string}>("SELECT id FROM inventory_items WHERE owner_id=$1 AND id=ANY($2::text[]) AND source='steam'",[owner,ids]);
+    if(!steamRows.length)return {verified:true,missing:[]};
+    const missing=async()=>(await this.db.query<{id:string}>(
+      `SELECT id FROM inventory_items WHERE owner_id=$1 AND id=ANY($2::text[]) AND source='steam' AND (removed_at IS NOT NULL OR NOT tradable)`,[owner,ids])).map(r=>r.id);
+    const fresh=async()=>Boolean((await this.db.query<{fresh:boolean}>(
+      `SELECT last_result='OK' AND last_success_at>=now()-make_interval(secs=>$2::int) AS fresh FROM steam_inventory_sync WHERE user_id=$1`,[owner,FRESH_SECONDS]))[0]?.fresh);
+    if(await fresh())return {verified:true,missing:await missing()};
+    const eligible=await this.eligibility(owner);
+    if(!eligible.ok)return {verified:false,missing:await missing()};
+    // Same lease as a manual sync, but a recent attempt or a Steam rate limit means "not verified", never a wait.
+    const attempt=randomUUID();
+    const claimed=await this.db.query(
+      `INSERT INTO steam_inventory_sync(user_id,last_attempt_at,attempt_id,lease_until) VALUES($1,now(),$2,now()+make_interval(secs=>$3::int))
+       ON CONFLICT(user_id) DO UPDATE SET last_attempt_at=now(),attempt_id=$2,lease_until=now()+make_interval(secs=>$3::int)
+       WHERE (steam_inventory_sync.lease_until IS NULL OR steam_inventory_sync.lease_until<=now())
+         AND steam_inventory_sync.last_attempt_at<=now()-make_interval(secs=>CASE WHEN steam_inventory_sync.last_result='RATE_LIMITED' THEN $5::int ELSE $4::int END)
+       RETURNING user_id`,[owner,attempt,LEASE_SECONDS,VERIFY_RETRY_SECONDS,this.options.rateLimitedCooldownSeconds]);
+    if(!claimed.length)return {verified:await fresh(),missing:await missing()};
+    const steamId=eligible.value.steamId;
+    const result=await this.serialized(()=>this.client.fetchInventory(steamId)).catch(()=>({kind:'UNAVAILABLE'} as const));
+    if(result.kind!=='OK'){
+      // Release the lease only. last_result, eligibility and the owner's listings stay as they were.
+      await this.db.query('UPDATE steam_inventory_sync SET attempt_id=NULL,lease_until=NULL WHERE user_id=$1 AND attempt_id=$2',[owner,attempt]);
+      return {verified:false,missing:await missing()};
+    }
+    const applied=await this.apply(owner,steamId,attempt,result).catch(()=>null);
+    return {verified:applied?.result==='OK',missing:await missing()};
   }
 
   private serialized<T>(task: () => Promise<T>): Promise<T> {

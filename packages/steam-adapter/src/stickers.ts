@@ -30,6 +30,17 @@ function cleanName(value:string){
  const name=decodeLabel(value).trim();
  return name&&name.length<=200&&!/[<>\u0000-\u001f\u007f\ufffd\u202a-\u202e\u2066-\u2069]/u.test(name)&&!/(?:https?:|steam:|javascript:|www\.)/i.test(name)?name:null;
 }
+/** S07-H: "A, B (Holo, Ranked) | Event" — split on ", " only outside parentheses; names may contain commas. */
+function splitNames(list:string):string[]{
+ const out:string[]=[];let depth=0,start=0;
+ for(let i=0;i<list.length;i++){
+  const c=list[i];
+  if(c==='(')depth++;else if(c===')')depth=Math.max(0,depth-1);
+  else if(c===','&&depth===0&&/\s/.test(list[i+1]??'')){out.push(list.slice(start,i));start=i+1;while(/\s/.test(list[start]??''))start++;i=start-1}
+ }
+ out.push(list.slice(start));
+ return out;
+}
 export function accessories(descriptions:unknown):Accessories|undefined{
  if(!Array.isArray(descriptions)||descriptions.length>128)return;
  const out:Accessories={stickers:[],charms:[]};
@@ -51,7 +62,7 @@ export function accessories(descriptions:unknown):Accessories|undefined{
    const slab=/^sticker\s+slab/i.test(match[1]!);
    if(slab&&!charmBlock)continue;
    const kind=/^sticker/i.test(match[1]!)&&!slab?'stickers':'charms';
-   for(const part of kind==='stickers'?match[2]!.split(/,\s+/):[match[2]!]){
+   for(const part of kind==='stickers'?splitNames(match[2]!):[match[2]!]){
     const name=cleanName(slab?'Sticker Slab: '+part:part);
     if(!name){invalid.add(kind);break}
     batch[kind].push({name,icon:null});

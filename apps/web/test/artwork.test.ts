@@ -44,13 +44,11 @@ test('no accessories: nothing is rendered, so the card and the inspect button ke
  assert.equal(await html({stickers:[],attachments:{stickers:[],charms:[]}}),'');
 });
 
-test('CSS reserves room for the inspect and zoom buttons for any sticker count',()=>{
+test('CSS reserves room for the details button for any sticker count',()=>{
  const css=readFileSync(new URL('../app/components/market-inventory.css',import.meta.url),'utf8');
- // Card: decals share 100cqw minus the 7px inset + 34px inspect button + gap; never wider than the original clamp.
+ // Card: decals share 100cqw minus the 7px inset + 34px button + gap; never wider than the original clamp.
  assert.match(css,/\.st-decal\{[^}]*width:min\(clamp\(16px,16cqw,31px\),calc\(\(100cqw - 52px\) \/ var\(--decals,1\)\)\)/);
- // Inspector stage: same rule around the 34px zoom button, 12px artwork inset.
- assert.match(css,/\.st-stage \.st-decal\{width:min\(clamp\(28px,10cqw,54px\),calc\(\(100cqw - 60px\) \/ var\(--decals,1\)\)\)\}/);
  assert.match(css,/\.st-preview,\.st-stage button\{position:absolute;bottom:7px;right:7px;[^}]*width:34px;height:34px/);
- // While zoomed the artwork steps aside and the zoom button stays reachable.
- assert.match(css,/\.st-stage\.is-zoomed \.st-artwork\{display:none\}/);
+ // S10-F: the large image (and its zoom) was replaced by a details list of the applied items.
+ assert.match(css,/\.st-accessories li\{display:flex/);
 });

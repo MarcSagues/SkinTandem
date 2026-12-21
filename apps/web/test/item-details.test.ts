@@ -52,3 +52,19 @@ test('inspector offers «Inspect in game» with the masked CS2 link and a copy b
  const unsafe=renderToStaticMarkup(React.createElement(Inspector,{item:{title:'X',wear:'FT',inspect_link:'javascript:alert(1)'},image:'/assets/x.png',close:()=>{}}));
  assert.doesNotMatch(unsafe,/javascript:|Inspect in game/);
 });
+
+test('S10-F: the details panel lists every applied sticker and charm with its data, without a large image',async()=>{
+ const React=await import('react');
+ (globalThis as {React?:unknown}).React=React;
+ const {renderToStaticMarkup}=await import('react-dom/server');
+ const {Inspector}=await import('../app/components/ItemPreview');
+ const item={title:'AK-47 | Neon Rider',wear:'FT',inspect_link:null,stickers:['KOI (Holo)','KOI (Holo)'],
+  attachments:{stickers:[{name:'KOI (Holo)',icon:null,slot:0,wear:0},{name:'KOI (Holo)',icon:null,slot:1,wear:0.25}],charms:[{name:"Lil' Cat",icon:null,pattern:82500}]},
+  accessory_prices:{'Sticker | KOI (Holo)':950}};
+ const html=renderToStaticMarkup(React.createElement(Inspector,{item,image:'/assets/x.png',close:()=>{}}));
+ assert.doesNotMatch(html,/<img[^>]*assets\/x\.png/,'no large image');
+ assert.match(html,/Sticker \| KOI \(Holo\)<\/strong><small>0% wear · Slot 1 · Reference price: €9\.50/);
+ assert.match(html,/25% wear · Slot 2/);
+ assert.match(html,/Charm \| Lil&#x27; Cat<\/strong><small>Pattern #82500/);
+ assert.match(html,/Exact placement depends on the weapon model\./);
+});

@@ -114,3 +114,14 @@
 .st-tip .st-tip-title{font-weight:600;overflow-wrap:anywhere}
 /* S06-A: buttons drawn over item artwork keep a light icon on the dark overlay in every theme. */
 .st-preview,.st-stage button{color:var(--overlay-fg,#f3f1e9)}
+
+/* S10-F: details panel instead of a large image (sticker positions are not reliable outside the game). */
+.st-details{width:min(560px,96vw)}
+.st-accessories{padding:4px 18px 8px}
+.st-accessories ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.st-accessories li{display:flex;align-items:center;gap:12px;padding:8px 10px;background:var(--surface-2);border:1px solid var(--border);border-radius:6px}
+.st-accessories li .st-decal{width:48px;flex:none}
+.st-accessories li span{display:grid;gap:2px;min-width:0}
+.st-accessories li strong{font-size:13px;overflow-wrap:anywhere}
+.st-accessories .st-none{color:var(--muted);padding:12px 0}
+.st-details .st-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}

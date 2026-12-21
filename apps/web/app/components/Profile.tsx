@@ -35,6 +35,8 @@ export default function Profile({id,actor,api,onBack,onOwnInventory,onMakeOffer,
  useEffect(()=>{void load()},[load]);
  async function showAll(){setView('all');if(all||own)return;try{setAll(await api<Item[]>('/traders/'+encodeURIComponent(id)+'/inventory'))}catch(e){setErr(e instanceof Error?e.message:'Inventory unavailable')}}
  const name=profile?.display_name??'';
+ // S10-P: only a steamcommunity.com profile URL is ever linked.
+ const steamUrl=profile?.steam_profile_url&&/^https:\/\/steamcommunity\.com\/profiles\/7656119\d{10}$/.test(profile.steam_profile_url)?profile.steam_profile_url:null;
  const offer=(itemId?:string)=>onMakeOffer({recipientId:id,recipientName:name,offeredAssetIds:[],requestedAssetIds:itemId?[itemId]:[]});
  const asListing=(x:Item):Listing=>({...x,listing_id:x.id,owner_name:name,accepts_items_i_own:false,mine:own});
  const cards=view==='listed'?(page?.items??[]):(all??[]).map(asListing);
@@ -49,6 +51,7 @@ export default function Profile({id,actor,api,onBack,onOwnInventory,onMakeOffer,
      <span className={'profile-badge'+(profile.identity_verified?' verified':'')}>{profile.identity_verified?'✓ Steam verified':'Demo account'}</span>
     </div>
     <div className="profile-actions">
+     {steamUrl&&<a className="btn outline" href={steamUrl} target="_blank" rel="noopener noreferrer">Steam profile ↗</a>}
      {own?<><button className="btn" onClick={onOwnInventory}>Manage inventory</button>{onSettings&&<button className="btn outline" onClick={onSettings}>Settings</button>}</>
       :<><button className="btn primary" onClick={()=>offer()}>Make offer</button><button className="textbtn profile-report" aria-label="Report trader" onClick={()=>setReporting(true)}>Report</button></>}
     </div>

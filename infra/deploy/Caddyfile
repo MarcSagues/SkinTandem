@@ -15,7 +15,11 @@
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
 	}
-	# Only /api/* reaches the API. /metrics and /docs are therefore never public.
+	# Do not leave private routes to the frontend fallback.
+	@private path /metrics /metrics/* /docs /docs/* /docs-json /docs-yaml
+	handle @private {
+		respond 404
+	}
 	handle /api/* {
 		reverse_proxy {$API_UPSTREAM:api:4000}
 	}

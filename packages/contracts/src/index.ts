@@ -38,6 +38,20 @@ export type ReviseTradeDto=z.infer<typeof ReviseTradeInput>;
 // Input type: marginPct and maxDiscountPct are optional (defaults 8 and none, S09-A).
 export type ListingDto=z.input<typeof ListingInput>;
 // S10-E: list up to 200 skins at once with the same terms (one write instead of one per skin).
+/** S10-J: one page of the Market. Filters and sort apply to every active listing, not to a capped slice. */
+export const MarketSort=z.enum(['value-low','value-high','float','name','newest','best-deal']);
+export const Wear=z.enum(['FN','MW','FT','WW','BS']);
+export const MarketQuery=z.object({
+ category:Category.optional(),
+ q:z.string().max(100).optional(),
+ wear:z.string().max(20).optional().transform(v=>v?v.split(',').filter(Boolean):[]).pipe(z.array(Wear).max(5)),
+ acceptsOwn:z.enum(['true','false']).optional().transform(v=>v==='true'),
+ acceptsCategory:Category.optional(),
+ sort:MarketSort.default('value-low'),
+ cursor:z.string().regex(/^\d{1,5}$/).optional().transform(v=>v?Number(v):0),
+ limit:z.string().regex(/^\d{1,3}$/).optional().transform(v=>v?Number(v):48).pipe(z.number().int().min(1).max(100)),
+}).strict();
+export type MarketQueryDto=z.output<typeof MarketQuery>;
 export const BulkListingInput=z.object({assetIds:z.array(Id).min(1).max(200).refine(ids=>new Set(ids).size===ids.length,'Duplicate asset ID'),marginPct:z.number().min(-90).max(500).default(8),maxDiscountPct:z.number().min(0).max(95).nullable().default(null),wants:Wants}).strict()
  .superRefine((v,ctx)=>{if(v.wants.kind==='range'&&v.wants.maxMinor<v.wants.minMinor)ctx.addIssue({code:'custom',path:['wants','maxMinor'],message:'Maximum must be at least minimum'})});
 export type BulkListingDto=z.input<typeof BulkListingInput>;

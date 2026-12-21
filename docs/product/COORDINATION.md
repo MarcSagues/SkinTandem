@@ -31,6 +31,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S18-A | P1 | WAIT | Codex | S07-A, S08-A, S10-A, S10-B, S08-B | docs/qa/inventory.md | Recorrer dos usuarios, inventarios, anuncios y propuestas. Documentar cobertura de precios, fase y amuleto, caducidad y fallos de terceros sin identificadores. |
 | S23-A | P1 | WAIT | Codex | S14-A, S17-A, S18-A, S24-A | docs/qa/beta.md | Revisar seguridad, privacidad, métricas y rollback antes de recomendar la beta a Marc. Sin despliegue automático. |
 | S23-B | P0 | DONE | Codex | - | apps/api/src/controller.ts, apps/api/test/observability.test.ts, apps/api/test/steam-login.test.ts, docs/api.md | Mostrar el modo de autenticación real en health/live |
+| S23-C | P0 | DONE | Codex | - | .github/workflows/production-check.yml, scripts/check-production.sh, docs/qa/production.md | Ensayar Compose de producción completo con HTTPS aislado, sin cuentas reales ni despliegue. |
 | S16-A | P2 | BLOCKED | Codex | - | docs/adr/ | Hace falta una fuente autorizada para observar un rechazo, acreditar oferta, actores e ítems y notificarlo. No inferirlo por desaparición del inventario. |
 | S23-D | P0 | DONE | Codex | - | infra/deploy/Caddyfile | Responder 404 en el gateway de producción para métricas y documentación privada como en staging. |
 | S21-A | P0 | DONE | Codex | - | docs/qa/cross-review.md, docs/product/handoffs/, infra/db/review-014-020.mjs | Documentar revisión cruzada de las PR 1–26 y verificar la vista 014–020 |

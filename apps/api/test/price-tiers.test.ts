@@ -119,3 +119,19 @@ test('S07-E: applied stickers and charms get a reference price, refreshed every 
     assert.deepEqual(calls.sort(), ["AK-47 | A (Field-Tested)", "Charm | Lil' Cat", 'Sticker | KOI (Holo) | Copenhagen 2024']);
   });
 });
+
+test('listed error waits 30 minutes and an idle cycle is healthy',()=>fixture([{name:'AK-47 | A (Field-Tested)'}],async db=>{
+ await db.exec("UPDATE inventory_items SET listed=true");
+ let calls=0;
+ const service=new CSFloatRefresh(db,{rate,quote:async()=>{
+  if(++calls===1)throw new FeedError('UNAVAILABLE',120,404);
+  return priced;
+ }});
+ assert.equal(await service.refresh(),'UNAVAILABLE');
+ await age(db,'29 minutes');await allowNextRun(db);
+ assert.equal(await service.refresh(),'OK');
+ assert.equal(calls,1);
+ assert.equal((await db.query("SELECT last_success_at IS NOT NULL AS healthy FROM pricing_refresh"))[0]?.healthy,true);
+ await age(db,'30 minutes');await allowNextRun(db);
+ assert.equal(await service.refresh(),'OK');assert.equal(calls,2);
+}));

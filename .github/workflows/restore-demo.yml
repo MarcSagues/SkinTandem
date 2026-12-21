@@ -50,14 +50,14 @@ jobs:
           expected=$(check source_demo)
           inside createdb -U postgres recovery_015
           snapshot source_demo recovery_015
-          upgrade source_demo 16 20
+          upgrade source_demo 16 21
           test "$(check recovery_015)" = "$expected"
           test "$(sql recovery_015 -c "SELECT to_regclass('public.user_settings') IS NULL")" = t
-          upgrade recovery_015 16 20
+          upgrade recovery_015 16 21
           test "$(check recovery_015)" = "$expected"
           sql source_demo -c "INSERT INTO user_settings(user_id,default_margin_pct) VALUES('alice',17)" >/dev/null
-          inside createdb -U postgres recovery_020
-          snapshot source_demo recovery_020
-          test "$(check recovery_020)" = "$expected"
-          test "$(sql recovery_020 -c 'SELECT default_margin_pct=17 FROM user_settings')" = t
-          echo "Restored 015, applied 016-020 again and restored 020 including settings."
+          inside createdb -U postgres recovery_021
+          snapshot source_demo recovery_021
+          test "$(check recovery_021)" = "$expected"
+          test "$(sql recovery_021 -c 'SELECT default_margin_pct=17 FROM user_settings')" = t
+          echo "Restored 015, applied 016-021 again and restored 021 including settings."

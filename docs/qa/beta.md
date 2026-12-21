@@ -27,3 +27,5 @@ Evidencia de referencia en [CI PostgreSQL y validación de #27](https://github.c
 4. Verificar esquema esperado por ese binario, autenticación sin demo, inventario, anuncios, revisiones y reservas, permisos y métricas. Reabrir de forma controlada y comprobar el worker por separado. La restauración nunca confirma un resultado externo.
 
 [Ensayo propuesto para esta rama](https://github.com/MarcSagues/SkinTandem/actions?query=workflow%3A%22Restore+demo+database%22). PostgreSQL 16 sin red externa, datos ficticios y bases desechables. Comprueba restauración 015, actualización a 020 y restauración 020 con preferencias. No mide la ventana real ni prueba accesos, custodia de copias, sesiones ni conciliación de operaciones reales. Para autorizar la beta faltan el resultado de S18-A, la comprobación de accesos privados, alertas, restauración del entorno candidato y la decisión de Marc.
+
+Ampliación (Claude, 2026-12-21): el ensayo de restauración del workflow `restore-demo.yml` aplica ahora 016–021. La migración 021 (S08-F, respaldo de Skinport) solo cambia el cálculo de la vista: los datos de la demo restaurados coinciden antes y después.

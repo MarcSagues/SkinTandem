@@ -15,8 +15,9 @@
 .cat-panel .weapon-tabs{margin:0;background:var(--surface-2)}
 .skin-strip-wrap{position:relative;min-width:0}
 .cat-panel .weapon-tabs,.skin-strip{min-width:0;max-width:100%}
-.skin-strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;padding-bottom:4px}
-.skin-card{--rarity:var(--accent);position:relative;flex:0 0 190px;height:196px;scroll-snap-align:start;display:grid;grid-template-rows:auto auto auto 1fr;justify-items:center;padding:12px 10px 0;border-radius:10px;
+/* S10-W: no scroll snapping — it pulled every wheel step back to the same card, so the strip seemed stuck. */
+.skin-strip{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding-bottom:4px}
+.skin-card{--rarity:var(--accent);position:relative;flex:0 0 190px;height:196px;display:grid;grid-template-rows:auto auto auto 1fr;justify-items:center;padding:12px 10px 0;border-radius:10px;
  border:1px solid var(--border,var(--hairline));border-bottom:3px solid var(--rarity);color:var(--text);text-align:center;overflow:hidden;
  background:linear-gradient(180deg,var(--surface-2) 35%,color-mix(in srgb,var(--rarity) 32%,var(--surface-2)) 100%)}
 .skin-card:hover{filter:brightness(1.08)}

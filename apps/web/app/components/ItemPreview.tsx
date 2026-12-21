@@ -1,11 +1,11 @@
 'use client';
-import {useEffect,useRef,useState,type CSSProperties} from 'react';
+import {useCallback,useEffect,useRef,useState,type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
 import {safeInspectLink,itemDetailText,type ItemDetails,type Decoration} from '../api-types';
 import {inspectURL,renderURL} from '../preview';
 import {decorationLines} from '../accessories';
 
-type PreviewItem=ItemDetails & {title:string;wear:string};
+type PreviewItem=ItemDetails & {title:string;wear:string;rarity_color?:string|null};
 /** S07-E: hover, focus or tap shows a CSFloat-style tooltip. Rendered in <body> so the card never clips it. */
 function Decal({part,kind,prices}:{part:Decoration;kind:'Sticker'|'Charm';prices?:Record<string,number>|null}){
  const [failed,setFailed]=useState(false);
@@ -38,15 +38,16 @@ type Props={item:PreviewItem;image:string|null};
 export function PreviewButton({item,image}:Props){
  const [open,setOpen]=useState(false);
  const opener=useRef<HTMLButtonElement>(null),wasOpen=useRef(false);
+ const closeViewer=useCallback(()=>setOpen(false),[]);
  // The dialog is unmounted on close, so the browser cannot restore focus by itself: send it back to the opener.
  useEffect(()=>{if(wasOpen.current&&!open)opener.current?.focus({preventScroll:true});wasOpen.current=open},[open]);
- // S10-F: the panel is useful when there is an inspect link or something applied to list.
- if(!safeInspectLink(item.inspect_link)&&!(item.stickers?.length||item.attachments?.charms.length))return null;
+ // S10-U: the magnifier opens the full-screen viewer whenever there is an image (or an inspect link / accessories).
+ if(!image&&!safeInspectLink(item.inspect_link)&&!(item.stickers?.length||item.attachments?.charms.length))return null;
  return <>
-  <button ref={opener} type="button" className="st-preview" title="Stickers, charm and inspect" aria-label={'Details of '+item.title} onClick={()=>setOpen(true)}>
+  <button ref={opener} type="button" className="st-preview" title="Inspect" aria-label={'Inspect '+item.title} onClick={e=>{e.stopPropagation();setOpen(true)}}>
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/><circle cx="11" cy="11" r="4.3"/><path d="m14 14 4 4"/></svg>
   </button>
-  {open&&createPortal(<Inspector item={item} image={image} close={()=>setOpen(false)}/>,document.body)}
+  {open&&createPortal(<InspectViewer item={item} image={image} close={closeViewer}/>,document.body)}
  </>;
 }
 /** S10-D: copy the item certificate (never an account or asset ID) for any external viewer. */
@@ -57,34 +58,35 @@ function CopyInspectLink({link}:{link:string}){
   {state==='copied'?'Link copied':state==='failed'?'Copy failed':'Copy inspect link'}</button>;
 }
 
-/** S10-F: the certificate gives explicit coordinates for very few stickers (6 of 128 on Marc's inventory); default
- * slots depend on each weapon model, which we do not have. So there is no large image pretending to show placement:
- * the panel lists every applied sticker and charm with its data, and "Inspect in game" shows the real placement. */
-export function Inspector({item,close}:Props&{close:()=>void}){
- const dialog=useRef<HTMLDialogElement>(null);
+/**
+ * S10-U (Marc, 2026-12-21): the magnifier opens a full-screen viewer, as on CSFloat: Steam's large image with zoom,
+ * every applied sticker and charm with its data, and «Inspect in game» / «Copy inspect link». The certificate gives
+ * sticker coordinates for very few items, so placement is not drawn on the image; the game shows it exactly.
+ */
+export function InspectViewer({item,image,close}:Props&{close:()=>void}){
+ const [zoom,setZoom]=useState(false),[origin,setOrigin]=useState('50% 50%');
  const inspect=safeInspectLink(item.inspect_link),link=inspectURL(inspect);
  const charms=item.attachments?.charms??[],stickers=item.stickers??[];
  const parts:{part:Decoration;kind:'Sticker'|'Charm'}[]=[
   ...stickers.map((name,i)=>{const p=item.attachments?.stickers[i];return {part:p?.name===name?p:{name,icon:null},kind:'Sticker' as const}}),
   ...charms.map(part=>({part,kind:'Charm' as const}))];
+ const rarity=item.rarity_color&&/^[0-9a-f]{6}$/i.test(item.rarity_color)?{['--rarity' as string]:'#'+item.rarity_color} as CSSProperties:undefined;
  useEffect(()=>{
-  const el=dialog.current!,old=document.body.style.overflow;
-  el.showModal();document.body.style.overflow='hidden';
-  return ()=>{el.close();document.body.style.overflow=old};
- },[]);
- return <dialog ref={dialog} className="st-inspector st-details" aria-label={'Details of '+item.title} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget)close()}}>
-  <section>
-   <header><h2>{item.title}</h2><button className="iconbtn" type="button" aria-label="Close details" onClick={close}>×</button></header>
-   <div className="st-accessories">
-    {parts.length?<ul aria-label="Applied stickers and charm">{parts.map(({part,kind},i)=>{const lines=decorationLines(part,kind,item.accessory_prices);return <li key={i}>
-     <Decal part={part} kind={kind} prices={item.accessory_prices}/>
-     <span><strong>{lines[0]}</strong>{lines.length>1&&<small>{lines.slice(1).join(' · ')}</small>}</span>
-    </li>})}</ul>:<p className="st-none">No stickers or charm applied.</p>}
+  const old=document.body.style.overflow;document.body.style.overflow='hidden';
+  const k=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();close()}};window.addEventListener('keydown',k,true);
+  return()=>{document.body.style.overflow=old;window.removeEventListener('keydown',k,true)};
+ },[close]);
+ return <div className="ld-viewer" role="dialog" aria-modal="true" aria-label={'Inspect '+item.title} onClick={e=>{if(e.target===e.currentTarget)close()}}>
+  <div className="ld-viewer-box" style={rarity}>
+   <header><strong>{item.title}</strong><span>{itemDetailText(item)}</span>
+    {link&&<span className="ld-viewer-actions"><a className="btn sm primary" href={link} title="Opens this exact item in CS2. Requires the game installed.">Inspect in game</a><CopyInspectLink link={link}/></span>}
+    <button type="button" className="ld-close" aria-label="Close viewer" onClick={close}>×</button></header>
+   <div className={'ld-viewer-stage'+(zoom?' zoomed':'')} onClick={()=>setZoom(z=>!z)} onMouseMove={e=>{const r=e.currentTarget.getBoundingClientRect();setOrigin(`${((e.clientX-r.left)/r.width*100).toFixed(1)}% ${((e.clientY-r.top)/r.height*100).toFixed(1)}%`)}}>
+    {image?<img src={image} alt={item.title} referrerPolicy="no-referrer" style={{transformOrigin:origin}}/>:<span className="ld-noimage">No image</span>}
    </div>
-   <footer><strong>{itemDetailText(item)}</strong>
-    {(parts.length>0||link)&&<p>{parts.length?'Exact placement depends on the weapon model'+(link?'; Inspect in game shows it as Steam does.':'.'):'Inspect in game shows the item as Steam does.'}</p>}
-    {link&&<div className="st-actions"><a className="btn primary sm" href={link} title="Opens this exact item in CS2. Requires the game installed.">Inspect in game</a><CopyInspectLink link={link}/></div>}
-   </footer>
-  </section>
- </dialog>;
+   {parts.length>0&&<ul className="ld-viewer-parts" aria-label="Applied stickers and charm">{parts.map(({part,kind},i)=>{const lines=decorationLines(part,kind,item.accessory_prices);return <li key={i}>
+    <Decal part={part} kind={kind} prices={item.accessory_prices}/><span><strong>{lines[0]}</strong>{lines.length>1&&<small>{lines.slice(1).join(' · ')}</small>}</span></li>})}</ul>}
+   <footer><span>{zoom?'Click to zoom out':'Click to zoom · move the mouse to look around'}</span><span>{parts.length?'Exact sticker placement depends on the weapon model'+(link?'; Inspect in game shows it as Steam does.':'.'):'Steam\'s image.'}</span></footer>
+  </div>
+ </div>;
 }

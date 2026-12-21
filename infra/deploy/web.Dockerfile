@@ -8,6 +8,9 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 COPY apps/web apps/web
 ARG NEXT_PUBLIC_INSPEKT_KEY
 ARG NEXT_PUBLIC_API_BASE_URL
+ARG NEXT_PUBLIC_OPERATOR_NAME
+ARG NEXT_PUBLIC_CONTACT_EMAIL
+ARG NEXT_PUBLIC_EXTENSION_URL
 RUN test -n "$NEXT_PUBLIC_API_BASE_URL" && NEXT_TELEMETRY_DISABLED=1 pnpm --filter @skintandem/web build
 
 FROM node:22-alpine

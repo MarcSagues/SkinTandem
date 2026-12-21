@@ -4,6 +4,7 @@ import {createPortal} from 'react-dom';
 import {safeInspectLink,itemDetailText,type ItemDetails,type Decoration} from '../api-types';
 import {inspectURL,renderURL} from '../preview';
 import {decorationLines} from '../accessories';
+import {useFocusTrap} from '../focus-trap';
 
 type PreviewItem=ItemDetails & {title:string;wear:string;rarity_color?:string|null};
 /** S07-E: hover, focus or tap shows a CSFloat-style tooltip. Rendered in <body> so the card never clips it. */
@@ -65,6 +66,7 @@ function CopyInspectLink({link}:{link:string}){
  */
 export function InspectViewer({item,image,close}:Props&{close:()=>void}){
  const [zoom,setZoom]=useState(false),[origin,setOrigin]=useState('50% 50%');
+ const box=useRef<HTMLDivElement>(null);useFocusTrap(box);
  const inspect=safeInspectLink(item.inspect_link),link=inspectURL(inspect);
  const charms=item.attachments?.charms??[],stickers=item.stickers??[];
  const parts:{part:Decoration;kind:'Sticker'|'Charm'}[]=[
@@ -80,7 +82,7 @@ export function InspectViewer({item,image,close}:Props&{close:()=>void}){
   // S10-V (Marc): React events bubble out of a portal to the card that opened it; stop them here so a click outside
   // the viewer only closes it and never also opens the item sheet behind.
   onMouseDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();if(e.target===e.currentTarget)close()}}>
-  <div className="ld-viewer-box" style={rarity}>
+  <div ref={box} tabIndex={-1} className="ld-viewer-box" style={rarity}>
    <header><strong>{item.title}</strong><span>{itemDetailText(item)}</span>
     {link&&<span className="ld-viewer-actions"><a className="btn sm primary" href={link} title="Opens this exact item in CS2. Requires the game installed.">Inspect in game</a><CopyInspectLink link={link}/></span>}
     <button type="button" className="ld-close" aria-label="Close viewer" onClick={close}>×</button></header>

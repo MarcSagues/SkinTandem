@@ -11,6 +11,7 @@ import {formatItemFloat,metadataTooltip,safeInspectLink,estimateTooltip,type Api
 import {inspectURL} from '../preview';
 import {fadeBadge} from '../fade';
 import {largeImage,floatPercent,similarQuery} from '../listing-detail';
+import {useFocusTrap} from '../focus-trap';
 import './listing-detail.css';
 
 function useEscape(handler:()=>void){useEffect(()=>{const k=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();handler()}};window.addEventListener('keydown',k,true);return()=>window.removeEventListener('keydown',k,true)},[handler])}
@@ -19,6 +20,7 @@ export default function ListingDetail({listing,api,onClose,onOffer,onProfile,onS
  const [viewer,setViewer]=useState(false),[similar,setSimilar]=useState<Listing[]|null>(null),[similarTotal,setSimilarTotal]=useState(0);
  const box=useRef<HTMLDivElement>(null);
  const closeViewer=useCallback(()=>setViewer(false),[]);
+ useFocusTrap(box,!viewer);
  useEscape(()=>{if(!viewer)onClose()});
  useEffect(()=>{const old=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=old}},[]);
  useEffect(()=>{box.current?.focus({preventScroll:true});box.current?.scrollTo?.({top:0})},[listing.listing_id]);

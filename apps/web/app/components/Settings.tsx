@@ -3,6 +3,7 @@
 import {useEffect,useState} from 'react';
 import {TradingSetupPanel} from './TradingSetup';
 import {useExtension} from '../extension';
+import AccountData from './AccountData';
 import type {Api} from '../api-types';
 import {ACCENTS,applyAppearance,loadAppearance,saveAppearance,themeTokens,resolveMode,type Appearance} from '../themes';
 
@@ -51,5 +52,6 @@ export default function Settings({api,onSetupChanged,onExtension}:{api:Api;onSet
     <div><button className="btn primary" disabled={state!=='ready'}>{state==='saving'?'Saving…':'Save defaults'}</button></div>
    </form>
   </div>
+  <AccountData api={api}/>
  </section>;
 }

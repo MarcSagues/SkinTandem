@@ -1,0 +1,24 @@
+import type {Metadata} from 'next';
+import LegalPage,{Operator} from '../components/LegalPage';
+export const metadata:Metadata={title:'Terms'};
+export default function Terms(){return <LegalPage title="Terms of use">
+ <Operator/>
+ <h2>What SkinTandem is</h2>
+ <p>A place to find other players and agree a swap of CS2 skins. The exchange itself happens on Steam, between the two of you. SkinTandem never holds skins or money, is not a party to your trade, charges no fees and cannot reverse a Steam trade.</p>
+ <h2>Who can use it</h2>
+ <p>You need your own Steam account that is allowed to trade, and you must follow the <a href="https://store.steampowered.com/subscriber_agreement/" rel="noopener noreferrer" target="_blank">Steam Subscriber Agreement</a>. You must be old enough to accept these terms in your country, or have permission from a parent or guardian.</p>
+ <h2>Your responsibility</h2>
+ <ul><li>Before you confirm on Steam, check the recipient and every item. Only what Steam shows counts.</li>
+  <li>An agreement here reserves the skins on SkinTandem only. It does not lock them on Steam.</li>
+  <li>Prices are estimates from other markets, not offers or valuations.</li>
+  <li>“Seen by your browser” and other results marked “not verified” are reports by traders, not confirmations by Steam.</li></ul>
+ <h2>Not allowed</h2>
+ <p>Scams or attempts to move a trade to another recipient, phishing links, impersonation, harassment, spam, false reports, automated scraping, attacks on the service, and trading stolen items or items you do not control.</p>
+ <h2>Moderation</h2>
+ <p>Moderators can remove listings or messages, warn you, or stop you from trading for up to 90 days at a time. You are told the reason and can appeal once; a different moderator reviews the appeal.</p>
+ <h2>Availability and liability</h2>
+ <p>The service is a beta and is provided as it is. It may stop, change or lose compatibility with Steam. To the extent the law allows, we are not liable for the result of trades between users. Nothing here limits rights that the law gives you as a consumer.</p>
+ <h2>Ending</h2>
+ <p>You can delete your account at any time in Settings › Your data.</p>
+ <p className="muted">CS2, Counter-Strike, Steam and item images belong to Valve Corporation. SkinTandem is not affiliated with or endorsed by Valve.</p>
+</LegalPage>}

@@ -80,6 +80,11 @@ services:
         NEXT_PUBLIC_INSPEKT_KEY: ${NEXT_PUBLIC_INSPEKT_KEY:-}
         # Baked into the browser bundle at build time.
         NEXT_PUBLIC_API_BASE_URL: https://${DOMAIN}/api/v1
+        # Shown on /privacy and /terms. Without both, those pages say the site is not ready for public use.
+        NEXT_PUBLIC_OPERATOR_NAME: ${NEXT_PUBLIC_OPERATOR_NAME:-}
+        NEXT_PUBLIC_CONTACT_EMAIL: ${NEXT_PUBLIC_CONTACT_EMAIL:-}
+        # Chrome Web Store page of the extension, once it is published.
+        NEXT_PUBLIC_EXTENSION_URL: ${NEXT_PUBLIC_EXTENSION_URL:-}
     <<: *hardened
     cap_drop: [ALL]
     read_only: true

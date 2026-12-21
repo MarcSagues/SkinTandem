@@ -1,0 +1,45 @@
+# Primera publicación de SkinTandem
+
+Marc eligió el registro abierto con Steam el 21 de diciembre de 2026. No se requiere lista de invitados. La apertura se realiza al exponer el dominio del servidor. No hay despliegue automático al integrar una PR.
+
+## Qué se ha ensayado
+
+La PR #62 usa el Compose de producción, PostgreSQL 16 nuevo, los dos Dockerfile y Caddy con una CA temporal. En GitHub Actions el ensayo desactiva los puertos publicados, usa una red interna y valida la redirección de OpenID sin seguirla. Comprueba que la demo está deshabilitada, que no hay usuarios ficticios y que la versión espera el esquema 023_steam_observations. El worker de precios requiere una prueba independiente con proveedores autorizados.
+
+## Antes de exponer el dominio
+
+1. Confirmar con el titular el dominio registrado y la IP asignada al VPS. Apuntar el registro A al servidor. Añadir AAAA únicamente si funciona IPv6. Empezar con DNS directo para que Caddy sea el único proxy de confianza.
+2. En un VPS dedicado, instalar Docker Engine y Compose v2, habilitar el acceso administrativo restringido y preparar los puertos web 80 y 443. Mantener PostgreSQL, API y web fuera del acceso directo a internet. Reservar la apertura de tráfico público para el paso acordado con el titular.
+3. Obtener una copia limpia del repositorio privado mediante acceso de solo lectura y fijar el SHA validado. No copiar los volúmenes del entorno local. Si hay un entorno anterior, conservar su configuración y sus datos y revisar la compatibilidad antes de continuar.
+4. Generar los secretos del servidor una sola vez con `sh scripts/setup-production.sh "$HOST_PUBLICO"`, con HOST_PUBLICO igual al nombre DNS sin protocolo, puerto ni ruta. Verificar permisos y custodiar una copia cifrada por separado. Nunca ejecutar el generador para sustituir una configuración perdida con datos ya existentes. No compartir la salida de Compose con valores resueltos.
+5. Acordar responsable de recuperación, soporte, moderación y tratamiento de datos. Probar restauración en otra base y comprobación de alertas. Revisar la política de privacidad y los permisos para mostrar datos de terceros. Ver [revisión de beta](beta.md) y [QA de inventario](inventory.md).
+
+## Arranque en el servidor autorizado
+
+Con el DNS confirmado, desde la raíz de la versión elegida y el fichero privado ya creado, estas órdenes arrancan el entorno. En el primer inicio Caddy necesita que el dominio sea accesible para obtener el certificado público.
+
+```sh
+prod() {
+  docker compose -f infra/deploy/compose.prod.yaml --env-file infra/deploy/.env.production "$@"
+}
+prod config --quiet
+prod build api web
+prod up -d --wait --wait-timeout 180
+prod ps
+```
+
+Por defecto el servicio de precios queda apagado. Para mantener CSFloat con respaldo de Skinport, el operador debe configurar PRICE_SOURCE=csfloat en el entorno privado y el acceso de proveedor autorizado. Usar `prod --profile pricing up -d --build --wait` tras confirmar los permisos. Verificar por separado el éxito de los dos proveedores y la cobertura real. Si no funcionan, dejar los precios sin estimación. No usar credenciales de los jugadores.
+
+## Comprobación al abrir
+
+- Probar HTTPS con un navegador externo y verificar la página principal, /api/v1/health/ready y /api/v1/auth/capabilities. Se espera ready con esquema 023_steam_observations, steamVerification=false, modo steam y acceso demo deshabilitado. Las rutas /metrics y /docs deben responder 404. La comprobación de salud no prueba una sesión de Steam.
+- Los participantes realizan personalmente el inicio de sesión, la configuración de su enlace de intercambio y la sincronización. Verificar inventarios, las solicitudes, los anuncios, la negociación y el acuerdo sobre la misma revisión. No automatizar intercambios. Si el usuario solo informa de un resultado, no atribuirlo a Steam.
+- Registrar únicamente SHA, hora, estados y recuentos agregados. Comprobar que los avisos de error llegan y que el equipo puede pausar el acceso. No compartir sesiones, identificadores ni enlaces privados.
+
+## Recuperación
+
+Configurar copias automáticas cifradas fuera del VPS. Un volcado de PostgreSQL y la configuración privada protegida por separado deben poder recuperarse conjuntamente. Validar la restauración en una base aislada antes de confiar en ella. Registrar duración y pérdida máxima tolerable.
+
+Si falla el primer arranque, detener la exposición en el cortafuegos y conservar las bases y volúmenes. Sin versión anterior probada, mantener el servicio cerrado y corregir el problema. En versiones posteriores, detener escrituras y worker, reconciliar cambios y comprobar compatibilidad antes de volver a imágenes o datos anteriores. No eliminar volúmenes ni inferir estados de Steam.
+
+Referencias de operación: [perfiles de Docker Compose](https://docs.docker.com/compose/how-tos/profiles/), [HTTPS automático de Caddy](https://caddyserver.com/docs/automatic-https) y [pg_dump de PostgreSQL 16](https://www.postgresql.org/docs/16/app-pgdump.html).

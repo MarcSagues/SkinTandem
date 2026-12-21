@@ -71,3 +71,10 @@ test('S24-B: every Doppler phase is its own option in "Skin I want"; no separate
  assert.equal(skinLabel('★ M9 Bayonet | Doppler','Phase 2'),'★ M9 Bayonet | Doppler (Phase 2)','an edited request shows its phase in the box');
  assert.deepEqual(phasesOf('★ Butterfly Knife | Gamma Doppler'),['Phase 1','Phase 2','Phase 3','Phase 4','Emerald']);
 });
+
+test('S24-C: answering an open request offers your matching skin and leaves what you ask in return open',async()=>{
+ const {communityPrefill}=await import('../app/request-target');
+ const mine={id:'k1',owner_id:'me',title:'★ Karambit | Fade',category:'knife',price_minor:90000,price_known:true,tradable:true,listed:false};
+ const r={owner_id:'bob',owner_name:'Bob',canFulfill:true,offerUnavailable:false,fulfillAssetIds:['k1'],offeredAssets:[]};
+ assert.deepEqual(communityPrefill(r,[mine as never]),{canFulfill:true,prefill:{recipientId:'bob',recipientName:'Bob',offeredAssetIds:['k1'],requestedAssetIds:[]}});
+});

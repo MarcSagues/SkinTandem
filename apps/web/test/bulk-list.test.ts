@@ -17,3 +17,18 @@ test('the result says what was listed and why anything was skipped',()=>{
  assert.equal(bulkResultText({listed:['a','b'],skipped:[]}),'2 skins listed.');
  assert.equal(bulkResultText({listed:['a'],skipped:[{assetId:'c',code:'ASSET_RESERVED'},{assetId:'d',code:'ASSET_UNAVAILABLE'}]}),'1 skin listed. 2 skipped (reserved in an agreement, no longer tradable or needs a sync).');
 });
+
+test('S10-K: skip item types, items without an estimate, cheap items and unticked rows; filters explain themselves',async()=>{
+ const {bulkSelection,bulkSkipReason,bulkCategories,parseEuros,NO_BULK_FILTERS}=await import('../app/bulk-list');
+ const x=(id:string,category:string,price_minor:number)=>({id,category,price_minor,price_known:price_minor>0});
+ const items=[x('ak','rifle',12000),x('g1','graffiti',0),x('g2','graffiti',3),x('s','sticker',40),x('p','pistol',0)];
+ assert.deepEqual(bulkSelection(items,NO_BULK_FILTERS).included.map(i=>i.id),['ak','g1','g2','s','p']);
+ const f={skipCategories:['graffiti'],skipUnpriced:true,minEstimateMinor:50,skipIds:['ak']};
+ const r=bulkSelection(items,f);
+ assert.deepEqual(r.included.map(i=>i.id),[]);
+ assert.deepEqual(r.skipped.map(s=>[s.item.id,s.reason]),[['ak','unticked'],['g1','type skipped'],['g2','type skipped'],['s','below the minimum value'],['p','no estimate']]);
+ assert.equal(bulkSkipReason(x('s2','sticker',50),f),null,'exactly the minimum is kept');
+ assert.equal(bulkSkipReason(x('p2','pistol',0),{...f,skipUnpriced:false}),null,'an unpriced item is not "below" a minimum');
+ assert.deepEqual(bulkCategories(items),[{id:'graffiti',count:2},{id:'pistol',count:1},{id:'rifle',count:1},{id:'sticker',count:1}]);
+ assert.equal(parseEuros(' 2,5 '),250);assert.equal(parseEuros(''),null);assert.equal(parseEuros('abc'),undefined);assert.equal(parseEuros('-1'),undefined);
+});

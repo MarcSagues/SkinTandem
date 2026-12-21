@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Inject } from '@nestjs/common';
+import { Controller, Get, Post, HttpCode, Patch, Delete, Body, Param, Query, Inject } from '@nestjs/common';
+import { inventoryLookup } from './inventory-lookup.ts';
 import { ApiTags, ApiCookieAuth } from '@nestjs/swagger';
 import { z } from 'zod';
 import { MarketplaceService } from './service.ts';
@@ -23,6 +24,11 @@ export class ApiController {
  @Get('me') async me(@Actor() actor:string){return this.svc.me(await this.svc.actor(actor))}
  @Get('me/settings') async settings(@Actor() actor:string){return this.svc.settings(await this.svc.actor(actor))}
  @Patch('me/settings') async saveSettings(@Actor() actor:string,@Body()body:unknown){return this.svc.saveSettings(await this.svc.actor(actor),parse(SettingsInput,body))}
+ @HttpCode(200) @Post('me/inventory/lookup')
+ async lookup(@Actor() actor:string,@Body() body:unknown){
+  const {title}=parse(z.object({title:z.string().trim().min(3).max(100).regex(/^[^\x00-\x1f\x7f]+$/)}).strict(),body);
+  return inventoryLookup(this.svc.db,await this.svc.actor(actor),title);
+ }
  @Get('me/inventory') async inventory(@Actor() actor:string){return this.svc.inventory(await this.svc.actor(actor))}
  @Get('traders/:id') async trader(@Actor() actor:string,@Param('id')id:string){await this.svc.actor(actor);return this.svc.traderProfile(parse(Id,id))}
  @Get('traders/:id/inventory') async traderInventory(@Actor() actor:string,@Param('id')id:string,@Query('tradeId')tradeId?:string){return this.svc.traderInventory(await this.svc.actor(actor),parse(Id,id),tradeId===undefined?undefined:parse(Id,tradeId))}

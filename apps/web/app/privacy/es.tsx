@@ -1,0 +1,25 @@
+import {Operator} from '../components/LegalPage';
+export default function Spanish(){return <>
+ <Operator lang="es"/>
+ <h2>Qué guardamos y para qué</h2>
+ <div className="legal-table"><table><thead><tr><th>Datos</th><th>Para qué</th><th>Cuánto tiempo</th></tr></thead><tbody>
+  <tr><td>Tu SteamID público, confirmado por Steam cuando entras</td><td>Saber que la cuenta es tuya y enlazar tu perfil de Steam</td><td>Hasta que borres tu cuenta</td></tr>
+  <tr><td>Tu nombre y avatar públicos de Steam, leídos de tu perfil como máximo una vez al día cuando usas la web</td><td>Que otros traders te reconozcan</td><td>Hasta que borres tu cuenta</td></tr>
+  <tr><td>Tu Trade URL de Steam. Su código privado se guarda cifrado</td><td>Que quien te envía una oferta acordada pueda hacerlo</td><td>Hasta que la quites o borres tu cuenta</td></tr>
+  <tr><td>Tu inventario público de CS2, leído de Steam cuando lo sincronizas o cuando alguien te hace una oferta</td><td>Mostrar, valorar y cruzar skins</td><td>Hasta que borres tu cuenta; los objetos de intercambios pasados siguen en el historial sin tu nombre</td></tr>
+  <tr><td>Anuncios, búsquedas, ofertas y mensajes del chat</td><td>Negociar intercambios</td><td>Hasta que borres tu cuenta; la otra persona conserva el historial del intercambio</td></tr>
+  <tr><td>Denuncias, disputas y decisiones de moderación</td><td>Seguridad</td><td>Lo necesario para gestionar el caso y evitar abusos</td></tr>
+  <tr><td>Registros técnicos: ruta, resultado y duración, sin tu identidad</td><td>Mantener y proteger el servicio</td><td>Se renuevan automáticamente</td></tr>
+ </tbody></table></div>
+ <p>Tu dirección IP se usa en memoria para limitar abusos y no se escribe en los registros de la aplicación. Nunca vemos tu contraseña de Steam, tu clave de API ni tus códigos de Steam Guard, y no usamos rastreadores de publicidad ni de analítica.</p>
+ <h2>Qué ven los demás</h2>
+ <p>Los traders que han entrado pueden ver tu nombre y avatar de Steam, un enlace a tu perfil de Steam, tus anuncios y búsquedas, y las skins intercambiables de tu inventario público cuando lo has sincronizado. Tu Trade URL solo se enseña a quien debe enviarte una oferta acordada. El chat lo ven los dos traders y, si se denuncia, los moderadores.</p>
+ <h2>Cookies y datos en tu navegador</h2>
+ <p>Una cookie de sesión imprescindible (8 horas) y, mientras entras, otra que protege el acceso (10 minutos). Tu tema de color y tu idioma se guardan en tu navegador. Nada más, por eso no hay aviso de cookies.</p>
+ <h2>Servicios que intervienen</h2>
+ <p>Steam confirma tu acceso y sirve perfiles, inventarios e imágenes; al cargar una imagen, la red de imágenes de Steam recibe tu dirección IP. Los precios de referencia vienen de CSFloat y Skinport, que reciben nombres de objetos y nunca nada sobre ti. Si el titular activa los detalles de fase, los códigos de inspección públicos de tus objetos se envían al proveedor que los descifra cuando tú lo pides. El servidor lo aloja un proveedor por cuenta del titular.</p>
+ <h2>La extensión del navegador</h2>
+ <p>SkinTandem Helper es opcional y no contacta con ningún servidor. Guarda en tu navegador el estado que Steam muestra de tus ofertas de SkinTandem y lo pasa a esta web cuando la abres con tu sesión. La web guarda el intercambio, el número de oferta, el estado y la hora.</p>
+ <h2>Tus derechos</h2>
+ <p>En <strong>Ajustes › Tus datos</strong> puedes descargar tus datos y borrar tu cuenta cuando quieras. También puedes pedir que corrijamos o limitemos su uso, u oponerte, escribiendo a la dirección de contacto, y reclamar ante tu autoridad de protección de datos (en España, la <a href="https://www.aepd.es" rel="noopener noreferrer" target="_blank">AEPD</a>). Tratamos tus datos para prestarte el servicio que pides y, en seguridad y moderación, por nuestro interés legítimo en proteger a los traders.</p>
+</>}

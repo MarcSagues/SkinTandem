@@ -1,4 +1,5 @@
 'use client';
+import {tr} from '../i18n';
 import {useCallback,useEffect,useRef,useState,type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
 import {safeInspectLink,itemDetailText,type ItemDetails,type Decoration} from '../api-types';
@@ -45,7 +46,7 @@ export function PreviewButton({item,image}:Props){
  // S10-U: the magnifier opens the full-screen viewer whenever there is an image (or an inspect link / accessories).
  if(!image&&!safeInspectLink(item.inspect_link)&&!(item.stickers?.length||item.attachments?.charms.length))return null;
  return <>
-  <button ref={opener} type="button" className="st-preview" title="Inspect" aria-label={'Inspect '+item.title} onClick={e=>{e.stopPropagation();setOpen(true)}}>
+  <button ref={opener} type="button" className="st-preview" title={tr('Inspect')} aria-label={tr('Inspect ')+item.title} onClick={e=>{e.stopPropagation();setOpen(true)}}>
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/><circle cx="11" cy="11" r="4.3"/><path d="m14 14 4 4"/></svg>
   </button>
   {open&&createPortal(<InspectViewer item={item} image={image} close={closeViewer}/>,document.body)}
@@ -56,7 +57,7 @@ function CopyInspectLink({link}:{link:string}){
  const [state,setState]=useState<'idle'|'copied'|'failed'>('idle');
  useEffect(()=>{if(state==='idle')return;const t=setTimeout(()=>setState('idle'),2000);return()=>clearTimeout(t)},[state]);
  return <button type="button" onClick={()=>{if(!navigator.clipboard){setState('failed');return}navigator.clipboard.writeText(link).then(()=>setState('copied'),()=>setState('failed'))}}>
-  {state==='copied'?'Link copied':state==='failed'?'Copy failed':'Copy inspect link'}</button>;
+  {state==='copied'?tr('Link copied'):state==='failed'?tr('Copy failed'):tr('Copy inspect link')}</button>;
 }
 
 /**
@@ -78,20 +79,20 @@ export function InspectViewer({item,image,close}:Props&{close:()=>void}){
   const k=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();close()}};window.addEventListener('keydown',k,true);
   return()=>{document.body.style.overflow=old;window.removeEventListener('keydown',k,true)};
  },[close]);
- return <div className="ld-viewer" role="dialog" aria-modal="true" aria-label={'Inspect '+item.title}
+ return <div className="ld-viewer" role="dialog" aria-modal="true" aria-label={tr('Inspect ')+item.title}
   // S10-V (Marc): React events bubble out of a portal to the card that opened it; stop them here so a click outside
   // the viewer only closes it and never also opens the item sheet behind.
   onMouseDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();if(e.target===e.currentTarget)close()}}>
   <div ref={box} tabIndex={-1} className="ld-viewer-box" style={rarity}>
    <header><strong>{item.title}</strong><span>{itemDetailText(item)}</span>
-    {link&&<span className="ld-viewer-actions"><a className="btn sm primary" href={link} title="Opens this exact item in CS2. Requires the game installed.">Inspect in game</a><CopyInspectLink link={link}/></span>}
-    <button type="button" className="ld-close" aria-label="Close viewer" onClick={close}>×</button></header>
+    {link&&<span className="ld-viewer-actions"><a className="btn sm primary" href={link} title={tr('Opens this exact item in CS2. Requires the game installed.')}>{tr('Inspect in game')}</a><CopyInspectLink link={link}/></span>}
+    <button type="button" className="ld-close" aria-label={tr('Close viewer')} onClick={close}>×</button></header>
    <div className={'ld-viewer-stage'+(zoom?' zoomed':'')} onClick={()=>setZoom(z=>!z)} onMouseMove={e=>{const r=e.currentTarget.getBoundingClientRect();setOrigin(`${((e.clientX-r.left)/r.width*100).toFixed(1)}% ${((e.clientY-r.top)/r.height*100).toFixed(1)}%`)}}>
-    {image?<img src={image} alt={item.title} referrerPolicy="no-referrer" style={{transformOrigin:origin}}/>:<span className="ld-noimage">No image</span>}
+    {image?<img src={image} alt={item.title} referrerPolicy="no-referrer" style={{transformOrigin:origin}}/>:<span className="ld-noimage">{tr('No image')}</span>}
    </div>
-   {parts.length>0&&<ul className="ld-viewer-parts" aria-label="Applied stickers and charm">{parts.map(({part,kind},i)=>{const lines=decorationLines(part,kind,item.accessory_prices);return <li key={i}>
+   {parts.length>0&&<ul className="ld-viewer-parts" aria-label={tr('Applied stickers and charm')}>{parts.map(({part,kind},i)=>{const lines=decorationLines(part,kind,item.accessory_prices);return <li key={i}>
     <Decal part={part} kind={kind} prices={item.accessory_prices}/><span><strong>{lines[0]}</strong>{lines.length>1&&<small>{lines.slice(1).join(' · ')}</small>}</span></li>})}</ul>}
-   <footer><span>{zoom?'Click to zoom out':'Click to zoom · move the mouse to look around'}</span><span>{parts.length?'Exact sticker placement depends on the weapon model'+(link?'; Inspect in game shows it as Steam does.':'.'):'Steam\'s image.'}</span></footer>
+   <footer><span>{zoom?tr('Click to zoom out'):tr('Click to zoom · move the mouse to look around')}</span><span>{parts.length?tr('Exact sticker placement depends on the weapon model')+(link?tr('; Inspect in game shows it as Steam does.'):'.'):tr('Steam\'s image.')}</span></footer>
   </div>
  </div>;
 }

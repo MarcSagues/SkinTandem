@@ -1,11 +1,10 @@
 /* Integration-specific controls, keeping the approved SkinTandem visual language. */
 .market-content{min-width:0}
-.market-page .category-rail{grid-template-columns:repeat(7,minmax(0,1fr))}
 .market-page .category{gap:4px;padding-inline:5px}
 .market-page .category img{width:43px}
 .market-page .mobile-filter-footer{display:none}
 .market-page .market-toolbar .sort{max-width:180px}
-.market-page .filtertag .icon,.market-page .want-match .icon{width:13px;height:13px}
+.market-page .filtertag .icon{width:13px;height:13px}
 .market-page .viewgroup button{display:inline-grid;place-items:center}
 .skin-visual-button{width:100%;text-align:left}
 .skin-title-button{width:100%;text-align:left}
@@ -36,7 +35,7 @@
 .mi-wants-choice small{display:block;font-size:11px;margin-top:3px}
 .mi-listing-form .rangefields{gap:10px}
 .mi-listing-form .mi-feedback{margin:0}
-@media(max-width:1000px){.market-page .category-rail{display:flex}.market-page .category{padding-inline:9px}}
+@media(max-width:1000px){.market-page .category{padding-inline:9px}}
 @media(max-width:700px){
  .market-page .mobile-filter-footer{display:block}
  .market-page .category{padding-inline:12px}
@@ -71,16 +70,15 @@
 .itemvisual{container-type:inline-size}
 .itemvisual .skin-visual-button{display:grid;place-items:center;min-width:0;background:none;border:0;padding:0;cursor:pointer}
 /* S10-G: stickers overlay the bottom of the image; the weapon keeps its full size (was shrunk to 86px). */
-.st-preview,.st-stage button{position:absolute;bottom:7px;right:7px;display:grid;place-items:center;width:34px;height:34px;background:var(--overlay-bg);border:1px solid var(--c-ffffff25,#ffffff25);border-radius:6px;color:var(--text);cursor:pointer}
+.st-preview{position:absolute;bottom:7px;right:7px;display:grid;place-items:center;width:34px;height:34px;background:var(--overlay-bg);border:1px solid var(--c-ffffff25,#ffffff25);border-radius:6px;color:var(--text);cursor:pointer}
 .st-preview svg{width:19px;height:19px}
-.st-preview:hover,.st-stage button:hover{background:var(--surface-3);border-color:var(--muted)}
+.st-preview:hover{background:var(--surface-3);border-color:var(--muted)}
 .st-artwork{position:absolute;bottom:5px;left:6px;max-width:calc(100% - 50px);display:grid;justify-items:start;gap:1px;z-index:1}
 .st-artwork>div{display:flex;min-width:0}
 /* Each decal shares the strip left of the 34px inspect button (7px inset + 11px gap): 52px reserved. */
 .st-decal{display:grid;place-items:center;flex:none;width:min(clamp(16px,16cqw,31px),calc((100cqw - 52px) / var(--decals,1)));aspect-ratio:1;filter:drop-shadow(0 1px 2px #1119)}
 .st-decal>span{display:grid;place-items:center;font-size:10px;font-weight:600;background:var(--c-252621e6,#252621e6);border:1px solid var(--c-ffffff23,#ffffff23);border-radius:5px;color:var(--muted);width:93%;height:93%}
 .st-artwork .st-decal img,.item .itemvisual .st-artwork .st-decal img{width:100%;height:100%;object-fit:contain;filter:none}
-.detail-visual .itemvisual{width:100%;height:100%;min-height:180px;border:0;background:transparent}
 .mi-preview-visual .st-artwork{display:none}
 @container(max-width:130px){.st-preview{top:4px;right:4px;width:28px;height:28px}.st-decal{width:min(17cqw,calc((100cqw - 12px) / var(--decals,1)))}.st-artwork{max-width:97%}}
 .st-inspector{width:min(1120px,96vw);max-width:96vw;max-height:94dvh;padding:0;margin:auto;background:var(--surface);color:var(--text);border:1px solid var(--border-light);border-radius:10px;overflow:auto;overscroll-behavior:contain}
@@ -93,19 +91,11 @@
 .st-inspector nav:empty{display:none}
 .st-inspector nav>*{flex:1;display:grid;place-items:center;border:none;color:var(--muted);border-radius:5px;background:transparent;padding:9px 5px;text-align:center;cursor:pointer;font-size:13px;text-decoration:none}
 .st-inspector nav button[aria-pressed=true],.st-inspector nav>*:hover{color:var(--text);background:var(--surface-3)}
-.st-stage{position:relative;background:radial-gradient(ellipse at 50% 43%,var(--c-32332f,#32332f),var(--c-141413,#141413) 78%);height:clamp(220px,58dvh,670px);overflow:auto;container-type:inline-size}
-.st-stage>img{display:block;width:100%;height:100%;object-fit:contain}
-.st-stage.is-zoomed>img{width:200%;height:200%;max-width:none}
-.st-stage.is-zoomed .st-artwork{display:none}
-.st-stage.is-zoomed button{position:sticky;bottom:8px;left:calc(100% - 44px);display:block;margin-top:-44px}
-.st-stage>span{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);padding:16px}
-.st-stage .st-artwork{left:12px;bottom:12px}
 /* Stage: 12px inset + 34px zoom button at 7px + 6px gap. */
-.st-stage .st-decal{width:min(clamp(28px,10cqw,54px),calc((100cqw - 60px) / var(--decals,1)))}
 .st-inspector footer{padding:14px 18px;font-size:13px;overflow-wrap:anywhere;line-height:1.55}
 .st-inspector footer p,.st-inspector footer small{color:var(--muted);margin:4px 0 8px}
 .st-inspector footer small{display:block}
-@media(max-width:620px){.st-stage{height:40dvh}.st-inspector nav{padding-inline:6px;gap:1px}.st-inspector nav>*{font-size:12px}.st-inspector footer{padding:12px}}
+@media(max-width:620px){.st-inspector nav{padding-inline:6px;gap:1px}.st-inspector nav>*{font-size:12px}.st-inspector footer{padding:12px}}
 
 /* S07-E: sticker / charm tooltip (rendered in <body>, positioned under the decal). */
 .st-decal{cursor:help}
@@ -113,18 +103,9 @@
 .st-tip{position:fixed;z-index:1000;transform:translateX(-50%);display:grid;gap:2px;max-width:230px;padding:8px 10px;background:var(--c-1b1c19f2,#1b1c19f2);border:1px solid var(--border-light,var(--c-ffffff30,#ffffff30));border-radius:6px;box-shadow:0 6px 18px #0009;color:var(--text);font-size:12px;line-height:1.35;text-align:center;pointer-events:none}
 .st-tip .st-tip-title{font-weight:600;overflow-wrap:anywhere}
 /* S06-A: buttons drawn over item artwork keep a light icon on the dark overlay in every theme. */
-.st-preview,.st-stage button{color:var(--overlay-fg,#f3f1e9)}
+.st-preview{color:var(--overlay-fg,#f3f1e9)}
 
 /* S10-F: details panel instead of a large image (sticker positions are not reliable outside the game). */
-.st-details{width:min(560px,96vw)}
-.st-accessories{padding:4px 18px 8px}
-.st-accessories ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.st-accessories li{display:flex;align-items:center;gap:12px;padding:8px 10px;background:var(--surface-2);border:1px solid var(--border);border-radius:6px}
-.st-accessories li .st-decal{width:48px;flex:none}
-.st-accessories li span{display:grid;gap:2px;min-width:0}
-.st-accessories li strong{font-size:13px;overflow-wrap:anywhere}
-.st-accessories .st-none{color:var(--muted);padding:12px 0}
-.st-details .st-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 
 /* S10-T (Marc, 2026-12-21): Inventories view — each trader's best listings, inside the card, two rows at most
    (8 per row on wide screens, 6 / 4 on narrower ones); the rest are counted under "+N more". */

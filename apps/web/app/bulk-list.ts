@@ -1,4 +1,5 @@
 // S10-E: list several skins at once with one margin and an optional minimum. Pure, tested without a DOM.
+import {tr} from './i18n';
 import {askingPrice,minimumOffer} from './listing-terms';
 
 type BulkItem={id:string;title:string;price_minor:number;price_known?:boolean;tradable:boolean;listed:boolean;reserved?:boolean;sync_required?:boolean};
@@ -16,8 +17,8 @@ export function bulkPreview(items:readonly BulkItem[],marginPct:number,maxDiscou
 /** What the player reads after the bulk request. */
 export function bulkResultText(r:{listed:string[];skipped:{assetId:string;code:string}[]}):string{
  const why:Record<string,string>={ASSET_RESERVED:'reserved in an agreement',ASSET_UNAVAILABLE:'no longer tradable or needs a sync',INVALID_ASSETS:'invalid'};
- const skipped=r.skipped.length?` ${r.skipped.length} skipped (${[...new Set(r.skipped.map(s=>why[s.code]??s.code))].join(', ')}).`:'';
- return `${r.listed.length} ${r.listed.length===1?'skin':'skins'} listed.`+skipped;
+ const skipped=r.skipped.length?tr(' {0} skipped ({1}).',r.skipped.length,[...new Set(r.skipped.map(s=>why[s.code]??s.code))].join(', ')):'';
+ return tr('{0} {1} listed.',r.listed.length,r.listed.length===1?'skin':'skins')+skipped;
 }
 
 /** S10-K: what to leave out of a bulk listing. Filters exclude whole groups; `skipIds` are rows unticked by hand. */

@@ -2,6 +2,7 @@
 // S10-T (Marc, 2026-12-21, CSFloat as reference, not a copy): the sheet that opens from a market card.
 // Left: facts and what the seller accepts. Centre: large image on the rarity colour, price, float bar, actions.
 // Right: other listings of the same skin. "Inspect" opens a full-screen viewer with zoom.
+import {tr} from '../i18n';
 import Avatar from './Avatar';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
@@ -38,52 +39,52 @@ export default function ListingDetail({listing,api,onClose,onOffer,onProfile,onS
  const ask=askingPrice(listing),min=minimumOffer(listing),link=inspectURL(safeInspectLink(listing.inspect_link));
  const parts=listing.title.split(' | ');
  const facts:[string,string|null][]=[
-  ['Wear',wearNames[listing.wear]??listing.wear],['Phase',listing.phase??null],['Float',formatItemFloat(listing.float)||null],['Pattern',listing.paint_seed!=null?String(listing.paint_seed):null],
-  ['Fade',fade?fade.value:null],['Finish index',listing.paint_index!=null?String(listing.paint_index):null],['Rarity',listing.rarity??null],['Collection',listing.collection??null]];
+  [tr('Wear'),wearNames[listing.wear]??listing.wear],[tr('Phase'),listing.phase??null],[tr('Float'),formatItemFloat(listing.float)||null],[tr('Pattern'),listing.paint_seed!=null?String(listing.paint_seed):null],
+  [tr('Fade'),fade?fade.value:null],[tr('Finish index'),listing.paint_index!=null?String(listing.paint_index):null],[tr('Rarity'),listing.rarity??null],[tr('Collection'),listing.collection??null]];
  return createPortal(<div className="ld-back" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}>
   <div ref={box} tabIndex={-1} className={'ld-box'+(similar&&!similar.length?' ld-solo':'')} role="dialog" aria-modal="true" aria-label={listing.title} style={rarityStyle(listing)}>
-   <button type="button" className="ld-close ld-close-main" aria-label="Close" onClick={onClose}>×</button>
+   <button type="button" className="ld-close ld-close-main" aria-label={tr('Close')} onClick={onClose}>×</button>
    <aside className="ld-info">
     <section className="ld-card">
-     <h3>Details</h3>
-     <dl className="ld-facts" title={metadataTooltip(listing)}>{facts.filter(([,v])=>v).map(([k,v])=><div key={k}><dt>{k}</dt><dd className={k==='Rarity'?'ld-rarity':undefined}>{v}</dd></div>)}</dl>
+     <h3>{tr('Details')}</h3>
+     <dl className="ld-facts" title={metadataTooltip(listing)}>{facts.filter(([,v])=>v).map(([k,v])=><div key={k}><dt>{k}</dt><dd className={k===tr('Rarity')?'ld-rarity':undefined}>{v}</dd></div>)}</dl>
      <AppliedStickers item={listing} expanded/>
     </section>
     <section className="ld-card">
-     <h3>Accepts in exchange</h3>
+     <h3>{tr('Accepts in exchange')}</h3>
      <p>{wantsText(listing)}</p>
-     {listing.accepts_items_i_own&&<p className="ld-good">✓ Accepts items you own</p>}
+     {listing.accepts_items_i_own&&<p className="ld-good">{tr('✓ Accepts items you own')}</p>}
     </section>
     <section className="ld-card ld-owner">
      <Avatar name={listing.owner_name} hash={listing.owner_avatar}/>
-     <div><strong>{listing.owner_name}</strong><small>{listing.mine?'Your listing':'Trader'}</small></div>
-     <button type="button" className="btn sm" onClick={()=>onProfile(listing.owner_id)}>View profile</button>
+     <div><strong>{listing.owner_name}</strong><small>{listing.mine?tr('Your listing'):tr('Trader')}</small></div>
+     <button type="button" className="btn sm" onClick={()=>onProfile(listing.owner_id)}>{tr('View profile')}</button>
     </section>
    </aside>
    <section className="ld-main">
     <header className="ld-title"><h2>{parts.length>1?<><span>{parts[0]} |</span> {parts.slice(1).join(' | ')}</>:listing.title}</h2><p>{cardSubtitle(listing)}</p></header>
     <div className="ld-stage">
-     <button type="button" className="ld-stage-image" onClick={()=>setViewer(true)} aria-label={'Inspect '+listing.title}>
+     <button type="button" className="ld-stage-image" onClick={()=>setViewer(true)} aria-label={tr('Inspect ')+listing.title}>
       {big?<img src={big} alt="" referrerPolicy="no-referrer"/>:<SkinImage item={listing}/>}
      </button>
      <Artwork item={listing}/>
      <div className="ld-tools">
-      <button type="button" className="ld-tool" onClick={()=>setViewer(true)} title="Inspect" aria-label="Inspect full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5M11 8v6M8 11h6"/></svg></button>
-      {link&&<a className="ld-tool" href={link} title="Inspect in game (CS2)" aria-label="Inspect in game"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.6"/></svg></a>}
+      <button type="button" className="ld-tool" onClick={()=>setViewer(true)} title={tr('Inspect')} aria-label={tr('Inspect full screen')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5M11 8v6M8 11h6"/></svg></button>
+      {link&&<a className="ld-tool" href={link} title={tr('Inspect in game (CS2)')} aria-label={tr('Inspect in game')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.6"/></svg></a>}
      </div>
     </div>
     <div className="ld-buy">
-     <div className="ld-price"><strong title={estimateTooltip(listing)}><PriceTag item={listing}/></strong>{ask!==null&&<span className="ld-ask">Asking {money(ask)}{min!==null&&<> · min {money(min)}</>}</span>}<Availability item={listing}/></div>
-     {fpos!==null&&<div className="ld-float" title={'Float '+formatItemFloat(listing.float)}><div className="ld-floatbar"><i style={{left:fpos+'%'}}/></div><div className="ld-floatnums"><span>{formatItemFloat(listing.float)}</span>{listing.paint_seed!=null&&<span>Pattern {listing.paint_seed}</span>}</div></div>}
-     <div className="ld-actions">{listing.mine?<span className="listing-state listed">Your listing</span>:<button type="button" className="btn primary" onClick={()=>onOffer(listing)}>Make offer</button>}<button type="button" className="btn outline" onClick={()=>setViewer(true)}>Inspect</button></div>
+     <div className="ld-price"><strong title={estimateTooltip(listing)}><PriceTag item={listing}/></strong>{ask!==null&&<span className="ld-ask">{tr('Asking')}{' '}{money(ask)}{min!==null&&<> {' '}{tr('· min')}{' '}{money(min)}</>}</span>}<Availability item={listing}/></div>
+     {fpos!==null&&<div className="ld-float" title={tr('Float ')+formatItemFloat(listing.float)}><div className="ld-floatbar"><i style={{left:fpos+'%'}}/></div><div className="ld-floatnums"><span>{formatItemFloat(listing.float)}</span>{listing.paint_seed!=null&&<span>{tr('Pattern')}{' '}{listing.paint_seed}</span>}</div></div>}
+     <div className="ld-actions">{listing.mine?<span className="listing-state listed">{tr('Your listing')}</span>:<button type="button" className="btn primary" onClick={()=>onOffer(listing)}>{tr('Make offer')}</button>}<button type="button" className="btn outline" onClick={()=>setViewer(true)}>{tr('Inspect')}</button></div>
     </div>
    </section>
-   {!(similar&&!similar.length)&&<aside className="ld-similar" aria-label={fromTrader?'More from this trader':'Similar listings'}>
-    <h3>{fromTrader?'More from '+listing.owner_name:'Same skin'} <small>{similar?similarTotal+' '+(fromTrader?'':'other ')+(similarTotal===1?'listing':'listings'):''}</small></h3>
-    {!similar?<div role="status" className="ld-sk"><span className="sr-only">Loading other listings…</span><i className="sk"/><i className="sk"/><i className="sk"/></div>:
+   {!(similar&&!similar.length)&&<aside className="ld-similar" aria-label={fromTrader?tr('More from this trader'):tr('Similar listings')}>
+    <h3>{fromTrader?tr('More from ')+listing.owner_name:tr('Same skin')} <small>{similar?similarTotal+' '+(fromTrader?'':tr('other '))+(similarTotal===1?tr('listing'):tr('listings')):''}</small></h3>
+    {!similar?<div role="status" className="ld-sk"><span className="sr-only">{tr('Loading other listings…')}</span><i className="sk"/><i className="sk"/><i className="sk"/></div>:
      <ul>{similar.map(s=>{const p=floatPercent(s.float);return <li key={s.listing_id}><button type="button" style={rarityStyle(s)} onClick={()=>onSelect(s)}>
       <span className="ld-sim-img"><SkinImage item={s}/></span>
-      <span className="ld-sim-body">{fromTrader&&<small className="ld-sim-name" title={s.title}>{s.title}</small>}<strong><PriceTag item={s}/></strong><small>{wearNames[s.wear]??s.wear}{s.float!=null?' · '+formatItemFloat(s.float):''}</small>{p!==null&&<span className="ld-sim-float"><i style={{left:p+'%'}}/></span>}{!fromTrader&&<small className="ld-sim-owner">{s.mine?'You':s.owner_name}</small>}</span>
+      <span className="ld-sim-body">{fromTrader&&<small className="ld-sim-name" title={s.title}>{s.title}</small>}<strong><PriceTag item={s}/></strong><small>{wearNames[s.wear]??s.wear}{s.float!=null?' · '+formatItemFloat(s.float):''}</small>{p!==null&&<span className="ld-sim-float"><i style={{left:p+'%'}}/></span>}{!fromTrader&&<small className="ld-sim-owner">{s.mine?tr('You'):s.owner_name}</small>}</span>
      </button></li>})}</ul>}
    </aside>}
   </div>

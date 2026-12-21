@@ -1,3 +1,4 @@
+import {tr} from './i18n';
 // S06-A: appearance. One source of truth for every theme token, so a test can check WCAG AA contrast
 // (apps/web/test/themes.test.ts) and the page applies exactly what was tested.
 export type Mode='dark'|'light';
@@ -141,7 +142,7 @@ const LEGACY_LIGHT:Tokens={
  'c-f3eee1':'#1e190c',
  'c-ffd699':'#663d00'
 };
-export const ACCENTS:readonly {id:Accent;name:string}[]=[{id:'amber',name:'Amber'},{id:'blue',name:'Blue'},{id:'green',name:'Green'},{id:'violet',name:'Violet'}];
+export const ACCENTS:readonly {id:Accent;name:string}[]=[{id:'amber',name:tr('Amber')},{id:'blue',name:tr('Blue')},{id:'green',name:tr('Green')},{id:'violet',name:tr('Violet')}];
 export function themeTokens(mode:Mode,accent:Accent):Tokens{return {...base[mode],...accents[mode][accent]}}
 /** Everything applied to <html>: theme tokens plus, in light mode, the legacy colour equivalents. */
 export function appliedTokens(mode:Mode,accent:Accent):Tokens{const t=themeTokens(mode,accent);

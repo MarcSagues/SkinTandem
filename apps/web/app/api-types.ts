@@ -1,3 +1,4 @@
+import {tr,intl,moneyLocale} from './i18n';
 import {fadeLabel} from './fade';
 import {missingPriceReason} from './pricing-status';
 export type Api = <T>(path:string,method?:string,body?:unknown)=>Promise<T>;
@@ -14,9 +15,9 @@ export function stickerLabel(stickers?:readonly string[]|null){
  for(const name of stickers??[])counts.set(name,(counts.get(name)??0)+1);
  return [...counts].map(([name,n])=>n===1?name:n+'× '+name).join(' · ');
 }
-export const itemDetailText=(item:ItemDetails & {wear?:string|null;title?:string})=>[item.wear==='No wear'?null:item.wear,item.phase,item.paint_index!=null?'Finish #'+item.paint_index:null,formatItemFloat(item.float)?'Float '+formatItemFloat(item.float):null,item.paint_seed!=null?'Pattern #'+item.paint_seed:null,fadeLabel(item.title,item.paint_seed),item.stickers?.length?'Stickers: '+stickerLabel(item.stickers):null,item.attachments?.charms[0]?'Charm: '+item.attachments.charms[0].name:null].filter(Boolean).join(' · ');
+export const itemDetailText=(item:ItemDetails & {wear?:string|null;title?:string})=>[item.wear==='No wear'?null:item.wear,item.phase,item.paint_index!=null?tr('Finish #')+item.paint_index:null,formatItemFloat(item.float)?tr('Float ')+formatItemFloat(item.float):null,item.paint_seed!=null?tr('Pattern #')+item.paint_seed:null,fadeLabel(item.title,item.paint_seed),item.stickers?.length?'Stickers: '+stickerLabel(item.stickers):null,item.attachments?.charms[0]?'Charm: '+item.attachments.charms[0].name:null].filter(Boolean).join(' · ');
 export const safeInspectLink=(value:ItemDetails['inspect_link'])=>typeof value==='string'&&value.length<=4200&&/^steam:\/\/run\/730\/\/\+csgo_econ_action_preview%20(?:[0-9A-F]{2}){8,2048}$/.test(value)?value:null;
-export const metadataTooltip=(item:ItemDetails)=>[item.float_source?'Float: '+item.float_source:null,item.seed_source?'Pattern: '+item.seed_source:null,item.finish_source?'Finish: '+item.finish_source:null].filter(Boolean).join(' · ')||'Item details';
+export const metadataTooltip=(item:ItemDetails)=>[item.float_source?'Float: '+item.float_source:null,item.seed_source?'Pattern: '+item.seed_source:null,item.finish_source?'Finish: '+item.finish_source:null].filter(Boolean).join(' · ')||tr('Item details');
 export interface Item extends ItemDetails {
  price_state?:string|null;quote_listings?:number|null;ask_margin_pct?:number|null;max_discount_pct?:number|null;
  id:string;owner_id:string;title:string;category:string;wear:string;phase:string|null;price_minor:number;tradable:boolean;listed:boolean;float:string|number|null;price_known?:boolean;icon_path?:string|null;sync_required?:boolean;
@@ -37,7 +38,7 @@ export interface TradeDetail {id:string;initiatorId:string;recipientId:string;st
 export interface Message {id:string;sender_id:string;body:string|null;hidden?:boolean;created_at:string}
 export interface Notification {id:string;trade_id:string;kind:string;message:string;created_at:string;read_at:string|null}
 export interface Profile {id:string;display_name:string;avatar_hash?:string|null;identity_verified:boolean;listed_count:number;listed_estimate_minor:number|null;completed_trades:number;reversals_last_90_days:number|null;steam_account_age_days:number|null;member_since:string|null;steam_profile_url?:string|null}
-export const money=(n:number)=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'EUR'}).format(n/100);
+export const money=(n:number)=>new Intl.NumberFormat(moneyLocale,{style:'currency',currency:'EUR'}).format(n/100);
 // Display names come from the API (owner_name, counterparty_name, /me…). Demo IDs fall back to their capitalized form;
 // opaque real IDs never become a name.
 const knownNames=new Map<string,string>();
@@ -46,14 +47,14 @@ export const rememberName=(id:string|null|undefined,name:string|null|undefined,a
 const knownAvatars=new Map<string,string|null>();
 export const avatarOf=(id:string|undefined)=>id?knownAvatars.get(id)??null:null;
 export const avatarUrl=(hash:string|null|undefined,size:'medium'|'full'='medium')=>hash&&/^[0-9a-f]{40}$/.test(hash)?`https://avatars.cloudflare.steamstatic.com/${hash}_${size}.jpg`:null;
-const DEMO_NAMES:Record<string,string>={mod:'Morgan (moderator)',mod2:'Riley (moderator)'};
+const DEMO_NAMES:Record<string,string>={mod:tr('Morgan (moderator)'),mod2:tr('Riley (moderator)')};
 export const nameOf=(id:string)=>knownNames.get(id)??DEMO_NAMES[id]??(/^[a-z]{2,20}$/.test(id)?id.charAt(0).toUpperCase()+id.slice(1):'Trader');
 export const estimateTooltip=(x:{title?:string;source?:string|null;sampled_at?:string|null;price_source?:string|null;price_observed_at?:string|null;price_known?:boolean;price_minor?:number;phase?:string|null;price_state?:string|null;quote_listings?:number|null})=>{
- if(x.price_known===false||x.price_minor===0)return (x.title!==undefined&&missingPriceReason({...x,title:x.title,price_minor:x.price_minor??0}))||'Price estimate unavailable';
+ if(x.price_known===false||x.price_minor===0)return (x.title!==undefined&&missingPriceReason({...x,title:x.title,price_minor:x.price_minor??0}))||tr('Price estimate unavailable');
  const source=x.price_source??(x.source==='demo'?'demo':null);
  const time=x.price_observed_at??(x.source==='demo'?x.sampled_at:null);
  const date=time?new Date(time):null;
- return 'Reference estimate · '+(source==='demo'?'Fictional demo data':source||'Source unavailable')+(date&&!Number.isNaN(date.getTime())?' · '+date.toLocaleString('en-GB'):'')+'. Base item only. Charms and applied stickers are excluded.';
+ return tr('Reference estimate · ')+(source==='demo'?tr('Fictional demo data'):source||tr('Source unavailable'))+(date&&!Number.isNaN(date.getTime())?' · '+date.toLocaleString(intl):'')+tr('. Base item only. Charms and applied stickers are excluded.');
 };
 export function skinImage(title:string):string|null {
  const t=title.toLowerCase();
@@ -61,10 +62,10 @@ export function skinImage(title:string):string|null {
  const match=byText.find(([part])=>t.includes(part));return match?'/assets/'+match[1]+'.png':null;
 }
 export function statusLabel(status:TradeStatus,steamOutcome?:string|null){
- if(status==='DECLINED'&&steamOutcome==='DECLINED')return 'Declined on Steam';
- if(status==='WITHDRAWN'&&steamOutcome==='CANCELED')return 'Canceled on Steam';
- if(status==='SUPERSEDED')return 'Item committed elsewhere';
- const labels:Record<TradeStatus,string>={SENT:'Sent',COUNTERED:'Countered',AGREED:'Agreed',PENDING_ON_STEAM:'Pending on Steam',TRADE_PROTECTION:'Trade protection',FINAL:'Final',WITHDRAWN:'Withdrawn in SkinTandem',DECLINED:'Declined in SkinTandem',EXPIRED:'Expired',REVERSED:'Reversed on Steam',MISMATCH:'Offer mismatch',CLOSED_UNVERIFIED:'Closed in SkinTandem · unverified',SUPERSEDED:'Item committed elsewhere'};
+ if(status==='DECLINED'&&steamOutcome==='DECLINED')return tr('Declined on Steam');
+ if(status==='WITHDRAWN'&&steamOutcome==='CANCELED')return tr('Canceled on Steam');
+ if(status==='SUPERSEDED')return tr('Item committed elsewhere');
+ const labels:Record<TradeStatus,string>={SENT:tr('Sent'),COUNTERED:tr('Countered'),AGREED:tr('Agreed'),PENDING_ON_STEAM:tr('Pending on Steam'),TRADE_PROTECTION:tr('Trade protection'),FINAL:tr('Final'),WITHDRAWN:tr('Withdrawn in SkinTandem'),DECLINED:tr('Declined in SkinTandem'),EXPIRED:tr('Expired'),REVERSED:tr('Reversed on Steam'),MISMATCH:tr('Offer mismatch'),CLOSED_UNVERIFIED:tr('Closed in SkinTandem · unverified'),SUPERSEDED:tr('Item committed elsewhere')};
  return labels[status];
 }
 

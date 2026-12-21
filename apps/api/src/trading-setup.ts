@@ -92,6 +92,8 @@ export class TradingSetupService {
    * the recipient's link, and only when it is bound to the recipient's verified SteamID. Demo links never
    * leave the server. The recipient is told who will send the offer.
    */
+  private prefill(tradeId: string, senderId: string) { return handoffPrefill(this.db, tradeId, senderId); }
+
   async handoff(actor: string, tradeId: string) {
     const [t] = await this.db.query<{ initiator_id: string; recipient_id: string; status: string; closure_requested_by:string|null }>('SELECT initiator_id,recipient_id,status,closure_requested_by FROM trades WHERE id=$1 AND (initiator_id=$2 OR recipient_id=$2)', [tradeId, actor]);
     if (!t) fail(404, 'NOT_FOUND', 'Trade not found');
@@ -105,12 +107,31 @@ export class TradingSetupService {
     // Re-validate on the way out: the stored link must still decrypt and match the verified recipient.
     try {
       const url = parseTradeUrl(`https://steamcommunity.com/tradeoffer/new/?partner=${s.partner_account_id}&token=${this.cipher.decrypt(t.recipient_id, s.token_ciphertext)}`, s.bound_steam_id).url;
-      return { role: 'SENDER' as const, available: true, url, recipientSteamId64: s.bound_steam_id };
+      return { role: 'SENDER' as const, available: true, url, recipientSteamId64: s.bound_steam_id, prefill: await this.prefill(tradeId, t.initiator_id) };
     } catch {
       return { role: 'SENDER' as const, available: false, reason: 'RECIPIENT_LINK_INVALID' as const };
     }
   }
 }
+
+/**
+ * S15-B (ADR-014 phase 1): what the optional browser extension needs to pre-select the agreed items in Steam's trade
+ * window. Only the sender of an agreed trade receives it, alongside the link. Items come from the accepted revision
+ * (frozen), and every one must still be a Steam item owned by the same player; otherwise there is no prefill and the
+ * sender adds the items by hand, exactly as without the extension.
+ */
+export async function handoffPrefill(db: Database, tradeId: string, senderId: string) {
+  const rows = await db.query<{ steam_asset_id: string | null; owner_id: string; snapshot_owner_id: string; title: string }>(
+    `SELECT i.steam_asset_id,i.owner_id,ra.snapshot_owner_id,ra.snapshot_title AS title
+       FROM trades t JOIN revision_assets ra ON ra.trade_id=t.id AND ra.revision=t.accepted_revision
+       JOIN inventory_items i ON i.id=ra.asset_id
+      WHERE t.id=$1 ORDER BY ra.asset_id`, [tradeId]);
+  if (!rows.length || rows.some(r => !r.steam_asset_id || r.owner_id !== r.snapshot_owner_id)) return null;
+  const pick = (mine: boolean) => rows.filter(r => (r.snapshot_owner_id === senderId) === mine).map(r => ({ assetId: r.steam_asset_id!, title: r.title }));
+  return { code: tradeCode(tradeId), give: pick(true), receive: pick(false) };
+}
+/** Short code shown in the Steam offer message and in the trade room, so both players can match them. */
+export const tradeCode = (tradeId: string) => 'ST-' + (tradeId.replace(/[^A-Za-z0-9]/g, '').toUpperCase() + '00000000').slice(0, 8);
 
 /** Fictional demo Trade URLs so the seeded traders can trade. Never bound, so never revealed. */
 export async function seedDemoTradingSetup(db: Database, cipher: TradeTokenCipher) {

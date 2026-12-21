@@ -1,0 +1,16 @@
+/* S15-B: SkinTandem Helper page and notices. */
+.ext-page .pagehead{align-items:center}
+.ext-status{white-space:nowrap}
+.status.ok{color:var(--green,#8bd17c);border-color:color-mix(in srgb,var(--green,#8bd17c) 40%,transparent)}
+.ext-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:14px}
+.ext-card{padding:18px 20px}
+.ext-card h2{margin:0 0 10px;font-size:16px}
+.ext-steps{margin:0;padding-left:20px;display:grid;gap:9px;line-height:1.5}
+.ext-never{margin:0;padding-left:18px;display:grid;gap:7px;line-height:1.5;color:var(--muted)}
+.ext-install{max-width:760px}
+.ext-note{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--surface-2);line-height:1.5}
+.ext-note.ext-on{border-left:3px solid var(--accent)}
+.ext-note .textbtn{padding:0;color:var(--accent);font:inherit;text-decoration:underline}
+.settings-ext-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.settings-ext-head h2 small{font-size:12px;font-weight:500;color:var(--muted);margin-left:6px}
+.settings-ext p{margin:6px 0 10px}

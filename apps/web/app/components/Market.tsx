@@ -3,6 +3,7 @@
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {ITEM_CATEGORIES,categorySingular,railCategories,isSkinCategory} from '../categories';
 import {askingPrice,minimumOffer} from '../listing-terms';
+import {cardFacts} from '../card-facts';
 import {stickerLabel,estimateTooltip,formatItemFloat,metadataTooltip,safeInspectLink,type ItemDetails} from '../api-types';
 import {compareEstimate} from '../trade-view';
 import {Artwork,PreviewButton} from './ItemPreview';
@@ -102,11 +103,9 @@ export function SkinInfo({item,onClick,children}:{item:Item;onClick?:()=>void;ch
   {onClick?<button type="button" className="itemname skin-title-button" title={item.title} onClick={onClick}>{display}</button>:<div className="itemname" title={item.title}>{display}</div>}
   <div className="pricebar"><span className="price" title={estimateTitle(item)}><PriceTag item={item}/></span><Availability item={item}/></div>
   {askingPrice(item)!==null&&<div className="asking-line" title="Asking price = estimate + the seller's margin. A minimum only warns; offers are never blocked.">Asking {money(askingPrice(item)!)}{minimumOffer(item)!==null&&<> · min {money(minimumOffer(item)!)}</>}</div>}
-  {/* S07-F/S07-E: stickers, cases, graffiti… have no float or exterior. */}
-  {isSkinCategory(item.category)||valid?<div className="itemdata"><span title={metadataTooltip(item)}>{valid?formatItemFloat(item.float):'Float unavailable'}</span><span>{item.phase??(/\| (Gamma )?Doppler$/i.test(item.title)?'Phase unknown':wearNames[item.wear]??item.wear)}</span></div>:<div className="itemdata"><span>{categorySingular(item.category).replace(/^./,c=>c.toUpperCase())}</span></div>}
+  {/* S10-G: one line of facts (float · phase · Fade % · pattern); stickers are on the image, the rest in the pop-up. */}
+  {(()=>{const f=cardFacts(item);return <div className="itemdata" title={metadataTooltip(item)}><span>{f.left}</span>{f.right&&<span>{f.right}</span>}</div>})()}
   {valid&&<div className="floatline" title={`Float ${formatItemFloat(item.float)}`}><i style={{left:`${Math.min(100,Math.max(0,float!*100))}%`}}/></div>}
-  {(item.paint_seed!=null||item.paint_index!=null)&&<div className="itemdata" title={metadataTooltip(item)}><span>{item.paint_seed!=null?'Pattern #'+item.paint_seed:''}</span>{item.paint_index!=null&&<span>Finish #{item.paint_index}</span>}</div>}
-  <AppliedStickers item={item}/>
   {children}
  </div>;
 }
@@ -138,13 +137,13 @@ export function LocalModal({title,onClose,children,footer}:{title:string;onClose
   </section>
  </div>;
 }
-function MarketCard({listing,listMode,onDetail,onProfile,onOffer}:{listing:Listing;listMode:boolean;onDetail:()=>void;onProfile:()=>void;onOffer:()=>void}){
- return <article className={`item${listMode?' listitem':''}`}>
+function MarketCard({listing,listMode,onDetail,onOffer}:{listing:Listing;listMode:boolean;onDetail:()=>void;onProfile?:()=>void;onOffer:()=>void}){
+ // S10-G: the whole card opens the pop-up (wants, owner, details); the only action on the card is Offer.
+ return <article className={`item market-card${listMode?' listitem':''}`} onClick={e=>{if(!(e.target as HTMLElement).closest('button,a'))onDetail()}}>
   <SkinVisual item={listing} onClick={onDetail}/>
-  <SkinInfo item={listing} onClick={onDetail}><div className="wants-line"><strong>Wants:</strong><span>{wantsText(listing)}</span>{listing.accepts_items_i_own&&<span className="want-match" title="Accepts items I own">{icon('check')}</span>}</div></SkinInfo>
+  <SkinInfo item={listing} onClick={onDetail}/>
   <div className="itemfoot">
-   <button className="owner" onClick={onProfile}><span className="sr-only">View profile: </span><span className="avatar sm" aria-hidden="true">{listing.owner_name.slice(0,2).toUpperCase()}</span><div className="ownerinfo"><span className="ownername">{listing.owner_name}</span></div></button>
-   {listing.mine?<span className="listing-state listed">Your listing</span>:<button className="offer" onClick={onOffer}>Make offer</button>}
+   {listing.mine?<span className="listing-state listed">Your listing</span>:<button className="offer offer-cta" onClick={onOffer}>Offer</button>}
   </div>
  </article>
 }

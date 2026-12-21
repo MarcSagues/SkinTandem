@@ -26,3 +26,18 @@ export function routePath(r:Route):string{
  return '/'+SLUGS[r.tab];
 }
 export const sameRoute=(a:Route,b:Route)=>routePath(a)===routePath(b);
+
+/** S06-F: false for an address no screen answers to, so the server can say 404 instead of showing the Market. */
+export function isKnownPath(pathname:string):boolean{
+ const [first,second,...rest]=pathname.split('/').filter(Boolean);
+ if(!first)return true;
+ if(rest.length)return false;
+ if(first==='profile')return !!decode(second);
+ if(!Object.hasOwn(BY_SLUG,first))return false;
+ return !second||(first==='trades'&&!!decode(second));
+}
+/** Browser tab title. The number is what needs the user's decision, visible while they are in another tab. */
+export function pageTitle(r:{tab:Tab;profileName?:string;inTrade?:boolean;tradeWith?:string},actionCount:number):string{
+ const screen=r.profileName??(r.inTrade?(r.tradeWith?'Trade with '+r.tradeWith:'Trade'):r.tab);
+ return (actionCount>0?`(${actionCount}) `:'')+screen+' · SkinTandem';
+}

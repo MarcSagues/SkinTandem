@@ -305,7 +305,11 @@ export class MarketplaceService {
   const t=createTrade({id:uuid(),initiatorId:actor,...dto}),assets=await this.validateTradeAssets(q,t);
   await q.query('INSERT INTO trades(id,initiator_id,recipient_id,status,version,current_revision) VALUES($1,$2,$3,$4,$5,$6)',[t.id,t.initiatorId,t.recipientId,t.status,t.version,t.revision.number]);await this.appendRevision(q,t,assets);await this.event(q,t,actor,'OFFER_SENT','New offer sent');return t;
  })}
- async listTrades(actor:string){return this.db.query(`SELECT t.*, rev.proposer_id, u.display_name AS counterparty_name,
+ async listTrades(actor:string){
+ // S06-F: the four most valuable skins of each side, so the list can show pictures instead of only a count.
+ const preview=(side:'offered'|'requested')=>`(SELECT COALESCE(jsonb_agg(jsonb_build_object('title',x.snapshot_title,'phase',x.snapshot_phase,'catalog_key',x.catalog_key,'icon_path',x.icon_path,'rarity_color',x.rarity_color) ORDER BY x.snapshot_price_minor DESC,x.asset_id),'[]'::jsonb) FROM (SELECT a.asset_id,a.snapshot_title,a.snapshot_phase,a.snapshot_price_minor,i.catalog_key,i.icon_path,i.rarity_color FROM revision_assets a LEFT JOIN inventory_items i ON i.id=a.asset_id WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='${side}' ORDER BY a.snapshot_price_minor DESC,a.asset_id LIMIT 4) x) AS ${side}_preview`;
+ return this.db.query(`SELECT t.*, rev.proposer_id, u.display_name AS counterparty_name,
+ ${preview('offered')},${preview('requested')},
  (SELECT count(*)::int FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='offered') AS offered_count,
  (SELECT jsonb_build_object('state',o.state,'observerId',o.observer_id,'offerId',o.steam_offer_id,'seenAt',o.seen_at) FROM steam_offer_observations o WHERE o.trade_id=t.id ORDER BY o.seen_at DESC,o.observer_id LIMIT 1) AS steam_seen,
  (SELECT count(DISTINCT o.observer_id)::int FROM steam_offer_observations o WHERE o.trade_id=t.id AND o.state='ACCEPTED' AND o.steam_offer_id=t.steam_offer_id)=2 AS steam_accepted_both,
@@ -476,5 +480,6 @@ export class MarketplaceService {
   return row;
  })}
  async notifications(actor:string){return this.db.query('SELECT id,trade_id,kind,message,created_at,read_at FROM notifications WHERE user_id=$1 ORDER BY created_at DESC,id LIMIT 100',[actor])}
+ async markAllRead(actor:string){const rows=await this.db.query('UPDATE notifications SET read_at=GREATEST(created_at,now()) WHERE user_id=$1 AND read_at IS NULL RETURNING id',[actor]);return {read:rows.length}}
  async markRead(actor:string,id:string){const [row]=await this.db.query('UPDATE notifications SET read_at=COALESCE(read_at,GREATEST(created_at,now())) WHERE id=$1 AND user_id=$2 RETURNING id,read_at',[id,actor]);if(!row)fail(404,'NOT_FOUND','Notification not found');return row}
 }

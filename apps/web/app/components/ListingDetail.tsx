@@ -17,14 +17,20 @@ import './listing-detail.css';
 function useEscape(handler:()=>void){useEffect(()=>{const k=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();handler()}};window.addEventListener('keydown',k,true);return()=>window.removeEventListener('keydown',k,true)},[handler])}
 
 export default function ListingDetail({listing,api,onClose,onOffer,onProfile,onSelect}:{listing:Listing;api:Api;onClose:()=>void;onOffer:(l:Listing)=>void;onProfile:(ownerId:string)=>void;onSelect:(l:Listing)=>void}){
- const [viewer,setViewer]=useState(false),[similar,setSimilar]=useState<Listing[]|null>(null),[similarTotal,setSimilarTotal]=useState(0);
+ const [viewer,setViewer]=useState(false),[similar,setSimilar]=useState<Listing[]|null>(null),[similarTotal,setSimilarTotal]=useState(0),[fromTrader,setFromTrader]=useState(false);
  const box=useRef<HTMLDivElement>(null);
  const closeViewer=useCallback(()=>setViewer(false),[]);
  useFocusTrap(box,!viewer);
  useEscape(()=>{if(!viewer)onClose()});
  useEffect(()=>{const old=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=old}},[]);
  useEffect(()=>{box.current?.focus({preventScroll:true});box.current?.scrollTo?.({top:0})},[listing.listing_id]);
- useEffect(()=>{let live=true;setSimilar(null);api<MarketPage>(similarQuery(listing.title,listing.phase)).then(p=>{if(!live)return;const rest=p.items.filter(x=>x.listing_id!==listing.listing_id);setSimilar(rest.slice(0,12));setSimilarTotal(Math.max(0,p.total-1))}).catch(()=>{if(live)setSimilar([])});return()=>{live=false}},[api,listing.listing_id,listing.title,listing.phase]);
+ // S06-F: with no other listing of the same skin, the column shows what else this trader has; with neither, it goes away.
+ useEffect(()=>{let live=true;setSimilar(null);setFromTrader(false);void (async()=>{
+  const others=async(path:string)=>{const p=await api<MarketPage>(path),rest=p.items.filter(x=>x.listing_id!==listing.listing_id);return {rest:rest.slice(0,12),total:p.total-(p.items.length-rest.length)}};
+  try{let r=await others(similarQuery(listing.title,listing.phase)),trader=false;
+   if(!r.rest.length&&!listing.mine){r=await others('/market?owner='+encodeURIComponent(listing.owner_id)+'&limit=13');trader=true}
+   if(live){setFromTrader(trader);setSimilarTotal(r.total);setSimilar(r.rest)}}
+  catch{if(live)setSimilar([])}})();return()=>{live=false}},[api,listing.listing_id,listing.title,listing.phase,listing.owner_id,listing.mine]);
  const steam=steamImage(listing),demo=steam?null:imageFor(listing);
  const big=largeImage(steam)??(demo?'/assets/'+demo:null);
  const fpos=floatPercent(listing.float),fade=fadeBadge(listing.title,listing.paint_seed);
@@ -34,7 +40,7 @@ export default function ListingDetail({listing,api,onClose,onOffer,onProfile,onS
   ['Wear',wearNames[listing.wear]??listing.wear],['Phase',listing.phase??null],['Float',formatItemFloat(listing.float)||null],['Pattern',listing.paint_seed!=null?String(listing.paint_seed):null],
   ['Fade',fade?fade.value:null],['Finish index',listing.paint_index!=null?String(listing.paint_index):null],['Rarity',listing.rarity??null],['Collection',listing.collection??null]];
  return createPortal(<div className="ld-back" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}>
-  <div ref={box} tabIndex={-1} className="ld-box" role="dialog" aria-modal="true" aria-label={listing.title} style={rarityStyle(listing)}>
+  <div ref={box} tabIndex={-1} className={'ld-box'+(similar&&!similar.length?' ld-solo':'')} role="dialog" aria-modal="true" aria-label={listing.title} style={rarityStyle(listing)}>
    <button type="button" className="ld-close ld-close-main" aria-label="Close" onClick={onClose}>×</button>
    <aside className="ld-info">
     <section className="ld-card">
@@ -71,14 +77,14 @@ export default function ListingDetail({listing,api,onClose,onOffer,onProfile,onS
      <div className="ld-actions">{listing.mine?<span className="listing-state listed">Your listing</span>:<button type="button" className="btn primary" onClick={()=>onOffer(listing)}>Make offer</button>}<button type="button" className="btn outline" onClick={()=>setViewer(true)}>Inspect</button></div>
     </div>
    </section>
-   <aside className="ld-similar" aria-label="Similar listings">
-    <h3>Same skin <small>{similar?similarTotal+' other '+(similarTotal===1?'listing':'listings'):''}</small></h3>
-    {!similar?<p className="ld-muted">Loading…</p>:!similar.length?<p className="ld-muted">No other listings of this skin right now.</p>:
+   {!(similar&&!similar.length)&&<aside className="ld-similar" aria-label={fromTrader?'More from this trader':'Similar listings'}>
+    <h3>{fromTrader?'More from '+listing.owner_name:'Same skin'} <small>{similar?similarTotal+' '+(fromTrader?'':'other ')+(similarTotal===1?'listing':'listings'):''}</small></h3>
+    {!similar?<div role="status" className="ld-sk"><span className="sr-only">Loading other listings…</span><i className="sk"/><i className="sk"/><i className="sk"/></div>:
      <ul>{similar.map(s=>{const p=floatPercent(s.float);return <li key={s.listing_id}><button type="button" style={rarityStyle(s)} onClick={()=>onSelect(s)}>
       <span className="ld-sim-img"><SkinImage item={s}/></span>
-      <span className="ld-sim-body"><strong><PriceTag item={s}/></strong><small>{wearNames[s.wear]??s.wear}{s.float!=null?' · '+formatItemFloat(s.float):''}</small>{p!==null&&<span className="ld-sim-float"><i style={{left:p+'%'}}/></span>}<small className="ld-sim-owner">{s.mine?'You':s.owner_name}</small></span>
+      <span className="ld-sim-body">{fromTrader&&<small className="ld-sim-name" title={s.title}>{s.title}</small>}<strong><PriceTag item={s}/></strong><small>{wearNames[s.wear]??s.wear}{s.float!=null?' · '+formatItemFloat(s.float):''}</small>{p!==null&&<span className="ld-sim-float"><i style={{left:p+'%'}}/></span>}{!fromTrader&&<small className="ld-sim-owner">{s.mine?'You':s.owner_name}</small>}</span>
      </button></li>})}</ul>}
-   </aside>
+   </aside>}
   </div>
   {viewer&&<InspectViewer item={listing} image={big} close={closeViewer}/>}
  </div>,document.body);

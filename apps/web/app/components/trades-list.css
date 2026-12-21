@@ -1,0 +1,22 @@
+/* S06-F: the trades list shows the skins of both sides. */
+.trade-list-row{grid-template-columns:minmax(130px,.8fr) minmax(340px,2.1fr) minmax(120px,.8fr) minmax(170px,1.1fr) 14px}
+.trade-list-row .trade-list-items{display:grid;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);gap:14px;align-items:center}
+.trade-list-row .tl-side{display:grid;gap:6px;min-width:0}
+.tl-side small{color:var(--muted);font-size:12px}
+.tl-thumbs{display:flex;gap:5px;min-width:0}
+.tl-thumbs>span{--rarity:var(--border-light);flex:0 1 58px;min-width:0;height:44px;display:grid;place-items:center;overflow:hidden;border-radius:6px;background:linear-gradient(180deg,var(--surface-2) 30%,color-mix(in srgb,var(--rarity) 36%,var(--surface-2)));border-bottom:2px solid var(--rarity)}
+.tl-thumbs img{width:100%;height:100%;object-fit:contain;padding:3px}
+.tl-thumbs b{font-size:10px;font-weight:600;color:var(--muted);padding:2px 4px;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tl-thumbs .tl-more{flex:0 0 34px;font-size:12px;font-weight:700;color:var(--muted);border-bottom-color:transparent}
+.tl-swap{width:20px;height:20px;fill:none;stroke:var(--muted);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tl-go{color:var(--muted);font-size:20px}
+@media(max-width:1150px){
+ .trade-list-row{grid-template-columns:minmax(0,1fr) auto;gap:12px}
+ .trade-list-row .trade-list-status{grid-column:2;grid-row:1;text-align:right;justify-self:end}
+ .trade-list-row .trade-list-items{grid-column:1/-1;grid-row:2}
+ .trade-list-row .trade-list-balance{grid-column:1/-1;grid-row:3;display:flex;justify-content:space-between;align-items:baseline}
+ .trade-list-row .trade-list-balance small{margin:0}
+ .trade-list-row .tl-go{display:none}
+ .trade-list-status .tp-line{margin-left:auto}
+}
+@media(max-width:700px){.trade-list-row{padding:14px}.trade-list-row .trade-list-items{gap:8px;grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr)}.tl-swap{width:16px}.tl-thumbs{gap:4px}.tl-thumbs>span{height:38px}.tl-thumbs .tl-more{flex-basis:26px}}

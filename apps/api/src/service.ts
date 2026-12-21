@@ -4,7 +4,8 @@ import { fail, ApiError } from './errors.ts';
 import { RESTRICTED_NOW, assertCanTrade, activeRestriction } from './restrictions.ts';
 import { assertTradeReady } from './trading-setup.ts';
 import { createTrade, reviseTrade, acceptTrade, declineTrade, withdrawTrade, linkSteamOffer, supersedeTrade, applySteamObservation, requestUnverifiedClosure, withdrawUnverifiedClosure, confirmUnverifiedClosure, CLOSURE_WAIT_MS, assertParticipant, type SteamObservation, type Trade, type TradeStatus } from '../../../packages/trade-domain/src/index.ts';
-import type { CreateTradeDto, ReviseTradeDto, ListingDto, BulkListingDto, SettingsDto, RequestDto } from '../../../packages/contracts/src/index.ts';
+import type { CreateTradeDto, ReviseTradeDto, ListingDto, BulkListingDto, SettingsDto, RequestDto, MarketQueryDto } from '../../../packages/contracts/src/index.ts';
+import { fuzzyMatches, marketHaystack } from './market-search.ts';
 
 type Asset=Row & {stickers?:string[]|null;id:string;owner_id:string;title:string;category:string;wear:string;phase:string|null;price_minor:number;tradable:boolean;listed:boolean;float:string|number|null;paint_seed?:number|null;paint_index?:number|null;inspect_link?:string|null;float_source?:string|null;seed_source?:string|null;finish_source?:string|null};
 type Listing=Asset & {listing_id:string;wanted_kind:string;wanted_category:string|null;wanted_title:string|null;wanted_min_minor:number|null;wanted_max_minor:number|null;owner_name:string};
@@ -18,6 +19,7 @@ const currentInventory=`(i.source<>'steam' OR EXISTS(
  JOIN users iu ON iu.id=sis.user_id
  WHERE sis.user_id=i.owner_id AND sis.last_result='OK' AND sis.last_success_at>=now()-interval '24 hours'
  AND ss.inventory_visibility='PUBLIC' AND iu.identity_verified AND iu.steam_id=ss.bound_steam_id))`;
+const MARKET_SCAN=5000;
 const eligible=`(i.tradable AND i.removed_at IS NULL AND ${currentInventory})`;
 const inventoryColumns='i.id,i.owner_id,i.catalog_key,i.title,i.category,i.wear,i.float,i.phase,i.price_minor,i.currency,i.listed,i.source,i.sampled_at,i.price_known,i.price_source,i.price_observed_at,i.paint_seed,i.paint_index,i.inspect_link,i.float_source,i.seed_source,i.finish_source,i.float_observed_at,i.seed_observed_at,i.finish_observed_at,i.stickers,i.attachments,i.steam_asset_id,i.icon_path,i.removed_at,i.price_state,i.quote_listings,i.accessory_prices';
 const MARKET_SELECT=`SELECT i.*, l.id AS listing_id,l.wanted_kind,l.wanted_category,l.wanted_title,l.wanted_min_minor,l.wanted_max_minor,l.ask_margin_pct::float8 AS ask_margin_pct,l.max_discount_pct::float8 AS max_discount_pct,u.display_name AS owner_name FROM listings l JOIN valued_inventory_items i ON i.id=l.asset_id JOIN users u ON u.id=l.owner_id WHERE l.status='active' AND i.listed=TRUE AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id) AND NOT ${RESTRICTED_NOW('l.owner_id')}`;
@@ -71,6 +73,24 @@ export class MarketplaceService {
   const mine=actor?await this.db.query<Asset>(`SELECT i.* FROM valued_inventory_items i WHERE owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id)`,[actor]):[];
   // Your own listings are shown too (marked `mine`), so you can see how your skin appears on the Market. You cannot offer on them.
   return rows.map(x=>{const own=x.owner_id===actor;return {...x,mine:own,accepts_items_i_own:!own&&includeWants(x,mine)}}).filter(x=>!onlyOwn||x.accepts_items_i_own);
+ }
+/** S10-J: one page of the Market. Filters, search and sort cover every active listing (up to MARKET_SCAN), then one
+  * page goes to the browser. Category counts ignore the category filter, so the rail shows what each tab holds. */
+ async marketPage(actor:string|undefined,f:MarketQueryDto){
+  const order={'value-low':'i.price_known DESC,i.price_minor ASC','value-high':'i.price_known DESC,i.price_minor DESC','float':'i.float ASC NULLS LAST,i.price_minor DESC',
+   'name':'i.title ASC','newest':'l.created_at DESC','best-deal':'i.price_known DESC,l.ask_margin_pct ASC NULLS LAST,i.price_minor DESC'}[f.sort];
+  const rows=await this.db.query<Listing & {listed_at:string}>(MARKET_SELECT.replace(' FROM listings l',',l.created_at AS listed_at FROM listings l')+
+   ` AND (cardinality($1::text[])=0 OR i.wear=ANY($1::text[])) AND ($2::text IS NULL OR (l.wanted_kind='category' AND l.wanted_category=$2))
+    ORDER BY ${order},l.id LIMIT ${MARKET_SCAN}`,[f.wear,f.acceptsCategory??null]);
+  const mine=actor?await this.db.query<Asset>(`SELECT i.* FROM valued_inventory_items i WHERE owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id)`,[actor]):[];
+  const q=f.q?.trim()??'';
+  const matched=rows.map(x=>{const own=x.owner_id===actor;return {...x,mine:own,accepts_items_i_own:!own&&includeWants(x,mine)}})
+   .filter(x=>(!f.acceptsOwn||x.accepts_items_i_own)&&(!q||fuzzyMatches(marketHaystack(x),q)));
+  const counts:Record<string,number>={},icons:Record<string,string>={};
+  for(const x of matched){counts[x.category]=(counts[x.category]??0)+1;const icon=(x as {icon_path?:string|null}).icon_path;if(icon)icons[x.category]??=icon}
+  const all=f.category?matched.filter(x=>x.category===f.category):matched;
+  const items=all.slice(f.cursor,f.cursor+f.limit);
+  return {items,total:all.length,counts,icons,nextCursor:f.cursor+items.length<all.length?String(f.cursor+items.length):null,truncated:rows.length>=MARKET_SCAN};
  }
  private async assets(q:SQL,owner:string,ids:string[],lock=true){
   if(!ids.length||new Set(ids).size!==ids.length)fail(422,'INVALID_ASSETS','Select distinct assets');

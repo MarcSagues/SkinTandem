@@ -46,3 +46,21 @@ export function communityPrefill(r:{owner_id:string;owner_name:string;canFulfill
  const candidates=fulfilCandidates(inventory,r.fulfillAssetIds,r.offeredAssets),canFulfill=r.canFulfill&&candidates.length>0&&!r.offerUnavailable;
  return {canFulfill,prefill:{recipientId:r.owner_id,recipientName:r.owner_name,offeredAssetIds:canFulfill?[candidates[0]!.id]:[],requestedAssetIds:r.offeredAssets.map(x=>x.id)}};
 }
+
+/** S24-B: Doppler phases, same lists as the API (fullPhases) and the request contract. */
+export function phasesOf(title:string):string[]{
+ if(/\|\s*gamma doppler$/i.test(title))return ['Phase 1','Phase 2','Phase 3','Phase 4','Emerald'];
+ if(/\|\s*doppler$/i.test(title))return ['Phase 1','Phase 2','Phase 3','Phase 4','Ruby','Sapphire','Black Pearl'];
+ return [];
+}
+/** What the "Skin I want" box shows for a skin and an optional phase: "★ M9 Bayonet | Doppler (Phase 2)". */
+export const skinLabel=(title:string,phase:string|null)=>phase?`${title} (${phase})`:title;
+export type SkinOption={key:string;title:string;phase:string|null;label:string;category:string};
+/** S24-B: each Doppler / Gamma Doppler is offered once per phase (and once for any phase) in the search results. */
+export function skinOptions(catalog:readonly {catalog_key:string;title:string;category:string}[]):SkinOption[]{
+ return catalog.flatMap(x=>{
+  const phases=phasesOf(x.title);
+  const any={key:x.catalog_key,title:x.title,phase:null,label:phases.length?x.title+' (any phase)':x.title,category:x.category};
+  return [any,...phases.map(phase=>({key:x.catalog_key+'#'+phase,title:x.title,phase,label:skinLabel(x.title,phase),category:x.category}))];
+ });
+}

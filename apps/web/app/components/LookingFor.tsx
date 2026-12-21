@@ -4,6 +4,7 @@ import {sum,hasEstimate,estimateText,compareEstimate} from '../trade-view';
 import {estimateTooltip} from '../api-types';
 import './looking-for.css';
 import {categorySingular} from '../categories';
+import {phasesOf,skinLabel,skinOptions} from '../request-target';
 import {type Target,type DraftPrefill,broadTargets,targetName,targetOf,sameTarget,ownMatchPrefill,communityPrefill} from '../request-target';
 
 import {itemDetailText,type ItemDetails} from "../api-types";
@@ -30,7 +31,6 @@ const wearLabels:Record<Wear,string>={FN:'Factory New',MW:'Minimal Wear',FT:'Fie
 const maxByWear:Record<Wear,number>={FN:.07,MW:.15,FT:.38,WW:.45,BS:1};
 const minByWear:Record<Wear,number>={FN:0,MW:.07,FT:.15,WW:.38,BS:.45};
 const wearOf=(n:number):Wear=>n<.07?'FN':n<.15?'MW':n<.38?'FT':n<.45?'WW':'BS';
-const phaseOptions=(title:string)=>!title.toLowerCase().includes('doppler')?[]:['Phase 1','Phase 2','Phase 3','Phase 4',...(title.toLowerCase().includes('gamma doppler')?['Emerald']:['Ruby','Sapphire','Black Pearl'])];
 const available=(x:LFItem)=>x.tradable&&!x.reserved;
 function Thumb({title,category,small=false}:{title:string;category?:string;small?:boolean}){
  const names:[string,string][]=[['tiger tooth','tigertooth'],['butterfly knife | doppler','butterfly'],['m9 bayonet | doppler','m9'],['karambit | doppler','karambit'],['vice','vice'],['vulcan','vulcan'],['redline','redline'],['fire serpent','fireserpent'],['kill confirmed','killconfirmed'],['glock-18 | fade','fade'],['gungnir','gungnir'],['printstream','printstream'],['neo-noir','neonoir'],['asiimov','asiimov'],['blaze','blaze']];
@@ -44,13 +44,14 @@ const requestMeta=(r:Pick<Request,'wear'|'phase'|'tolerance'|'max_float'>)=>[r.w
 type FormState={id?:string;target:Target;wear:Wear|null;maxFloat:string;phase:string|null;tolerance:number;offeredAssetIds:string[]};
 const freshForm=():FormState=>({target:{kind:'any'},wear:null,maxFloat:'1',phase:null,tolerance:10,offeredAssetIds:[]});
 function RequestForm({initial,inventory,catalog,onClose,onSave,busy}:{initial:FormState;inventory:LFItem[];catalog:CatalogItem[];onClose:()=>void;onSave:(form:FormState)=>Promise<void>;busy:boolean}){
- const [form,setForm]=useState(initial),[query,setQuery]=useState(initial.target.kind==='skin'?initial.target.title:''),[suggestions,setSuggestions]=useState(false),[confirmed,setConfirmed]=useState(true),[inventoryQuery,setInventoryQuery]=useState(''),[sort,setSort]=useState<'name'|'price'>('name'),[validation,setValidation]=useState('');
+ const [form,setForm]=useState(initial),[query,setQuery]=useState(initial.target.kind==='skin'?skinLabel(initial.target.title,initial.phase):''),[suggestions,setSuggestions]=useState(false),[confirmed,setConfirmed]=useState(true),[inventoryQuery,setInventoryQuery]=useState(''),[sort,setSort]=useState<'name'|'price'>('name'),[validation,setValidation]=useState('');
  const selectedIds=form.offeredAssetIds.filter(id=>inventory.some(x=>x.id===id&&available(x)));
  const total=sum(inventory.filter(x=>selectedIds.includes(x.id)));
- const phases=confirmed&&form.target.kind==='skin'?phaseOptions(form.target.title):[];
- const options=catalog.filter(x=>fuzzy(query,x.title)).slice(0,8);
+ const phases=confirmed&&form.target.kind==='skin'?phasesOf(form.target.title):[];
+ // S24-B: the phase is part of the option ("★ M9 Bayonet | Doppler (Phase 2)"); there is no separate Phase field.
+ const options=skinOptions(catalog).filter(x=>fuzzy(query,x.label)).slice(0,12);
  const items=inventory.filter(x=>fuzzy(inventoryQuery,x.title)).sort((a,b)=>sort==='name'?a.title.localeCompare(b.title):compareEstimate(a,b,true));
- function select(target:Target){setForm(f=>({...f,target,phase:null}));setQuery(target.kind==='skin'?target.title:'');setConfirmed(true);setSuggestions(false);setValidation('')}
+ function select(target:Target,phase:string|null=null){setForm(f=>({...f,target,phase}));setQuery(target.kind==='skin'?skinLabel(target.title,phase):'');setConfirmed(true);setSuggestions(false);setValidation('')}
  async function submit(e:FormEvent){
   e.preventDefault();setValidation('');
   if(!confirmed){setValidation('Choose a skin from the catalog suggestions.');return}
@@ -66,16 +67,15 @@ function RequestForm({initial,inventory,catalog,onClose,onSave,busy}:{initial:Fo
    <div className="lf-field">
     <label htmlFor="lf-skin-search">Skin I want</label>
     <div><input id="lf-skin-search" autoComplete="off" type="search" placeholder="Search skin name…" value={query} onFocus={()=>setSuggestions(true)} onKeyDown={e=>{if(e.key==='Escape')setSuggestions(false)}} onChange={e=>{setQuery(e.target.value);setConfirmed(false);setSuggestions(true)}} aria-label="Search skin catalog"/>
-     {suggestions&&<div className="lf-autocomplete" aria-label="Skin suggestions">{options.length?options.map(x=><button type="button" className="lf-suggestion" key={x.catalog_key} onClick={()=>select({kind:'skin',title:x.title})}><Thumb title={x.title} category={x.category} small/><span>{x.title}</span></button>):<div className="lf-empty-small">No skins found in the demo catalog.</div>}<button type="button" className="lf-autocomplete-close" onClick={()=>setSuggestions(false)}>Close suggestions</button></div>}
+     {suggestions&&<div className="lf-autocomplete" aria-label="Skin suggestions">{options.length?options.map(x=><button type="button" className="lf-suggestion" key={x.key} onClick={()=>select({kind:'skin',title:x.title},x.phase)}><Thumb title={x.title} category={x.category} small/><span>{x.label}</span></button>):<div className="lf-empty-small">No skins found in the demo catalog.</div>}<button type="button" className="lf-autocomplete-close" onClick={()=>setSuggestions(false)}>Close suggestions</button></div>}
     </div>
     <div className="lf-broad-options" aria-label="Flexible request targets">{broadTargets.map(x=>{const active=confirmed&&sameTarget(x.target,form.target);return <button type="button" key={x.label} className={'lf-chip'+(active?' lf-selected':'')} aria-pressed={active} onClick={()=>select(x.target)}>{x.label}</button>})}</div>
-    {confirmed&&form.target.kind==='skin'&&<small>Selected: {form.target.title}</small>}
+    {confirmed&&form.target.kind==='skin'&&<small>Selected: {skinLabel(form.target.title,form.phase)}</small>}
     {confirmed&&form.target.kind==='category'&&!broadTargets.some(x=>sameTarget(x.target,form.target))&&<small>Selected: Any {form.target.category}</small>}
    </div>
    <div className="lf-form-grid">
     <label className="lf-field">Condition<select value={form.wear||''} onChange={e=>{const wear=e.target.value as Wear|'';setForm(f=>({...f,wear:wear||null,maxFloat:wear?String(maxByWear[wear]):'1'}))}}><option value="">Any condition</option>{Object.entries(wearLabels).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label>
     <label className="lf-field">Maximum float<input type="number" step="any" min={0} max={1} value={form.maxFloat} onChange={e=>{const value=e.target.value,n=Number(value);setForm(f=>({...f,maxFloat:value,wear:value!==''&&n>=0&&n<=1?(n===1?null:wearOf(n)):f.wear}))}}/></label>
-    {phases.length>0&&<label className="lf-field">Phase<select value={form.phase||''} onChange={e=>setForm(f=>({...f,phase:e.target.value||null}))}><option value="">Any phase</option>{phases.map(p=><option key={p}>{p}</option>)}</select></label>}
     <label className="lf-field">Value tolerance (%)<input type="number" min={0} max={100} step={1} required value={form.tolerance} onChange={e=>setForm(f=>({...f,tolerance:Number(e.target.value)}))}/></label>
    </div>
    <div><h3>Items I can offer</h3><div className="lf-picker-tools"><input aria-label="Search offered items" placeholder="Search your inventory" type="search" value={inventoryQuery} onChange={e=>setInventoryQuery(e.target.value)}/><select aria-label="Sort offered items" value={sort} onChange={e=>setSort(e.target.value as 'name'|'price')}><option value="name">Name</option><option value="price">Highest value</option></select></div>

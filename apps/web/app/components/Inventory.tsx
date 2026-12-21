@@ -6,6 +6,7 @@ import {useEffect,useMemo,useState,type FormEvent} from 'react';
 import {askingPrice,minimumOffer,DEFAULT_MARGIN_PCT} from '../listing-terms';
 import {BulkList} from './BulkList';
 import type {ListingDefaults} from './Settings';
+import {lookupMessage,type LookupResult} from '../inventory-lookup';
 import {bulkEligible} from '../bulk-list';
 import {type Item,categories,fuzzyMatches,money,wantsText,SkinVisual,SkinInfo,AppliedStickers,LocalModal,Availability,PriceTag} from './Market';
 
@@ -78,6 +79,23 @@ const formFor=(item:Item,defaults:ListingDefaults={defaultMarginPct:DEFAULT_MARG
  // S06-A: a new listing starts from the account defaults (Settings); an existing one keeps its own terms.
  margin:String(item.listing_id?item.ask_margin_pct??DEFAULT_MARGIN_PCT:defaults.defaultMarginPct),discount:item.listing_id?(item.max_discount_pct!=null?String(item.max_discount_pct):''):(defaults.defaultMaxDiscountPct!=null?String(defaults.defaultMaxDiscountPct):''),
 });
+function MissingItemCheck({title,api,refresh}:{title:string;api:Api;refresh:()=>Promise<void>}){
+ const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+ async function check(){
+  setBusy(true);
+  try{
+   const result=await api<LookupResult>('/me/inventory/lookup','POST',{title});
+   setMessage(lookupMessage(result));
+   if(result.match==='CURRENT')await refresh();
+  }catch{setMessage('Could not check the saved inventory. Try again later.')}
+  finally{setBusy(false)}
+ }
+ return <div>
+  <p>Check past imports by item title. This does not contact Steam.</p>
+  <button type="button" className="btn sm" disabled={busy} onClick={()=>void check()}>{busy?'Checking…':'Check saved inventory'}</button>
+  <p role="status">{message}</p>
+ </div>;
+}
 function fieldCents(input:string){const value=Number(input);return input.trim()&&Number.isFinite(value)?Math.round(value*100):NaN}
 
 export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryProps){
@@ -166,7 +184,10 @@ export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryP
     <span className={`listing-state${item.reserved?' reserved':item.listed?' listed':''}`} title={item.listed&&!item.reserved?'Wants: '+wantsText(item):undefined}>{item.reserved?'Reserved in agreement':item.listed?'Listed':'Hidden'}</span>
     {item.listed?<div className="mi-listing-actions"><button className="btn sm" disabled={busy||!item.tradable||!!item.reserved} onClick={()=>open(item)} aria-label={`Edit listing for ${item.title}`}>Edit</button><button className="btn sm" disabled={busy||!item.listing_id} onClick={()=>void hide(item)} aria-label={`Hide ${item.title}`}>Hide</button></div>:<button className="offer" disabled={busy||!item.tradable||!!item.reserved} onClick={()=>open(item)}>{item.reserved?'Reserved':item.sync_required?'Sync required':item.tradable?'List skin':'Trade locked'}</button>}
    </div>
-  </article>)}</div>:<div className="empty"><h3>No skins found</h3><button className="btn" onClick={()=>{setQuery('');setStatus('all')}}>Clear filters</button></div>}
+  </article>)}</div>:<div className="empty"><h3>No skins found</h3>
+   {mode==='steam'&&status==='all'&&query.trim().length>=3&&query.trim().length<=100&&
+    <MissingItemCheck key={query.trim()} title={query.trim()} api={api} refresh={refresh}/>}
+   <button className="btn" onClick={()=>{setQuery('');setStatus('all')}}>Clear filters</button></div>}
   {editing&&form&&<LocalModal title={editing.listed?'Edit listing':'List a skin'} onClose={close} footer={<><button className="btn" onClick={close} disabled={busy}>Cancel</button><button type="submit" form="mi-listing-form" className="btn primary" disabled={busy}>{busy?'Saving…':editing.listed?'Save listing':'List skin'}</button></>}>
    <div className="mi-listing-preview"><div className="mi-preview-visual"><SkinVisual item={editing}/></div><div><h3>{editing.title}</h3><p className="price"><PriceTag item={editing}/></p><AppliedStickers item={editing} expanded/><Availability item={editing}/></div></div>
    <form id="mi-listing-form" onSubmit={e=>void save(e)} className="mi-listing-form">

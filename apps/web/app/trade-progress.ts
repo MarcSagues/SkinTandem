@@ -6,7 +6,7 @@ import type {TradeStatus} from './api-types';
 export type SteamSighting={observerId:string;offerId:string;state:string;seenAt:string};
 export type StepState='done'|'current'|'todo'|'failed';
 export type Step={id:'offer'|'agreed'|'sent'|'result'|'done';label:string;state:StepState;detail:string};
-export type ProgressInput={status:TradeStatus;initiatorId:string;recipientId:string;proposerId:string;steamOfferId?:string|null;steamVerification?:string|null;protectedUntil?:string|null;closureRequested?:boolean;sightings:SteamSighting[];events?:{kind:string;actor_id:string|null;created_at:string}[]};
+export type ProgressInput={status:TradeStatus;initiatorId:string;recipientId:string;proposerId:string;steamOfferId?:string|null;steamVerification?:string|null;protectedUntil?:string|null;closureRequested?:boolean;acceptedBoth?:boolean;sightings:SteamSighting[];events?:{kind:string;actor_id:string|null;created_at:string}[]};
 
 const SEEN:Record<string,string>={ACTIVE:'waiting for a reply',NEEDS_CONFIRMATION:'waiting for mobile confirmation',ACCEPTED:'accepted',DECLINED:'declined',CANCELED:'canceled',COUNTERED:'countered',IN_ESCROW:'on hold by Steam',EXPIRED:'expired',INVALID:'no longer valid (items changed)'};
 const FAILED=new Set(['DECLINED','CANCELED','EXPIRED','INVALID','COUNTERED']);
@@ -23,6 +23,8 @@ export function tradeProgress(t:ProgressInput,actor:string,name:(id:string)=>str
  const sender=t.initiatorId,receiver=t.recipientId,other=actor===sender?receiver:sender;
  const ev=(k:string)=>t.events?.filter(e=>e.kind===k).at(-1);
  const sight=latestSighting(t.sightings),verified=t.steamVerification==='VERIFIED';
+ // S16-C: both traders' browsers saw the same offer accepted → the trade was closed as completed (still unverified).
+ const both=t.acceptedBoth??(new Set(t.sightings.filter(s=>s.state==='ACCEPTED').map(s=>s.observerId)).size>=2);
  const open=t.status==='SENT'||t.status==='COUNTERED';
  const agreed=!open&&!CLOSED_EARLY.has(t.status);
  const onSteam=!!t.steamOfferId||!!sight||['PENDING_ON_STEAM','TRADE_PROTECTION','FINAL','MISMATCH','REVERSED'].includes(t.status);
@@ -46,6 +48,7 @@ export function tradeProgress(t:ProgressInput,actor:string,name:(id:string)=>str
  if(verified&&['TRADE_PROTECTION','FINAL'].includes(t.status))result={id:'result',label:'Accepted on Steam',state:'done',detail:'Verified by an authorized source'};
  else if(t.status==='REVERSED')result={id:'result',label:'Steam result',state:'failed',detail:'Reversed on Steam'};
  else if(t.status==='MISMATCH')result={id:'result',label:'Steam result',state:'failed',detail:'The Steam offer does not match the agreed items'};
+ else if(both)result={id:'result',label:'Accepted on Steam',state:'done',detail:"Seen by both traders' browsers · not verified by Steam"};
  else if(sight&&sight.state==='ACCEPTED')result={id:'result',label:'Accepted on Steam',state:'done',detail:'Seen by '+(sight.observerId===actor?'your':name(sight.observerId)+"'s")+' browser'+at(sight.seenAt)+' · not verified'};
  else if(sight&&FAILED.has(sight.state))result={id:'result',label:sight.state==='COUNTERED'?'Countered on Steam':sight.state==='DECLINED'?'Declined on Steam':sight.state==='CANCELED'?'Canceled on Steam':'Not completed',state:'failed',detail:seenText(sight,name,actor)};
  else if(sight&&sight.state==='NEEDS_CONFIRMATION')result={id:'result',label:'Steam result',state:'current',detail:`Waiting for ${you(sender)} to confirm in the Steam app`+at(sight.seenAt)};
@@ -57,11 +60,12 @@ export function tradeProgress(t:ProgressInput,actor:string,name:(id:string)=>str
  let done:Step;
  if(t.status==='FINAL')done={id:'done',label:'Completed',state:'done',detail:'Exchange finalized'};
  else if(t.status==='TRADE_PROTECTION')done={id:'done',label:'Completed',state:'current',detail:'Steam trade protection'+(t.protectedUntil?' until '+when(t.protectedUntil):'')};
+ else if(t.status==='CLOSED_UNVERIFIED'&&both)done={id:'done',label:'Completed',state:'done',detail:'Confirmed by both traders · not verified by Steam'};
  else if(t.status==='CLOSED_UNVERIFIED')done={id:'done',label:'Closed',state:'done',detail:'Closed in SkinTandem without Steam evidence'};
  else done={id:'done',label:'Completed',state:'todo',detail:'After Steam trade protection ends'};
  steps.push(done);
  const cur=steps.find(s=>s.state==='current'),bad=steps.find(s=>s.state==='failed');
- const resultDone=steps[3]!.state==='done'&&steps[4]!.state==='todo';
+ const resultDone=steps[3]!.state==='done'&&steps[4]!.state==='todo'&&!both;
  const next=t.closureRequested?'Closure requested in SkinTandem':bad?(bad.id==='offer'?bad.detail:bad.label+(/seen by/.test(bad.detail)?' · '+bad.detail.split(' · ')[1]:'')):resultDone?steps[3]!.label+' · '+steps[3]!.detail:cur?cur.detail.replace(/\. SkinTandem only learns.*$/,''):steps.at(-1)!.state==='done'?steps.at(-1)!.detail:'';
  return {steps,next};
 }

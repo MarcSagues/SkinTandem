@@ -15,7 +15,7 @@ export default function ExtensionPage(){
      <li><strong>Selects the agreed items.</strong> When you open an agreed trade on Steam from SkinTandem, its panel picks exactly the items of the accepted offer, on both sides, with one click.</li>
      <li><strong>Labels the offer.</strong> It adds the trade code (for example <span className="mono">ST-1A2B3C4D</span>) to the offer message so both of you can match it.</li>
      <li><strong>Passes back the offer number.</strong> After you press Send on Steam, a button takes you to the trade room with the number filled in. You confirm it with Report offer ID.</li>
-     <li><strong>Tells the trade what Steam shows.</strong> When you open your Steam trade offers page, it notes whether SkinTandem offers are waiting, accepted, declined or countered, and passes that on the next time you open SkinTandem. It's shown as “seen by your browser · not verified” and never closes a trade or changes reputation by itself.</li>
+     <li><strong>Tells the trade what Steam shows.</strong> When you open your Steam trade offers page, it notes whether SkinTandem offers are waiting, accepted, declined or countered, and passes that on the next time you open SkinTandem. It's shown as “seen by your browser · not verified”. When both of you see the same offer accepted, the trade is marked completed and both are notified; it never changes reputation.</li>
     </ol>
     <p className="small">If an agreed item is not in either inventory, or Steam's page has changed, it selects nothing and tells you. You then add the items by hand, as without the extension.</p>
    </section>

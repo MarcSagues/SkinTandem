@@ -4,5 +4,5 @@ export function lookupMessage({match,sync}:LookupResult){
  const hint=sync==='CHECK_SYNC'?' The latest sync did not finish successfully. Try Sync with Steam again.':'';
  if(match==='CURRENT')return 'A matching title is saved in your inventory. Clear filters or refresh the page.'+hint;
  if(match==='PREVIOUS')return 'A matching title was imported earlier but was absent from the last successful import of tradable items.'+hint;
- return 'No import record matches this title. Try one word from the skin name. Only tradable items in the public Steam response are imported.'+hint;
+ return 'No import record matches this title. Try one word from the skin name. Only tradable items in the public Steam response are imported, and Steam can leave some items out of that response.'+hint;
 }

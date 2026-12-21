@@ -27,6 +27,6 @@ jobs:
           pnpm dev:web &
           web=$!
           trap 'kill "$api" "$web" || true' EXIT
-          curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:4000/api/v1/health/ready | grep -q 020_user_settings
+          curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:4000/api/v1/health/ready | grep -q '"status":"ready"'
           curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:3000/ >/dev/null
           CHROMIUM_PATH="$(command -v google-chrome)" "$RUNNER_TEMP/smoke/bin/python" apps/web/test/browser-smoke.py

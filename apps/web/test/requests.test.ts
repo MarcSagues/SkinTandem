@@ -78,3 +78,17 @@ test('S24-C: answering an open request offers your matching skin and leaves what
  const r={owner_id:'bob',owner_name:'Bob',canFulfill:true,offerUnavailable:false,fulfillAssetIds:['k1'],offeredAssets:[]};
  assert.deepEqual(communityPrefill(r,[mine as never]),{canFulfill:true,prefill:{recipientId:'bob',recipientName:'Bob',offeredAssetIds:['k1'],requestedAssetIds:[]}});
 });
+
+test('S24-E: Community requests filter by "I can fulfill", wanted type and a searched skin or trader',async()=>{
+ const {filterCommunity}=await import('../app/request-target');
+ const row=(id:string,extra:object)=>({id,canFulfill:false,target_kind:'skin',target_category:null as string|null,target_title:null as string|null,owner_name:'Bob',offeredAssets:[] as {title:string}[],...extra});
+ const rows=[row('a',{target_title:'AK-47 | Redline',target_category:'rifle',canFulfill:true}),row('b',{target_kind:'category',target_category:'knife'}),row('c',{target_title:'AWP | Asiimov',target_category:'sniper',owner_name:'Carol',offeredAssets:[{title:'M4A4 | Howl'}]})];
+ const has=(q:string,t:string)=>t.toLowerCase().includes(q.toLowerCase());
+ const ids=(f:object)=>filterCommunity(rows,{query:'',canFulfillOnly:false,category:'all',...f},has,r=>r.target_title??'Any '+r.target_category).map(r=>r.id);
+ assert.deepEqual(ids({}),['a','b','c']);
+ assert.deepEqual(ids({canFulfillOnly:true}),['a']);
+ assert.deepEqual(ids({category:'knife'}),['b']);
+ assert.deepEqual(ids({query:'redline'}),['a']);
+ assert.deepEqual(ids({query:'carol'}),['c'],'the trader');
+ assert.deepEqual(ids({query:'howl'}),['c'],'what they offer');
+});

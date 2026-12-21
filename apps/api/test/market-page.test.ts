@@ -15,7 +15,7 @@ const ICON = '-9a81dlWLwJ2UUGcVs_nsVtzdOEdtWwKGZZLQHTxDZ7I56KU0Zwwo4NUX4oFJZEHLb
 function inventory() {
   const assets = [...Array(RIFLES + STICKERS)].map((_, i) => ({ appid: 730, contextid: '2', assetid: String(1000 + i), classid: i < RIFLES ? '1' : '2', instanceid: '0', amount: '1' }));
   return JSON.stringify({ success: 1, total_inventory_count: assets.length, assets, descriptions: [
-    { appid: 730, classid: '1', instanceid: '0', tradable: 1, market_hash_name: 'AK-47 | Redline (Field-Tested)', tags: [{ category: 'Type', internal_name: 'CSGO_Type_Rifle' }, { category: 'Exterior', internal_name: 'WearCategory2' }] },
+    { appid: 730, classid: '1', instanceid: '0', tradable: 1, market_hash_name: 'AK-47 | Redline (Field-Tested)', tags: [{ category: 'Type', internal_name: 'CSGO_Type_Rifle' }, { category: 'Exterior', internal_name: 'WearCategory2' }, { category: 'Rarity', internal_name: 'Rarity_Mythical_Weapon', localized_tag_name: 'Classified', color: 'd32ce6' }, { category: 'ItemSet', internal_name: 'set_community_1', localized_tag_name: 'The Phoenix Collection' }] },
     { appid: 730, classid: '2', instanceid: '0', tradable: 1, market_hash_name: 'Sticker | KOI (Holo) | Copenhagen 2024', icon_url: ICON, tags: [{ category: 'Type', internal_name: 'CSGO_Tool_Sticker' }] }] });
 }
 async function fixture(fn: (db: Database, market: MarketplaceService, ids: string[]) => Promise<void>) {
@@ -109,6 +109,13 @@ test('S10-N: weapon and special names come from the title', async () => {
   assert.equal(specialOf('Souvenir AWP | Dragon Lore'), 'souvenir');
   assert.equal(specialOf('★ Karambit | Fade'), 'normal');
 });
+
+test('S07-M: the sync stores rarity, colour and collection, and the Market returns them', () => fixture(async (_db, market) => {
+  const ak = (await page(market, { category: 'rifle', limit: '1' })).items[0] as unknown as { rarity: string; rarity_color: string; collection: string };
+  assert.deepEqual([ak.rarity, ak.rarity_color, ak.collection], ['Classified', 'd32ce6', 'The Phoenix Collection']);
+  const sticker = (await page(market, { category: 'sticker', limit: '1' })).items[0] as unknown as { rarity: string | null };
+  assert.equal(sticker.rarity, null);
+}));
 
 test('query input is bounded', () => {
   assert.equal(MarketQuery.safeParse({ limit: '101' }).success, false);

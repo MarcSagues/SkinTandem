@@ -1,7 +1,8 @@
 // S10-J: the Market search, moved to the API so it covers every listing. Same rules as the web's fuzzyMatches
 // (apps/web/app/components/Market.tsx); apps/api/test/market-page.test.ts checks both agree.
 export const WEAR_NAMES:Record<string,string>={FN:'Factory New',MW:'Minimal Wear',FT:'Field-Tested',WW:'Well-Worn',BS:'Battle-Scarred'};
-function normalized(s:string){return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
+// S07-J: "ak47" is how players type it; Steam writes "AK-47".
+function normalized(s:string){return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').replace(/\bak47\b/g,'ak 47').trim()}
 function editDistance(a:string,b:string):number{
  let prev=Array.from({length:b.length+1},(_,i)=>i);
  for(let i=0;i<a.length;i++){const next=[i+1];for(let j=0;j<b.length;j++)next.push(Math.min((next[j]??0)+1,(prev[j+1]??0)+1,(prev[j]??0)+(a[i]===b[j]?0:1)));prev=next;}

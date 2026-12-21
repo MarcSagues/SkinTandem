@@ -51,7 +51,7 @@ export class CSFloatRefresh{
     (c.observed_at IS NULL) DESC,c.observed_at ASC,w.name,w.variant LIMIT ${CANDIDATES}`);
   const [stored]=await this.db.query<{rate_limit:number|null;rate_remaining:number|null;rate_reset_at:Date|string|null}>(
    "SELECT rate_limit,rate_remaining,rate_reset_at FROM pricing_refresh WHERE provider='csfloat'");
-  let rate:RateInfo|null=this.client.observed?.rate??(stored?.rate_limit!=null&&stored.rate_remaining!=null&&stored.rate_reset_at
+  let rate:RateInfo|null=(stored?.rate_limit!=null&&stored.rate_remaining!=null&&stored.rate_reset_at
    ?{limit:stored.rate_limit,remaining:stored.rate_remaining,resetAt:new Date(stored.rate_reset_at).toISOString()}:null);
   let paused:RateInfo|null=null;
   const batch=targets.filter(validTarget).slice(0,BATCH);
@@ -68,13 +68,19 @@ export class CSFloatRefresh{
      try{const value=await this.client.quote(target,fx);quotes.push({target,value,fx,listings:this.client.observed?.listings??(value?null:0)});answered++}
      catch(e){
       // 401/403/429: stop here and respect the global pause. Quotes already obtained are kept.
-      if(stopsBatch(e)){failure=e;rate=this.client.observed?.rate??rate;break}
+      if(stopsBatch(e)){failure=e;break}
       // Anything else concerns this variant only (404, 5xx, malformed or oversized body): record it as
       // "no price now" (never a stale price) so it rotates to the back of the queue, and go on.
       itemFailure=e instanceof FeedError?e:new FeedError('UNAVAILABLE',120);
       quotes.push({target,value:null,fx,listings:null});
      }
-     finally{rate=this.client.observed?.rate??rate}
+     finally{
+      // The persisted budget belongs to the lease holder. A headerless request can still cost one unit.
+      const current=this.client.observed?.rate;
+      if(current)rate=current;
+      else if(rate&&Date.parse(rate.resetAt)>Date.now())rate={...rate,remaining:Math.max(0,rate.remaining-1)};
+      if(quotaLow(rate))paused=rate;
+     }
     }
    }
   }catch(e){failure=e instanceof FeedError?e:new FeedError('UNAVAILABLE',120)}

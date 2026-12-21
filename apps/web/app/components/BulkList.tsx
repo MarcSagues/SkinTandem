@@ -5,9 +5,11 @@ import {type Item,money,LocalModal} from './Market';
 import {DEFAULT_MARGIN_PCT} from '../listing-terms';
 import {bulkPreview,bulkResultText} from '../bulk-list';
 import type {Api} from '../api-types';
+import type {ListingDefaults} from './Settings';
 
-export function BulkList({items,api,onClose,onDone}:{items:Item[];api:Api;onClose:()=>void;onDone:(message:string)=>void}){
- const [margin,setMargin]=useState(String(DEFAULT_MARGIN_PCT)),[discount,setDiscount]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+export function BulkList({items,api,onClose,onDone,defaults}:{items:Item[];api:Api;onClose:()=>void;onDone:(message:string)=>void;defaults?:ListingDefaults}){
+ // S06-A: starts from the account defaults (Settings).
+ const [margin,setMargin]=useState(String(defaults?.defaultMarginPct??DEFAULT_MARGIN_PCT)),[discount,setDiscount]=useState(defaults?.defaultMaxDiscountPct!=null?String(defaults.defaultMaxDiscountPct):''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const m=Number(margin),d=discount.trim()===''?null:Number(discount);
  const valid=margin.trim()!==''&&Number.isFinite(m)&&m>=-90&&m<=500&&(d===null||(Number.isFinite(d)&&d>=0&&d<=95));
  const p=bulkPreview(items,valid?m:DEFAULT_MARGIN_PCT,valid?d:null);

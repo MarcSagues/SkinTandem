@@ -30,7 +30,7 @@
 .mi-listing-form{display:grid;gap:15px}
 .mi-wants-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .mi-wants-choice{display:flex;align-items:center;gap:10px;border:1px solid var(--border-light);padding:10px;cursor:pointer;background:var(--surface-2)}
-.mi-wants-choice.selected{border-color:var(--accent);background:#352c1e}
+.mi-wants-choice.selected{border-color:var(--accent);background:var(--accent-tint)}
 .mi-wants-choice input{flex:none}
 .mi-wants-choice span{min-width:0}
 .mi-wants-choice small{display:block;font-size:11px;margin-top:3px}
@@ -71,20 +71,20 @@
 .itemvisual{container-type:inline-size}
 .itemvisual .skin-visual-button{display:grid;place-items:center;min-width:0;background:none;border:0;padding:0;cursor:pointer}
 /* S10-G: stickers overlay the bottom of the image; the weapon keeps its full size (was shrunk to 86px). */
-.st-preview,.st-stage button{position:absolute;bottom:7px;right:7px;display:grid;place-items:center;width:34px;height:34px;background:#141412dc;border:1px solid #ffffff25;border-radius:6px;color:var(--text);cursor:pointer}
+.st-preview,.st-stage button{position:absolute;bottom:7px;right:7px;display:grid;place-items:center;width:34px;height:34px;background:var(--overlay-bg);border:1px solid var(--hairline);border-radius:6px;color:var(--text);cursor:pointer}
 .st-preview svg{width:19px;height:19px}
 .st-preview:hover,.st-stage button:hover{background:var(--surface-3);border-color:var(--muted)}
 .st-artwork{position:absolute;bottom:5px;left:6px;max-width:calc(100% - 50px);display:grid;justify-items:start;gap:1px;z-index:1}
 .st-artwork>div{display:flex;min-width:0}
 /* Each decal shares the strip left of the 34px inspect button (7px inset + 11px gap): 52px reserved. */
 .st-decal{display:grid;place-items:center;flex:none;width:min(clamp(16px,16cqw,31px),calc((100cqw - 52px) / var(--decals,1)));aspect-ratio:1;filter:drop-shadow(0 1px 2px #1119)}
-.st-decal>span{display:grid;place-items:center;font-size:10px;font-weight:600;background:#252621e6;border:1px solid #ffffff23;border-radius:5px;color:var(--muted);width:93%;height:93%}
+.st-decal>span{display:grid;place-items:center;font-size:10px;font-weight:600;background:var(--c-252621e6,#252621e6);border:1px solid var(--hairline);border-radius:5px;color:var(--muted);width:93%;height:93%}
 .st-artwork .st-decal img,.item .itemvisual .st-artwork .st-decal img{width:100%;height:100%;object-fit:contain;filter:none}
 .detail-visual .itemvisual{width:100%;height:100%;min-height:180px;border:0;background:transparent}
 .mi-preview-visual .st-artwork{display:none}
 @container(max-width:130px){.st-preview{top:4px;right:4px;width:28px;height:28px}.st-decal{width:min(17cqw,calc((100cqw - 12px) / var(--decals,1)))}.st-artwork{max-width:97%}}
 .st-inspector{width:min(1120px,96vw);max-width:96vw;max-height:94dvh;padding:0;margin:auto;background:var(--surface);color:var(--text);border:1px solid var(--border-light);border-radius:10px;overflow:auto;overscroll-behavior:contain}
-.st-inspector::backdrop{background:#090908dc}
+.st-inspector::backdrop{background:var(--c-090908dc,#090908dc)}
 .st-inspector header,.st-inspector nav{display:flex;align-items:center;gap:6px;padding:10px 14px}
 .st-inspector header{justify-content:space-between}
 .st-inspector header h2{margin:0;font-size:21px}
@@ -93,7 +93,7 @@
 .st-inspector nav:empty{display:none}
 .st-inspector nav>*{flex:1;display:grid;place-items:center;border:none;color:var(--muted);border-radius:5px;background:transparent;padding:9px 5px;text-align:center;cursor:pointer;font-size:13px;text-decoration:none}
 .st-inspector nav button[aria-pressed=true],.st-inspector nav>*:hover{color:var(--text);background:var(--surface-3)}
-.st-stage{position:relative;background:radial-gradient(ellipse at 50% 43%,#32332f,#141413 78%);height:clamp(220px,58dvh,670px);overflow:auto;container-type:inline-size}
+.st-stage{position:relative;background:radial-gradient(ellipse at 50% 43%,var(--surface-3),var(--c-141413,#141413) 78%);height:clamp(220px,58dvh,670px);overflow:auto;container-type:inline-size}
 .st-stage>img{display:block;width:100%;height:100%;object-fit:contain}
 .st-stage.is-zoomed>img{width:200%;height:200%;max-width:none}
 .st-stage.is-zoomed .st-artwork{display:none}
@@ -109,6 +109,8 @@
 
 /* S07-E: sticker / charm tooltip (rendered in <body>, positioned under the decal). */
 .st-decal{cursor:help}
-.st-decal:focus-visible{outline:2px solid var(--accent,#7aa2ff);outline-offset:1px;border-radius:4px}
-.st-tip{position:fixed;z-index:1000;transform:translateX(-50%);display:grid;gap:2px;max-width:230px;padding:8px 10px;background:#1b1c19f2;border:1px solid var(--border-light,#ffffff30);border-radius:6px;box-shadow:0 6px 18px #0009;color:var(--text);font-size:12px;line-height:1.35;text-align:center;pointer-events:none}
+.st-decal:focus-visible{outline:2px solid var(--accent,var(--c-7aa2ff,#7aa2ff));outline-offset:1px;border-radius:4px}
+.st-tip{position:fixed;z-index:1000;transform:translateX(-50%);display:grid;gap:2px;max-width:230px;padding:8px 10px;background:var(--c-1b1c19f2,#1b1c19f2);border:1px solid var(--border-light,var(--hairline-strong));border-radius:6px;box-shadow:0 6px 18px #0009;color:var(--text);font-size:12px;line-height:1.35;text-align:center;pointer-events:none}
 .st-tip .st-tip-title{font-weight:600;overflow-wrap:anywhere}
+/* S06-A: buttons drawn over item artwork keep a light icon on the dark overlay in every theme. */
+.st-preview,.st-stage button{color:var(--overlay-fg,#f3f1e9)}

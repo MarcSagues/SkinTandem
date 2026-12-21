@@ -34,7 +34,7 @@ export interface EventItem {id:string;actor_id:string|null;status:TradeStatus;ki
 export interface TradeDetail {id:string;initiatorId:string;recipientId:string;status:TradeStatus;version:number;acceptedRevision:number|null;revision:{number:number;proposerId:string;offeredAssetIds:string[];requestedAssetIds:string[]};steamOfferId?:string|null;protectedUntil?:string|null;steamVerification?:'REPORTED'|'VERIFIED';steamOutcome?:string;lastSteamObservationAt?:string|null;verificationAvailable:boolean;closureRequest?:{requestedBy:string;requestedAt:string;canFinishAt:string}|null;closureCanFinishNow?:boolean;history:HistoryItem[];events:EventItem[]}
 export interface Message {id:string;sender_id:string;body:string|null;hidden?:boolean;created_at:string}
 export interface Notification {id:string;trade_id:string;kind:string;message:string;created_at:string;read_at:string|null}
-export interface Profile {id:string;display_name:string;identity_verified:boolean;listed_count:number;listed_estimate_minor:number|null;completed_trades:number;reversals_last_90_days:number|null;steam_account_age_days:number|null;member_since:string|null}
+export interface Profile {id:string;display_name:string;identity_verified:boolean;listed_count:number;listed_estimate_minor:number|null;completed_trades:number;reversals_last_90_days:number|null;steam_account_age_days:number|null;member_since:string|null;steam_profile_url?:string|null}
 export const money=(n:number)=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'EUR'}).format(n/100);
 // Display names come from the API (owner_name, counterparty_name, /me…). Demo IDs fall back to their capitalized form;
 // opaque real IDs never become a name.

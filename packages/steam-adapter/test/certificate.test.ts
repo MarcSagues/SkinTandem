@@ -81,3 +81,12 @@ test('S07-E: slot and wear go to each sticker only when the certificate clearly 
  assert.equal(placeDecorations(undefined,cert([])),undefined);
  assert.equal(placeDecorations(same,null),same);
 });
+
+test('numeric bounds apply before conversion to a JS number, including uint64 fields',()=>{
+ const huge=[128,128,128,128,128,128,128,128,1];
+ assert.equal(decodeCertificate(cert([...vfield(8,10),32,...huge])),null);
+ assert.equal(decodeCertificate(cert([...m9(),16,...huge.slice(0,8),128,2])),null);
+ // A valid 64-bit item identifier is ignored without losing the paint metadata.
+ assert.equal(decodeCertificate(cert([...vfield(4,419),16,...Array(9).fill(255),1]))?.paintIndex,419);
+ assert.equal(decodeCertificate(cert([...m9(),...bfield(12,deco(1,1,ffield(3,1.5)))])),null);
+});

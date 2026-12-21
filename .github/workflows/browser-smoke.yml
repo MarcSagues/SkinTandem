@@ -1,0 +1,32 @@
+name: Demo browser smoke
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          python -m venv "$RUNNER_TEMP/smoke"
+          "$RUNNER_TEMP/smoke/bin/python" -m pip install playwright==1.62.0
+      - name: Fresh demo only
+        run: |
+          PGLITE_PATH=memory:// pnpm dev:api &
+          api=$!
+          pnpm dev:web &
+          web=$!
+          trap 'kill "$api" "$web" || true' EXIT
+          curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:4000/api/v1/health/ready | grep -q 020_user_settings
+          curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:3000/ >/dev/null
+          CHROMIUM_PATH="$(command -v google-chrome)" "$RUNNER_TEMP/smoke/bin/python" apps/web/test/browser-smoke.py

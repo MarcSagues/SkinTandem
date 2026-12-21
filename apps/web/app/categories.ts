@@ -1,5 +1,5 @@
 // S07-F: one list for the market rail, filters, listing wants and requests. Must match the API
-// (packages/contracts Category); apps/web/test/categories.test.ts checks it.
+// (packages/contracts Category); apps/api/test/item-categories.test.ts checks it (S07-G).
 export type ItemCategory='knife'|'glove'|'rifle'|'pistol'|'sniper'|'smg'|'shotgun'|'machinegun'|'equipment'
  |'sticker'|'agent'|'charm'|'container'|'graffiti'|'musickit'|'patch'|'collectible'|'tool'|'other';
 type Entry={id:ItemCategory;name:string;singular:string;image?:string;group:'weapons'|'items'};

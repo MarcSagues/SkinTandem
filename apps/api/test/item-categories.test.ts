@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { connectDb, migrate } from '../src/db.ts';
 import { InventorySyncService } from '../src/inventory-sync.ts';
 import { SteamInventoryClient } from '../../../packages/steam-adapter/src/inventory.ts';
-import { RequestInput, ListingInput } from '../../../packages/contracts/src/index.ts';
+import { RequestInput, ListingInput, Category } from '../../../packages/contracts/src/index.ts';
+import { CATEGORY_IDS } from '../../web/app/categories.ts';
 
 const ACTOR = 'fixture-owner', STEAM_ID = '76561198000000001';
 const page = (name: string, type: string) => JSON.stringify({ success: 1, total_inventory_count: 1,
@@ -48,4 +49,8 @@ test('requests and listing wants accept every item category, and only those', ()
     assert.equal(RequestInput.parse({ target: { kind: 'category', category }, offeredAssetIds: ['a1'] }).target.kind, 'category', category);
   assert.equal(ListingInput.parse({ assetId: 'a1', wants: { kind: 'category', category: 'musickit' } }).wants.kind, 'category');
   assert.throws(() => RequestInput.parse({ target: { kind: 'category', category: 'weapon' }, offeredAssetIds: ['a1'] }));
+});
+
+test('the web knows exactly the categories the API accepts (moved from apps/web/test, S07-G)', () => {
+  assert.deepEqual([...CATEGORY_IDS], [...Category.options]);
 });

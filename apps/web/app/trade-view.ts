@@ -27,7 +27,7 @@ export function revisionDiff(history:HistoryItem[],revision:number,actor:string)
  return {added:curr.filter(x=>!a.has(key(x))),removed:prev.filter(x=>!b.has(key(x))),balanceChange:[...curr,...prev].some(x=>x.snapshot_price_minor<=0)?null:delta(curr)-delta(prev)};
 }
 /** Secondary banner copy for a persisted trade. Never implies Steam facts without verified evidence. */
-export function statusNotice(t:Pick<TradeDetail,'status'|'steamVerification'|'closureRequest'>,canAccept:boolean):string{
+export function statusNotice(t:Pick<TradeDetail,'status'|'steamVerification'|'closureRequest'>&{steamOutcome?:string|null},canAccept:boolean):string{
  if(t.closureRequest)return 'Closure requested in SkinTandem. Check Steam before confirming; the agreement is still reserved.';
  switch(t.status){
   case 'SENT':case 'COUNTERED':return canAccept?'Review the exact items before accepting.':'Only the other participant can accept the current revision.';
@@ -38,7 +38,10 @@ export function statusNotice(t:Pick<TradeDetail,'status'|'steamVerification'|'cl
   case 'MISMATCH':return 'The Steam offer does not match the agreed items. Review required.';
   case 'REVERSED':return 'A trade reversal was observed. This alone does not show who initiated it.';
   case 'SUPERSEDED':return 'An item was committed to another agreement. No reputation penalty.';
-  case 'CLOSED_UNVERIFIED':return 'Closed without Steam evidence. Not counted as a Steam result.';
+  case 'CLOSED_UNVERIFIED':return 'Closed in SkinTandem without Steam evidence. This is not a Steam decline and is not counted as a Steam result.';
+  // S17-A: only an authorized Steam observation is presented as a Steam result.
+  case 'DECLINED':return t.steamOutcome==='DECLINED'?'Declined on Steam (observed by an authorized source). This negotiation is closed.':'Declined in SkinTandem; Steam was not involved. This negotiation is closed. Start a new offer to trade again.';
+  case 'WITHDRAWN':return t.steamOutcome==='CANCELED'?'Canceled on Steam (observed by an authorized source). This negotiation is closed.':'Withdrawn in SkinTandem. This negotiation is closed. Start a new offer to trade again.';
   default:return 'This negotiation is closed. Start a new offer to trade again.';
  }
 }
@@ -50,4 +53,23 @@ export function tradeActions(t:TradeDetail,actor:string){
  return {waiting,accept:open&&!waiting,counter:open&&!waiting,decline:open&&!waiting,edit:waiting,withdraw:waiting,reopen:t.status==='AGREED'&&!t.closureRequest,report:t.status==='AGREED'&&t.initiatorId===actor&&!t.closureRequest,
   canRequestClosure:canClose&&!t.closureRequest,canWithdrawClosure:canClose&&t.closureRequest?.requestedBy===actor,canConfirmClosure:canClose&&!!t.closureRequest&&!!t.closureCanFinishNow};
 
+}
+
+/** S17-A: what a player reads when an action loses a race or no longer applies. Nothing was changed. */
+export function friendlyError(code:string|undefined,message:string|undefined):string{
+ switch(code){
+  case 'VERSION_CONFLICT':return 'This offer changed while you were acting: the other player accepted, countered or withdrew it first. Your action was not applied. Refresh to see the latest version.';
+  case 'INVALID_TRADE_STATUS':return 'This offer is no longer open (it was accepted, closed or one of its items was committed to another agreement). Nothing was changed. Refresh to see what happened.';
+  case 'ASSET_RESERVED':return 'One of these items was just committed to another agreement. Nothing was changed; review the items and send a new offer.';
+  default:return message||'Request failed';
+ }
+}
+type CopyItem={id:string;title:string;float?:number|string|null;paint_seed?:number|null;phase?:string|null};
+/** S17-A: Steam does not pre-fill the offer. When the sender owns several copies of an agreed skin, say which one. */
+export function copyHint(item:CopyItem,inventory:readonly CopyItem[]):string|null{
+ const copies=inventory.filter(x=>x.title===item.title&&x.id!==item.id).length;
+ if(!copies)return null;
+ const n=item.float==null?NaN:Number(item.float);
+ const marks=[Number.isFinite(n)?'float '+n.toFixed(8):null,item.paint_seed!=null?'pattern #'+item.paint_seed:null,item.phase??null].filter(Boolean);
+ return `You own ${copies+1} copies: send the one with ${marks.length?marks.join(', '):'the same details shown here'}.`;
 }

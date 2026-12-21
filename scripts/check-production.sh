@@ -46,3 +46,13 @@ docker run --rm --network "${project}_default" \
   node:22-alpine node /checks/smoke.mjs
 test "$(compose exec -T postgres psql -X -U skintandem -d skintandem -Atc 'SELECT count(*) FROM users')" = 0
 echo 'PASS isolated production stack with no seeded accounts'
+# S23-E: containers run without privileges, the web cannot reach the database, and a backup can be restored.
+for service in api web; do
+  test "$(compose exec -T "$service" id -u)" != 0
+  if compose exec -T "$service" sh -c 'touch /app/probe' 2>/dev/null; then echo "$service root filesystem is writable" >&2; exit 1; fi
+done
+if compose exec -T web node -e 'require("node:net").connect(5432,"postgres").on("connect",()=>process.exit(0)).on("error",()=>process.exit(1))' 2>/dev/null; then
+  echo 'web can reach PostgreSQL' >&2; exit 1
+fi
+compose exec -T backup sh /backup.sh verify
+echo 'PASS unprivileged containers, isolated database and restorable backup'

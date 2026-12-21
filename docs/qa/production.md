@@ -43,3 +43,16 @@ Configurar copias automáticas cifradas fuera del VPS. Un volcado de PostgreSQL 
 Si falla el primer arranque, detener la exposición en el cortafuegos y conservar las bases y volúmenes. Sin versión anterior probada, mantener el servicio cerrado y corregir el problema. En versiones posteriores, detener escrituras y worker, reconciliar cambios y comprobar compatibilidad antes de volver a imágenes o datos anteriores. No eliminar volúmenes ni inferir estados de Steam.
 
 Consultar los [perfiles de Docker Compose](https://docs.docker.com/compose/how-tos/profiles/), [HTTPS automático de Caddy](https://caddyserver.com/docs/automatic-https) y [pg_dump de PostgreSQL 16](https://www.postgresql.org/docs/16/app-pgdump.html).
+
+## Copias de seguridad (S23-E)
+
+El servicio `backup` del Compose hace un volcado al arrancar y otro cada 24 h, comprueba que se puede leer y conserva 14 días (`BACKUP_KEEP_DAYS`). Con la función `prod` de arriba:
+
+```sh
+prod exec backup sh /backup.sh once     # copia ahora (por ejemplo, antes de actualizar)
+prod exec backup sh /backup.sh verify   # restaura la última en una base desechable y compara el esquema
+prod cp backup:/backups ./copias        # sácalas del servidor, cifradas
+```
+
+- Las copias viven en el mismo disco que la base: **no sirven si se pierde el servidor**. Hay que copiarlas fuera cada día, cifradas, y guardar aparte `infra/deploy/.env.production`. Sin `TRADE_LINK_KEY` los Trade URL guardados no se pueden leer.
+- La CI (`production-check.yml`) ejecuta `verify` en cada PR que toca el despliegue.

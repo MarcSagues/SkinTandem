@@ -54,7 +54,17 @@ const RATE_KEY = 'skintandem:rate-bucket';
 /** Overrides the default read/write bucket of an authenticated route; `false` exempts it (health probes). */
 export const RateLimit = (bucket: Bucket | false) => SetMetadata(RATE_KEY, bucket);
 
-const clientAddress = (req: Request) => req.ip || req.socket.remoteAddress || 'unknown';
+/** One IPv6 customer usually owns a whole /64: counting single addresses would let them rotate past every limit. */
+export function addressKey(ip: string): string {
+  const v4 = /^(?:::ffff:)?(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
+  if (v4) return v4[1]!;
+  if (!ip.includes(':')) return ip;
+  const [head = '', tail] = ip.split('%')[0]!.toLowerCase().split('::');
+  const left = head ? head.split(':') : [], right = tail ? tail.split(':') : [];
+  const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+  return groups.slice(0, 4).map(g => g.replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
+const clientAddress = (req: Request) => addressKey(req.ip || req.socket.remoteAddress || 'unknown');
 
 function reject(res: Response, retryAfter: number): never {
   res.setHeader('Retry-After', String(retryAfter));

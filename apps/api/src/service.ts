@@ -10,6 +10,7 @@ import { fuzzyMatches, marketHaystack, weaponOf, specialOf, skinKey } from './ma
 type Asset=Row & {stickers?:string[]|null;id:string;owner_id:string;title:string;category:string;wear:string;phase:string|null;price_minor:number;tradable:boolean;listed:boolean;float:string|number|null;paint_seed?:number|null;paint_index?:number|null;inspect_link?:string|null;float_source?:string|null;seed_source?:string|null;finish_source?:string|null};
 type Listing=Asset & {listing_id:string;wanted_kind:string;wanted_category:string|null;wanted_title:string|null;wanted_min_minor:number|null;wanted_max_minor:number|null;owner_name:string};
 const uuid=()=>randomUUID();
+const MAX_SIGHTING_EVENTS=8,MAX_ACTIVE_REQUESTS=50;
 const STEAM_SEEN_TEXT:Record<string,string>={ACTIVE:'waiting for a reply',NEEDS_CONFIRMATION:'awaiting mobile confirmation',ACCEPTED:'accepted',DECLINED:'declined',CANCELED:'canceled',COUNTERED:'countered',IN_ESCROW:'on hold',EXPIRED:'expired',INVALID:'no longer valid'};
 // S24-G: every skin a request wants: the first lives in requests, the others in request_targets (position order).
 type RequestIn=Omit<RequestDto,'alsoWant'>&{alsoWant?:RequestDto['alsoWant']};
@@ -197,6 +198,9 @@ export class MarketplaceService {
  private async validateRequestAssets(q:SQL,actor:string,ids:string[]){if(!ids.length)return;await this.assets(q,actor,ids);if((await q.query('SELECT asset_id FROM trade_reservations WHERE asset_id=ANY($1::text[])',[ids])).length)fail(409,'ASSET_RESERVED','An offered request item is already reserved');}
  async createRequest(actor:string,dto:RequestIn){return this.db.transaction(async q=>{
   await assertCanTrade(q,actor);await assertTradeReady(q,actor);
+  await q.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[actor]);
+  const [active]=await q.query<{n:number}>('SELECT count(*)::int AS n FROM requests WHERE owner_id=$1 AND active',[actor]);
+  if(Number(active?.n)>=MAX_ACTIVE_REQUESTS)fail(409,'TOO_MANY_REQUESTS',`You already have ${MAX_ACTIVE_REQUESTS} active requests. Pause or edit one first.`);
   await this.validateRequestAssets(q,actor,dto.offeredAssetIds);const id=uuid(),t=dto.target;
   const [request]=await q.query('INSERT INTO requests(id,owner_id,target_kind,target_category,target_title,wear,phase,max_float,tolerance) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *',[id,actor,t.kind,t.kind==='category'?t.category:null,t.kind==='skin'?t.title:null,dto.wear,dto.phase,dto.maxFloat,dto.tolerance]);
   for(const a of dto.offeredAssetIds)await q.query('INSERT INTO request_assets(request_id,asset_id) VALUES($1,$2)',[id,a]);await saveAlsoWant(q,id,dto.alsoWant??[]);return {...request,offeredAssetIds:dto.offeredAssetIds,also_want:dto.alsoWant??[]};
@@ -205,11 +209,14 @@ export class MarketplaceService {
  async community(actor:string){
   const mine=await this.db.query<Asset>(`SELECT i.* FROM valued_inventory_items i WHERE owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id)`,[actor]);
   const requests=await this.db.query(`SELECT r.*,u.display_name AS owner_name,(SELECT count(*)::int FROM request_assets a WHERE a.request_id=r.id) AS offered_count,${ALSO_WANT} FROM requests r JOIN users u ON u.id=r.owner_id WHERE r.active AND r.owner_id<>$1 AND NOT ${RESTRICTED_NOW('r.owner_id')} ORDER BY r.created_at DESC LIMIT 100`,[actor]);
-  return Promise.all(requests.map(async r=>{const offered=await this.db.query<Asset>(`SELECT i.* FROM request_assets a JOIN valued_inventory_items i ON i.id=a.asset_id WHERE a.request_id=$1 AND i.owner_id=$2 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id)`,[r.id,r.owner_id]);const wanted=wantedOf(r);
+  // One query for every request's items (it was one per request).
+  const offers=requests.length?await this.db.query<Asset&{request_id:string}>(`SELECT i.*,a.request_id FROM request_assets a JOIN requests r ON r.id=a.request_id JOIN valued_inventory_items i ON i.id=a.asset_id AND i.owner_id=r.owner_id WHERE a.request_id=ANY($1::text[]) AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id)`,[requests.map(r=>r.id)]):[];
+  const byRequest=new Map<string,Asset[]>();for(const {request_id,...x} of offers){const list=byRequest.get(request_id);if(list)list.push(x as Asset);else byRequest.set(request_id,[x as Asset])}
+  return requests.map(r=>{const offered=byRequest.get(String(r.id))??[];const wanted=wantedOf(r);
    // S24-G: with several wanted skins, you can fulfil it only with one distinct item for each (fulfillAssetIds = that set).
    if(wanted.length>1){const pick=pickDistinct(wanted.map(w=>mine.filter(x=>fits(w,x)).sort((a,b)=>b.price_minor-a.price_minor)));const have=pick.filter(Boolean).length;
     return {...r,offeredAssets:offered,canFulfill:have===wanted.length&&offered.length===Number(r.offered_count),openRequest:Number(r.offered_count)===0,offerUnavailable:offered.length!==Number(r.offered_count),fulfillAssetIds:have===wanted.length?pick.map(x=>x!.id):[],fulfillAll:true,fulfilledCount:have,wantedCount:wanted.length}}
-   const fulfill=mine.filter(x=>(!r.target_category||x.category===r.target_category)&&(!r.target_title||x.title.toLowerCase()===String(r.target_title).toLowerCase())&&(!r.wear||x.wear===r.wear)&&(!r.phase||x.phase===r.phase)&&(x.float===null?Number(r.max_float)===1:Number(x.float)<=Number(r.max_float)));return {...r,offeredAssets:offered,canFulfill:fulfill.length>0&&offered.length===Number(r.offered_count),openRequest:Number(r.offered_count)===0,offerUnavailable:offered.length!==Number(r.offered_count),fulfillAssetIds:fulfill.map(x=>x.id)}}));
+   const fulfill=mine.filter(x=>(!r.target_category||x.category===r.target_category)&&(!r.target_title||x.title.toLowerCase()===String(r.target_title).toLowerCase())&&(!r.wear||x.wear===r.wear)&&(!r.phase||x.phase===r.phase)&&(x.float===null?Number(r.max_float)===1:Number(x.float)<=Number(r.max_float)));return {...r,offeredAssets:offered,canFulfill:fulfill.length>0&&offered.length===Number(r.offered_count),openRequest:Number(r.offered_count)===0,offerUnavailable:offered.length!==Number(r.offered_count),fulfillAssetIds:fulfill.map(x=>x.id)}});
  }
  async editRequest(actor:string,id:string,dto:RequestIn){return this.db.transaction(async q=>{await assertCanTrade(q,actor);await assertTradeReady(q,actor);const locked=await q.query('SELECT id FROM requests WHERE id=$1 AND owner_id=$2 FOR UPDATE',[id,actor]);if(!locked.length)fail(404,'NOT_FOUND','Request not found');await this.validateRequestAssets(q,actor,dto.offeredAssetIds);const t=dto.target;const [request]=await q.query('UPDATE requests SET target_kind=$1,target_category=$2,target_title=$3,wear=$4,phase=$5,max_float=$6,tolerance=$7 WHERE id=$8 AND owner_id=$9 RETURNING *',[t.kind,t.kind==='category'?t.category:null,t.kind==='skin'?t.title:null,dto.wear,dto.phase,dto.maxFloat,dto.tolerance,id,actor]);await q.query('DELETE FROM request_assets WHERE request_id=$1',[id]);for(const a of dto.offeredAssetIds)await q.query('INSERT INTO request_assets(request_id,asset_id) VALUES($1,$2)',[id,a]);await saveAlsoWant(q,id,dto.alsoWant??[]);return {...request,offeredAssetIds:dto.offeredAssetIds,also_want:dto.alsoWant??[]}})}
  async setRequestActive(actor:string,id:string,active:boolean){if(active){await assertCanTrade(this.db,actor);await assertTradeReady(this.db,actor);}const [row]=await this.db.query('UPDATE requests SET active=$1 WHERE id=$2 AND owner_id=$3 RETURNING *',[active,id,actor]);if(!row)fail(404,'NOT_FOUND','Request not found');return row}
@@ -301,7 +308,7 @@ export class MarketplaceService {
  async listTrades(actor:string){return this.db.query(`SELECT t.*, rev.proposer_id, u.display_name AS counterparty_name,
  (SELECT count(*)::int FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='offered') AS offered_count,
  (SELECT jsonb_build_object('state',o.state,'observerId',o.observer_id,'offerId',o.steam_offer_id,'seenAt',o.seen_at) FROM steam_offer_observations o WHERE o.trade_id=t.id ORDER BY o.seen_at DESC,o.observer_id LIMIT 1) AS steam_seen,
- (SELECT count(DISTINCT o.observer_id)::int FROM steam_offer_observations o WHERE o.trade_id=t.id AND o.state='ACCEPTED')=2 AS steam_accepted_both,
+ (SELECT count(DISTINCT o.observer_id)::int FROM steam_offer_observations o WHERE o.trade_id=t.id AND o.state='ACCEPTED' AND o.steam_offer_id=t.steam_offer_id)=2 AS steam_accepted_both,
  (SELECT count(*)::int FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='requested') AS requested_count,
  (SELECT CASE WHEN bool_or(a.snapshot_price_minor<=0) THEN NULL ELSE COALESCE(sum(a.snapshot_price_minor),0)::text END FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='offered') AS offered_minor,
  (SELECT CASE WHEN bool_or(a.snapshot_price_minor<=0) THEN NULL ELSE COALESCE(sum(a.snapshot_price_minor),0)::text END FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='requested') AS requested_minor,
@@ -327,6 +334,12 @@ export class MarketplaceService {
     if(t.steamOfferId&&t.steamOfferId!==it.offerId)return 'OTHER_OFFER';
     const [prev]=await q.query('SELECT steam_offer_id,state,seen_at FROM steam_offer_observations WHERE trade_id=$1 AND observer_id=$2',[t.id,actor]);
     if(prev&&Date.parse(timestamp(prev.seen_at)!)>=seen)return null;
+    // Steam offer ids are unique: one already reported in another trade cannot belong to this one.
+    if((await q.query('SELECT 1 FROM trades WHERE steam_offer_id=$1 AND id<>$2',[it.offerId,t.id])).length)return 'OTHER_TRADE';
+    // A real offer changes state a handful of times. The cap stops a forged stream from flooding the other trader's inbox.
+    const [seenEvents]=await q.query<{n:number}>("SELECT count(*)::int AS n FROM trade_events WHERE trade_id=$1 AND actor_id=$2 AND kind LIKE 'STEAM_SEEN_%'",[t.id,actor]);
+    if(Number(seenEvents?.n)>=MAX_SIGHTING_EVENTS&&it.state!=='ACCEPTED')return 'TOO_MANY';
+    if(Number(seenEvents?.n)>=MAX_SIGHTING_EVENTS*2)return 'TOO_MANY';
     await q.query(`INSERT INTO steam_offer_observations(trade_id,observer_id,steam_offer_id,state,seen_at) VALUES($1,$2,$3,$4,$5)
       ON CONFLICT (trade_id,observer_id) DO UPDATE SET steam_offer_id=EXCLUDED.steam_offer_id,state=EXCLUDED.state,seen_at=EXCLUDED.seen_at,received_at=now()`,[t.id,actor,it.offerId,it.state,new Date(seen).toISOString()]);
     if(!prev||prev.state!==it.state||String(prev.steam_offer_id)!==it.offerId)

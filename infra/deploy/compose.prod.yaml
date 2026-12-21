@@ -2,15 +2,22 @@
 # Start: docker compose -f infra/deploy/compose.prod.yaml --env-file infra/deploy/.env.production up -d --build
 # Every URL is derived from DOMAIN, so web, realm and callback always share one HTTPS origin.
 name: skintandem
+# S23-E: every container drops privileges, has bounded memory and rotates its logs.
+x-hardened: &hardened
+  restart: unless-stopped
+  security_opt: ['no-new-privileges:true']
+  logging: {driver: json-file, options: {max-size: 10m, max-file: '5'}}
 services:
   postgres:
     image: postgres:16-alpine
-    restart: unless-stopped
+    <<: *hardened
     environment:
       POSTGRES_DB: skintandem
       POSTGRES_USER: skintandem
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/setup-production.sh first}
     volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [data]
+    mem_limit: 1g
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U skintandem -d skintandem']
       interval: 5s
@@ -18,7 +25,15 @@ services:
       retries: 20
   api:
     build: {context: ../.., dockerfile: infra/deploy/api.Dockerfile}
-    restart: unless-stopped
+    <<: *hardened
+    cap_drop: [ALL]
+    read_only: true
+    init: true
+    pids_limit: 200
+    tmpfs: ['/tmp:mode=1777,size=64m']
+    mem_limit: 768m
+    networks: [default, data]
+    stop_grace_period: 20s
     depends_on: {postgres: {condition: service_healthy}}
     environment:
       AUTH_MODE: steam
@@ -43,7 +58,14 @@ services:
   pricing:
     profiles: ['pricing']
     build: {context: ../.., dockerfile: infra/deploy/api.Dockerfile}
-    restart: unless-stopped
+    <<: *hardened
+    cap_drop: [ALL]
+    read_only: true
+    init: true
+    pids_limit: 200
+    tmpfs: ['/tmp:mode=1777,size=64m']
+    mem_limit: 512m
+    networks: [default, data]
     depends_on: {api: {condition: service_healthy}}
     environment:
       CSFLOAT_API_KEY: ${CSFLOAT_API_KEY:-}
@@ -58,11 +80,45 @@ services:
         NEXT_PUBLIC_INSPEKT_KEY: ${NEXT_PUBLIC_INSPEKT_KEY:-}
         # Baked into the browser bundle at build time.
         NEXT_PUBLIC_API_BASE_URL: https://${DOMAIN}/api/v1
-    restart: unless-stopped
+    <<: *hardened
+    cap_drop: [ALL]
+    read_only: true
+    init: true
+    pids_limit: 200
+    tmpfs: ['/tmp:mode=1777,size=64m', '/app/apps/web/.next/cache:mode=1777,size=64m']
+    mem_limit: 512m
     depends_on: {api: {condition: service_healthy}}
+  # Daily compressed dump, 14 days kept, each one checked for readability. Copy them off this server
+  # (docs/qa/production.md): a backup on the same disk does not survive losing the disk.
+  backup:
+    image: postgres:16-alpine
+    <<: *hardened
+    cap_drop: [ALL]
+    init: true
+    mem_limit: 256m
+    depends_on: {api: {condition: service_healthy}}
+    environment:
+      PGHOST: postgres
+      PGUSER: skintandem
+      PGDATABASE: skintandem
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    entrypoint: ['sh', '/backup.sh']
+    command: ['loop']
+    volumes: ['./backup.sh:/backup.sh:ro', 'backups:/backups']
+    networks: [data]
+    healthcheck:
+      test: ['CMD', 'sh', '/backup.sh', 'recent']
+      interval: 10s
+      timeout: 5s
+      retries: 12
   caddy:
     image: caddy:2-alpine
-    restart: unless-stopped
+    <<: *hardened
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    read_only: true
+    mem_limit: 256m
     depends_on: [web, api]
     ports: ['80:80', '443:443', '443:443/udp']
     environment:
@@ -76,3 +132,9 @@ volumes:
   pgdata:
   caddy_data:
   caddy_config:
+  backups:
+networks:
+  default:
+  # PostgreSQL is only reachable from the API, the price worker and the backup job, and has no route to the internet.
+  data:
+    internal: true

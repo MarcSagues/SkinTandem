@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { Module, Catch, HttpException, type ExceptionFilter, type ArgumentsHost, type INestApplication } from '@nestjs/common';
 import { NestFactory, Reflector } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ApiController, SERVICE } from './controller.ts';
 import { connectDb, migrate, type Config } from './db.ts';
@@ -13,6 +13,8 @@ import { SteamLoginFlow } from './steam-login-flow.ts';
 import { SteamDirectVerifier } from '../../../packages/steam-adapter/src/openid.ts';
 import { SessionService, SESSION_COOKIE } from './session.ts';
 import { ApiError } from './errors.ts';
+import { startMaintenance } from './maintenance.ts';
+import { AccountController, AccountService, ACCOUNT_SERVICE } from './account.ts';
 import { ModerationService } from './moderation.ts';
 import { TradingSetupService, TradeTokenCipher, seedDemoTradingSetup } from './trading-setup.ts';
 import { TradingSetupController, TRADING_SETUP_SERVICE } from './trading-setup-controller.ts';
@@ -60,16 +62,20 @@ export async function makeApp(config:Config):Promise<{app:INestApplication;metri
  const service=new MarketplaceService(db);const sessions=new SessionService(db,config.demo?'DEMO':'STEAM');
  const settings:AuthSettings=config.demo?{mode:'demo'}:{mode:'steam',webOrigin:config.steam!.webOrigin,callbackUrl:config.steam!.callbackUrl,
   flow:new SteamLoginFlow(new SteamOnboardingService(db,{mode:'approved',demo:false,openId:{realm:config.steam!.realm,callbackUrl:config.steam!.callbackUrl}},new SteamDirectVerifier(config.steamFetch)),sessions)};
- @Module({controllers:[ApiController,AuthController,ModerationController,TradingSetupController,InventorySyncController],providers:[{provide:SERVICE,useValue:service},{provide:SESSION_SERVICE,useValue:sessions},{provide:AUTH_SETTINGS,useValue:settings},{provide:MODERATION_SERVICE,useValue:new ModerationService(db)},{provide:TRADING_SETUP_SERVICE,useValue:new TradingSetupService(db,cipher)},{provide:INVENTORY_SYNC_SERVICE,useValue:new InventorySyncService(db,new SteamInventoryClient(config.inventoryFetch),{...DEFAULT_SYNC_OPTIONS,...config.inventorySync},inspection)}]}) class AppModule{}
+ @Module({controllers:[AccountController,ApiController,AuthController,ModerationController,TradingSetupController,InventorySyncController],providers:[{provide:SERVICE,useValue:service},{provide:SESSION_SERVICE,useValue:sessions},{provide:ACCOUNT_SERVICE,useValue:new AccountService(db)},{provide:AUTH_SETTINGS,useValue:settings},{provide:MODERATION_SERVICE,useValue:new ModerationService(db)},{provide:TRADING_SETUP_SERVICE,useValue:new TradingSetupService(db,cipher)},{provide:INVENTORY_SYNC_SERVICE,useValue:new InventorySyncService(db,new SteamInventoryClient(config.inventoryFetch),{...DEFAULT_SYNC_OPTIONS,...config.inventorySync},inspection)}]}) class AppModule{}
  const app=await NestFactory.create<NestExpressApplication>(AppModule,{logger:['error','warn'],bodyParser:true});// Request IDs, access logs and HTTP metrics wrap everything, including body-parser and auth failures.
  if(config.trustProxy)app.set('trust proxy',/^\d+$/.test(config.trustProxy)?Number(config.trustProxy):config.trustProxy.split(',').map(x=>x.trim()));
+ app.disable('x-powered-by');
+ // The API only returns JSON: nothing it serves may run, be framed or be sniffed as a page (the demo's Swagger UI excepted).
+ app.use((req:Request,res:Response,next:()=>void)=>{if(!config.demo||req.path.startsWith('/api/')){res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'");res.setHeader('X-Content-Type-Options','nosniff')}next()});
  app.use(requestObservability(metrics,log));app.use('/metrics',(req:ObservedRequest,res:Response,next:()=>void)=>req.method==='GET'?void metricsHandler(metrics,db,config.metricsToken)(req,res):next());
  app.useGlobalFilters(new ErrorFilter(metrics,log));app.useBodyParser('json',{limit:'32kb'});
  const limiter=new RateLimiter({...DEFAULT_RATE_POLICY,...config.rateLimits},Date.now,50_000,bucket=>metrics.inc('skintandem_rate_limited_total',{bucket})),reflector=app.get(Reflector);
  // Order matters: address cap before any session lookup, per-actor caps once the session is known.
  app.useGlobalGuards(new AddressRateGuard(reflector,limiter),new SessionGuard(reflector,sessions,settings),new ActorRateGuard(reflector,limiter));
  app.enableCors({origin:allowedOrigins(settings),methods:['GET','POST','PATCH','PUT','DELETE'],allowedHeaders:['content-type','x-csrf-token'],exposedHeaders:['retry-after','x-request-id'],credentials:true});
- const swagger=SwaggerModule.createDocument(app,new DocumentBuilder().setTitle('SkinTandem API').setDescription('P2P CS2 skin negotiation. Demo mode or approved Steam sign-in. No Steam trading automation; offer linkage stays unverified without authorized evidence.').setVersion('0.14.0').addCookieAuth(SESSION_COOKIE,{type:'apiKey',in:'cookie'},'session').build());SwaggerModule.setup('docs',app,swagger);
- await app.init();return {app,metrics,close:async()=>{await app.close();await db.close()}}
+ if(config.demo){const swagger=SwaggerModule.createDocument(app,new DocumentBuilder().setTitle('SkinTandem API').setDescription('P2P CS2 skin negotiation. Demo mode or approved Steam sign-in. No Steam trading automation; offer linkage stays unverified without authorized evidence.').setVersion('0.14.0').addCookieAuth(SESSION_COOKIE,{type:'apiKey',in:'cookie'},'session').build());SwaggerModule.setup('docs',app,swagger)}
+ await app.init();const stopMaintenance=config.demo?()=>{}:startMaintenance(db,log);
+ return {app,metrics,close:async()=>{stopMaintenance();await app.close();await db.close()}}
  }catch(e){await db.close();throw e}
 }

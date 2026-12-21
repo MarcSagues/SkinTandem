@@ -1,6 +1,5 @@
 // S10-G: the one line of facts a compact card shows. Stickers and charms are already drawn on the image;
-// finish index, wants and owner live in the detail pop-up.
-import {fadeLabel} from './fade';
+// finish index, wants and owner live in the detail pop-up. S10-I: the Fade % is a badge on the image.
 import {formatItemFloat} from './api-types';
 import {isSkinCategory,categorySingular} from './categories';
 
@@ -9,7 +8,6 @@ export function cardFacts(item:CardItem):{left:string;right:string}{
  if(!isSkinCategory(item.category)&&item.float==null)return {left:categorySingular(item.category).replace(/^./,c=>c.toUpperCase()),right:''};
  const float=formatItemFloat(item.float??null);
  const doppler=/\| (Gamma )?Doppler$/i.test(item.title);
- const fade=fadeLabel(item.title,item.paint_seed);
- const right=[item.phase??(doppler?'Phase unknown':null),fade&&!fade.includes('unavailable')?fade:null,item.paint_seed!=null?'#'+item.paint_seed:null].filter(Boolean).join(' · ');
+ const right=[item.phase??(doppler?'Phase unknown':null),item.paint_seed!=null?'#'+item.paint_seed:null].filter(Boolean).join(' · ');
  return {left:float||'Float unavailable',right};
 }

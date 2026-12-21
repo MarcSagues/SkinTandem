@@ -324,7 +324,7 @@ test('applied stickers follow the asset, refresh independently and stay immutabl
  assert.equal((await db.query('SELECT * FROM trade_reservations')).length,0);
 }));
 
-test('CSFloat uses one quote per exact phase, expires and never silently falls back',()=>fixture(async db=>{
+test('CSFloat uses one quote per exact phase, expires, and Skinport fills in only for the same phase, labelled (ADR-012)',()=>fixture(async db=>{
  const {CSFloatRefresh}=await import('../src/pricing/csfloat.ts');
  const body=JSON.parse(response(['101','102','103']));
  const name='★ Butterfly Knife | Doppler (Factory New)';
@@ -345,11 +345,15 @@ test('CSFloat uses one quote per exact phase, expires and never silently falls b
  assert.deepEqual(rows.map(x=>x.price_minor),[100000,100000,0]);
  assert.match(String(rows[0]?.price_source),/^CSFloat/);
  await db.query("INSERT INTO skinport_catalog VALUES($1,'Phase 2',250000,now(),1)",[name]);
- // S08-C: a CSFloat estimate is valid for 26 hours; after that it expires and Skinport never fills in.
+ // S08-C: a CSFloat estimate is valid for 26 hours and wins while current.
  await db.exec("UPDATE csfloat_quotes SET observed_at=now()-interval '25 hours'");
  assert.equal((await get())[0]?.price_minor,100000);
+ // ADR-012 (Marc, 2026-12-21): once it expires, Skinport is the fallback, for the exact same phase only, and says so.
  await db.exec("UPDATE csfloat_quotes SET observed_at=now()-interval '27 hours'");
- assert.equal((await get())[0]?.price_minor,0);
+ const after=await get();
+ assert.equal(after[0]?.price_minor,250000);
+ assert.match(String(after[0]?.price_source),/^Skinport \(listing median\) · fallback/);
+ for(const row of after)if(row.phase!=='Phase 2')assert.equal(row.price_minor,0,'another phase never borrows the Phase 2 price');
 }));
 
 test('pricing reports the failing endpoint and only recovers early on the first keyed retry after anonymous denial',()=>fixture(async db=>{

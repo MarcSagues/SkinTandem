@@ -1,0 +1,65 @@
+/* S06-C (Marc, 2026-12-21): cleaner, denser, less decorative. One font for UI text, compact headers,
+ * tighter cards and a filter panel of collapsible sections. Loaded after globals.css; theme tokens unchanged. */
+
+/* Type: one UI font; headings are plain and compact (the condensed display face stays for the logo only). */
+h1{font-family:var(--font);font-size:22px;font-weight:700;letter-spacing:-.01em;line-height:1.2;text-transform:none}
+h2{letter-spacing:-.005em}
+.pagehead{margin-bottom:14px;align-items:center}
+.pagehead p{font-size:13px;margin-top:4px}
+.market-pagehead>div:first-child{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.market-pagehead .how-link{font-size:13px}
+
+/* Page width: use the screen, small gutters. */
+.main{max-width:1920px;padding:18px 18px 40px}
+
+/* Market layout: narrower filter column, everything aligned on one grid. */
+.market-shell{grid-template-columns:232px minmax(0,1fr);gap:16px}
+.market-toolbar{gap:10px;margin-bottom:10px}
+.resultbar{margin:2px 0 10px}
+
+/* Filter panel: one card, collapsible sections, quiet labels. */
+.filters{background:var(--surface);border:1px solid var(--hairline);border-radius:10px;padding:6px 14px 12px;top:84px}
+.filterhead{padding:10px 0 6px;border-bottom:1px solid var(--hairline)}
+.filterhead h2{font-family:var(--font);font-size:14px;font-weight:700;letter-spacing:0;text-transform:none}
+details.filtergroup{border-bottom:1px solid var(--hairline);padding:0}
+details.filtergroup:last-of-type{border-bottom:0}
+details.filtergroup>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:12px 0;font-size:13px;font-weight:700;color:var(--text);user-select:none}
+details.filtergroup>summary::-webkit-details-marker{display:none}
+details.filtergroup>summary::after{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin-right:3px;transition:transform .15s}
+details.filtergroup[open]>summary::after{transform:rotate(-135deg)}
+details.filtergroup[open]{padding-bottom:12px}
+.filters .input{min-height:34px;padding:6px 10px;font-size:13px}
+.filteropt{font-size:13px}
+
+/* Cards: denser grid, one surface, no frame around the image. */
+.marketgrid{grid-template-columns:repeat(auto-fill,minmax(208px,1fr))!important;gap:10px}
+.marketgrid.listmode{grid-template-columns:1fr!important}
+.invgrid{grid-template-columns:repeat(auto-fill,minmax(208px,1fr))!important;gap:10px}
+.item{border:1px solid var(--hairline);border-radius:10px;background:var(--surface);transition:border-color .12s,transform .12s}
+.item:hover{border-color:var(--border-light);transform:translateY(-1px)}
+@media (prefers-reduced-motion:reduce){.item:hover{transform:none}}
+.item .itemvisual{height:150px;padding:6px 8px 4px}
+.itembody{padding:10px 12px 8px;gap:4px}
+.itembody .price{font-size:19px}
+.itemfoot{padding:8px 12px 10px;border-top:1px solid var(--hairline)}
+.itemfoot .offer{min-height:32px;font-size:13px}
+
+/* Buttons and inputs: less weight. */
+.btn{font-weight:650}
+.search{min-height:40px;border-color:var(--hairline)}
+.select.sort{min-height:40px}
+
+/* The condensed display face is for the logo only; numbers and headings use the UI font with aligned digits. */
+.price,.stat strong,.tradecol .side-total,.balance-summary .line strong,.mi-trader-total strong{font-family:var(--font);font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.panelhead h2,.modal .panelhead h2,.modalhead h2,.trade-room-head h1{font-family:var(--font);font-weight:700;letter-spacing:-.005em;text-transform:none}
+.modalhead h2{font-size:17px}
+.panelhead h2{font-size:16px}
+.trade-room-head h1{font-size:22px}
+.itembody .price{font-size:18px}
+.stat strong{font-size:22px}
+.invstats{gap:0}
+.invstats .stat{padding:12px 16px}
+.stat small{font-size:12px}
+
+/* Empty states: a quiet panel, not a dashed placeholder. */
+.empty{border:1px solid var(--hairline);border-radius:10px;background:var(--surface)}

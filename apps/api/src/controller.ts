@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { MarketplaceService } from './service.ts';
 import { fail } from './errors.ts';
 import { MIGRATIONS } from './db.ts';
-import { Actor, Anonymous } from './auth.ts';
+import { Actor, Anonymous, AUTH_SETTINGS, type AuthSettings } from './auth.ts';
 import { RateLimit } from './rate-limit.ts';
 import { CreateTradeInput, ReviseTradeInput, ExpectedVersion, LinkOfferInput, UnverifiedClosureInput, ListingInput, BulkListingInput, SettingsInput, RequestInput, MessageInput, Category, Id, MarketQuery } from '../../../packages/contracts/src/index.ts';
 export const SERVICE='MARKETPLACE_SERVICE';
@@ -13,8 +13,9 @@ const parse=<T>(schema:z.ZodType<T>,input:unknown):T=>{const parsed=schema.safeP
 @ApiCookieAuth('session')
 @Controller('api/v1')
 export class ApiController {
- constructor(@Inject(SERVICE) private readonly svc:MarketplaceService){}
- @Anonymous() @RateLimit(false) @Get('health/live') live(){return {status:'ok',mode:'local-demo'}}
+ constructor(@Inject(SERVICE) private readonly svc:MarketplaceService,
+  @Inject(AUTH_SETTINGS) private readonly auth:Pick<AuthSettings,'mode'>){}
+ @Anonymous() @RateLimit(false) @Get('health/live') live(){return {status:'ok',mode:this.auth.mode==='steam'?'steam':'local-demo'}}
  @Anonymous() @RateLimit(false) @Get('health/ready') async ready(){
   // Ready only when the database answers and every migration this build expects is applied.
   const applied=new Set((await this.svc.db.query<{version:string}>('SELECT version FROM schema_migrations')).map(r=>r.version));

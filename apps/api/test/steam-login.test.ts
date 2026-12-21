@@ -46,6 +46,7 @@ test('steam mode: sign in through Steam end to end, then bind the Trade URL to t
   try {
     await app.listen(0, '127.0.0.1');
     const base = await app.getUrl();
+    assert.deepEqual(await (await fetch(base + '/api/v1/health/live')).json(),{status:'ok',mode:'steam'});
     const api = base + '/api/v1';
     const cap = await (await fetch(api + '/auth/capabilities')).json() as any;
     assert.equal(cap.steamSignIn.available, true); assert.equal(cap.demoSignIn, false);

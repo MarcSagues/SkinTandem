@@ -6,6 +6,7 @@ export default function Privacy(){return <LegalPage title="Privacy">
  <h2>What we store and why</h2>
  <div className="legal-table"><table><thead><tr><th>Data</th><th>Why</th><th>How long</th></tr></thead><tbody>
   <tr><td>Your public SteamID, confirmed by Steam when you sign in</td><td>To know the account is yours and link your Steam profile</td><td>Until you delete your account</td></tr>
+  <tr><td>Your public Steam name and avatar, read from your Steam profile at most once a day when you use the site</td><td>So other traders recognise you</td><td>Until you delete your account</td></tr>
   <tr><td>Your Steam Trade URL. Its private token is stored encrypted</td><td>So the trader who sends you an agreed offer can do it</td><td>Until you remove it or delete your account</td></tr>
   <tr><td>Your public CS2 inventory, read from Steam when you sync it or when someone makes you an offer</td><td>To show, value and match skins</td><td>Until you delete your account; items in past trades stay in the trade history without your name</td></tr>
   <tr><td>Listings, requests, offers and chat messages</td><td>To negotiate trades</td><td>Until you delete your account; the other trader keeps the trade history</td></tr>
@@ -14,11 +15,11 @@ export default function Privacy(){return <LegalPage title="Privacy">
  </tbody></table></div>
  <p>Your IP address is used in memory to limit abuse and is not written to our application logs. We never see your Steam password, API key or Steam Guard codes, and we use no advertising or analytics trackers.</p>
  <h2>What other people see</h2>
- <p>Signed-in traders can see your display name, a link to your Steam profile, your listings and requests, and the tradable skins in your public inventory once you have synced it. Your Trade URL is shown only to the trader who must send you an agreed offer. Chat is visible to the two traders and, if reported, to moderators.</p>
+ <p>Signed-in traders can see your Steam name and avatar, a link to your Steam profile, your listings and requests, and the tradable skins in your public inventory once you have synced it. Your Trade URL is shown only to the trader who must send you an agreed offer. Chat is visible to the two traders and, if reported, to moderators.</p>
  <h2>Cookies and storage in your browser</h2>
  <p>One essential session cookie (8 hours) and, while you sign in, one that protects the sign-in (10 minutes). Your colour theme is saved in your browser. Nothing else, so there is no cookie banner.</p>
  <h2>Services involved</h2>
- <p>Steam confirms your sign-in and serves inventories and item images; loading an image tells Steam&apos;s image network your IP address. Reference prices come from CSFloat and Skinport; they receive item names, never anything about you. If the operator enables phase details, the public inspect codes of your items are sent to the provider that decodes them when you ask for it. The server is run by a hosting provider on the operator&apos;s behalf.</p>
+ <p>Steam confirms your sign-in and serves profiles, inventories and images; loading an image tells Steam&apos;s image network your IP address. Reference prices come from CSFloat and Skinport; they receive item names, never anything about you. If the operator enables phase details, the public inspect codes of your items are sent to the provider that decodes them when you ask for it. The server is run by a hosting provider on the operator&apos;s behalf.</p>
  <h2>The browser extension</h2>
  <p>SkinTandem Helper is optional and contacts no server. It keeps in your browser the state Steam shows for your SkinTandem offers and hands it to this site when you open it signed in. The site stores the trade, the offer number, the state and the time.</p>
  <h2>Your rights</h2>

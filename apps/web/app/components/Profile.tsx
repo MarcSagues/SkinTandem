@@ -1,6 +1,7 @@
 'use client';
 // S10-M (Marc, 2026-12-21): a compact trader profile. Only facts that exist are shown; listings are visible at once
 // as Market cards; the Steam trading setup lives in Settings.
+import Avatar from './Avatar';
 import {useCallback,useEffect,useState} from 'react';
 import {ReportDialog} from './ModerationDialogs';
 import {MarketCard,type Listing,type Item,type MarketPage} from './Market';
@@ -46,7 +47,7 @@ export default function Profile({id,actor,api,onBack,onOwnInventory,onMakeOffer,
   {err&&<div className="safety-notice" role="alert">{err}</div>}
   {!profile?(!err&&<RowSkeleton count={1} label="Loading profile…"/>):<section className="profile-page">
    <header className="panel profile-card">
-    <span className="avatar profile-avatar" aria-hidden="true">{name.slice(0,2).toUpperCase()}</span>
+    <Avatar className="profile-avatar" name={name} hash={profile.avatar_hash} size="full"/>
     <div className="profile-id">
      <h1>{name}</h1>
      <span className={'profile-badge'+(profile.identity_verified?' verified':'')}>{profile.identity_verified?'✓ Steam verified':'Demo account'}</span>

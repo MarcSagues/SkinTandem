@@ -23,25 +23,29 @@ export interface Item extends ItemDetails {
  source?:string;sampled_at?:string;price_source?:string|null;price_observed_at?:string|null;catalog_key?:string;reserved?:boolean;listing_id?:string|null;wanted_kind?:string|null;wanted_category?:string|null;wanted_title?:string|null;wanted_min_minor?:number|null;wanted_max_minor?:number|null;
 }
 export interface Listing extends Item {
- listing_id:string;owner_name:string;wanted_kind:string;wanted_category:string|null;wanted_title:string|null;wanted_min_minor:number|null;wanted_max_minor:number|null;accepts_items_i_own:boolean;
+ listing_id:string;owner_name:string;owner_avatar?:string|null;wanted_kind:string;wanted_category:string|null;wanted_title:string|null;wanted_min_minor:number|null;wanted_max_minor:number|null;accepts_items_i_own:boolean;
 }
 export interface Prefill {recipientId:string;recipientName:string;offeredAssetIds:string[];requestedAssetIds:string[]}
 export type TradeStatus='SENT'|'COUNTERED'|'AGREED'|'PENDING_ON_STEAM'|'TRADE_PROTECTION'|'FINAL'|'WITHDRAWN'|'DECLINED'|'EXPIRED'|'REVERSED'|'MISMATCH'|'CLOSED_UNVERIFIED'|'SUPERSEDED';
 export type TradeTab='Action needed'|'Waiting'|'On Steam'|'Completed';
 /** S06-F: enough to draw a thumbnail of a skin in the trades list. */
 export interface TradePreview {title:string;phase?:string|null;catalog_key?:string|null;icon_path?:string|null;rarity_color?:string|null}
-export interface TradeSummary {offered_preview?:TradePreview[];requested_preview?:TradePreview[];id:string;initiator_id:string;recipient_id:string;proposer_id:string;status:TradeStatus;version:number;current_revision:number;tab:TradeTab;updated_at:string;steam_outcome?:string|null;closure_requested_by?:string|null;closure_requested_at?:string|null;counterparty_name:string;offered_count:number;requested_count:number;offered_minor:string|number|null;requested_minor:string|number|null;steam_offer_id?:string|null;steam_verification?:string|null;protected_until?:string|null;steam_seen?:{state:string;observerId:string;offerId:string;seenAt:string}|null;steam_accepted_both?:boolean}
+export interface TradeSummary {offered_preview?:TradePreview[];requested_preview?:TradePreview[];id:string;initiator_id:string;recipient_id:string;proposer_id:string;status:TradeStatus;version:number;current_revision:number;tab:TradeTab;updated_at:string;steam_outcome?:string|null;closure_requested_by?:string|null;closure_requested_at?:string|null;counterparty_name:string;counterparty_avatar?:string|null;offered_count:number;requested_count:number;offered_minor:string|number|null;requested_minor:string|number|null;steam_offer_id?:string|null;steam_verification?:string|null;protected_until?:string|null;steam_seen?:{state:string;observerId:string;offerId:string;seenAt:string}|null;steam_accepted_both?:boolean}
 export interface HistoryItem {revision:number;proposer_id:string;side:'offered'|'requested';asset_id:string;snapshot_title:string;snapshot_owner_id:string;snapshot_price_minor:number;snapshot_price_source?:string|null;snapshot_price_observed_at?:string|null;snapshot_attachments?:Attachments|null;snapshot_stickers?:string[]|null;snapshot_wear?:string|null;snapshot_float?:number|null;snapshot_phase?:string|null;snapshot_paint_seed?:number|null;snapshot_paint_index?:number|null;snapshot_float_source?:string|null;snapshot_seed_source?:string|null;snapshot_finish_source?:string|null}
 export interface EventItem {id:string;actor_id:string|null;status:TradeStatus;kind:string;created_at:string;payload:Record<string,unknown>}
 export interface TradeDetail {id:string;initiatorId:string;recipientId:string;status:TradeStatus;version:number;acceptedRevision:number|null;revision:{number:number;proposerId:string;offeredAssetIds:string[];requestedAssetIds:string[]};steamOfferId?:string|null;protectedUntil?:string|null;steamVerification?:'REPORTED'|'VERIFIED';steamOutcome?:string;lastSteamObservationAt?:string|null;verificationAvailable:boolean;closureRequest?:{requestedBy:string;requestedAt:string;canFinishAt:string}|null;closureCanFinishNow?:boolean;history:HistoryItem[];events:EventItem[];steamObservations?:{observerId:string;offerId:string;state:string;seenAt:string}[]}
 export interface Message {id:string;sender_id:string;body:string|null;hidden?:boolean;created_at:string}
 export interface Notification {id:string;trade_id:string;kind:string;message:string;created_at:string;read_at:string|null}
-export interface Profile {id:string;display_name:string;identity_verified:boolean;listed_count:number;listed_estimate_minor:number|null;completed_trades:number;reversals_last_90_days:number|null;steam_account_age_days:number|null;member_since:string|null;steam_profile_url?:string|null}
+export interface Profile {id:string;display_name:string;avatar_hash?:string|null;identity_verified:boolean;listed_count:number;listed_estimate_minor:number|null;completed_trades:number;reversals_last_90_days:number|null;steam_account_age_days:number|null;member_since:string|null;steam_profile_url?:string|null}
 export const money=(n:number)=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'EUR'}).format(n/100);
 // Display names come from the API (owner_name, counterparty_name, /me…). Demo IDs fall back to their capitalized form;
 // opaque real IDs never become a name.
 const knownNames=new Map<string,string>();
-export const rememberName=(id:string|null|undefined,name:string|null|undefined)=>{if(id&&name)knownNames.set(id,name)};
+export const rememberName=(id:string|null|undefined,name:string|null|undefined,avatar?:string|null)=>{if(id&&name)knownNames.set(id,name);if(id&&avatar!==undefined)knownAvatars.set(id,avatar)};
+/** S06-G: Steam's avatar of a trader, by hash. The address is always built here, never taken from data. */
+const knownAvatars=new Map<string,string|null>();
+export const avatarOf=(id:string|undefined)=>id?knownAvatars.get(id)??null:null;
+export const avatarUrl=(hash:string|null|undefined,size:'medium'|'full'='medium')=>hash&&/^[0-9a-f]{40}$/.test(hash)?`https://avatars.cloudflare.steamstatic.com/${hash}_${size}.jpg`:null;
 const DEMO_NAMES:Record<string,string>={mod:'Morgan (moderator)',mod2:'Riley (moderator)'};
 export const nameOf=(id:string)=>knownNames.get(id)??DEMO_NAMES[id]??(/^[a-z]{2,20}$/.test(id)?id.charAt(0).toUpperCase()+id.slice(1):'Trader');
 export const estimateTooltip=(x:{title?:string;source?:string|null;sampled_at?:string|null;price_source?:string|null;price_observed_at?:string|null;price_known?:boolean;price_minor?:number;phase?:string|null;price_state?:string|null;quote_listings?:number|null})=>{
@@ -65,7 +69,7 @@ export function statusLabel(status:TradeStatus,steamOutcome?:string|null){
 }
 
 // Moderation (0.5)
-export interface Me {id:string;display_name:string;identity_verified:boolean;is_moderator:boolean;restriction:{id:string;ends_at:string;note:string}|null;trade_setup:{configured:boolean;bound_to_verified_steam:boolean}}
+export interface Me {id:string;display_name:string;avatar_hash?:string|null;identity_verified:boolean;is_moderator:boolean;restriction:{id:string;ends_at:string;note:string}|null;trade_setup:{configured:boolean;bound_to_verified_steam:boolean}}
 export interface Dispute {id:string;opened_by:string;reason:string;note:string;status:'OPEN'|'RESOLVED'|'DISMISSED';created_at:string;resolved_at:string|null;resolution_note:string|null}
 export interface QueueReport {id:string;target_kind:'USER'|'MESSAGE'|'LISTING';target_id:string;reason:string;note:string|null;created_at:string;trade_id:string|null;reporter_id:string;reporter_name:string;subject_user_id:string;subject_name:string;message_body:string|null;message_status:'VISIBLE'|'HIDDEN'|null;listing_title:string|null;open_reports_on_target:number;canResolve:boolean}
 export interface QueueDispute {id:string;trade_id:string;reason:string;note:string;created_at:string;opened_by:string;opened_by_name:string;trade_status:string;steam_verification:string|null;initiator_id:string;recipient_id:string;initiator_name:string;recipient_name:string;canResolve:boolean}

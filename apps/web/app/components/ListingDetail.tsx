@@ -2,6 +2,7 @@
 // S10-T (Marc, 2026-12-21, CSFloat as reference, not a copy): the sheet that opens from a market card.
 // Left: facts and what the seller accepts. Centre: large image on the rarity colour, price, float bar, actions.
 // Right: other listings of the same skin. "Inspect" opens a full-screen viewer with zoom.
+import Avatar from './Avatar';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {type Listing,type MarketPage,PriceTag,Availability,AppliedStickers,SkinImage,steamImage,imageFor,wantsText,wearNames,rarityStyle,cardSubtitle,money} from './Market';
@@ -54,7 +55,7 @@ export default function ListingDetail({listing,api,onClose,onOffer,onProfile,onS
      {listing.accepts_items_i_own&&<p className="ld-good">✓ Accepts items you own</p>}
     </section>
     <section className="ld-card ld-owner">
-     <span className="avatar">{listing.owner_name.slice(0,2).toUpperCase()}</span>
+     <Avatar name={listing.owner_name} hash={listing.owner_avatar}/>
      <div><strong>{listing.owner_name}</strong><small>{listing.mine?'Your listing':'Trader'}</small></div>
      <button type="button" className="btn sm" onClick={()=>onProfile(listing.owner_id)}>View profile</button>
     </section>

@@ -63,3 +63,6 @@ body>.main{flex:1 0 auto;width:100%}
  .market-page .resultbar{flex-wrap:nowrap;margin:0 0 8px}.market-page .resultbar .right{width:auto;margin-left:auto}
 }
 .sk-count{width:84px;height:14px}
+/* S06-G: Steam pictures. */
+.avatar{overflow:hidden}.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.lf-page .lf-owner{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.lf-owner .avatar{width:20px;height:20px;font-size:9px;border-radius:5px;flex:none}

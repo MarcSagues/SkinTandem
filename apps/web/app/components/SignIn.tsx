@@ -22,7 +22,7 @@ export default function SignIn({capabilities,error,busy,demoAccounts,steamHref,o
      :capabilities===null?<><p className="muted">SkinTandem is not answering right now.</p><button className="btn outline full" onClick={onRetry}>Try again</button></>
      :<>{demo&&<><p className="muted">Local demo with fictional accounts and items.</p><div className="auth-accounts">{demoAccounts.map(actor=><button key={actor} className="btn outline auth-account" disabled={busy} onClick={()=>onDemo(actor)}><span className="avatar" aria-hidden="true">{nameOf(actor).slice(0,2).toUpperCase()}</span><strong>{nameOf(actor)}</strong><span>›</span></button>)}</div></>}
       {steamHref&&<><a className="btn primary full" href={steamHref}>Sign in with Steam</a>
-       <ul className="landing-trust"><li>You sign in on Steam&apos;s own page. We never see your password or Steam Guard codes.</li><li>We only receive your public SteamID.</li><li>Check that the address starts with <span className="mono">https://steamcommunity.com</span>.</li></ul>
+       <ul className="landing-trust"><li>You sign in on Steam&apos;s own page. We never see your password or Steam Guard codes.</li><li>We only receive your SteamID and your public Steam name and avatar.</li><li>Check that the address starts with <span className="mono">https://steamcommunity.com</span>.</li></ul>
        <p className="small muted">By signing in you accept the <a href="/terms">Terms</a> and the <a href="/privacy">Privacy policy</a>.</p></>}</>}
    </section>
   </main><SiteFooter/></>;

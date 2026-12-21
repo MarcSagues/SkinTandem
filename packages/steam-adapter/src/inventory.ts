@@ -59,7 +59,7 @@ export type SteamInventoryResult =
 
 const MAX_UINT64=18_446_744_073_709_551_615n;
 const isAssetId=(v:unknown):v is string=>typeof v==='string'&&/^[1-9][0-9]{0,19}$/.test(v)&&BigInt(v)<=MAX_UINT64;
-const isSteamId=(v:unknown):v is string=>typeof v==='string'&&/^[1-9][0-9]{16}$/.test(v)&&BigInt(v)>76_561_197_960_265_728n&&BigInt(v)<=76_561_202_255_233_023n;
+export const isSteamId=(v:unknown):v is string=>typeof v==='string'&&/^[1-9][0-9]{16}$/.test(v)&&BigInt(v)>76_561_197_960_265_728n&&BigInt(v)<=76_561_202_255_233_023n;
 const isInstanceId=(v:unknown)=>v==='0'||isAssetId(v);
 const ICON_PATH = /^[A-Za-z0-9_-]{1,2048}$/;
 const WEARS: Record<string, string> = { WearCategory0: 'FN', WearCategory1: 'MW', WearCategory2: 'FT', WearCategory3: 'WW', WearCategory4: 'BS' };

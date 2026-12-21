@@ -22,6 +22,8 @@ import { ModerationController, MODERATION_SERVICE } from './moderation-controlle
 import { InventorySyncController, InventorySyncService, INVENTORY_SYNC_SERVICE, DEFAULT_SYNC_OPTIONS } from './inventory-sync.ts';
 import { Cs2SpaceInspectionClient } from '../../../packages/steam-adapter/src/inspection.ts';
 import { InspectionEnrichment } from './inspection-enrichment.ts';
+import { SteamProfileClient } from '../../../packages/steam-adapter/src/profile.ts';
+import { SteamProfileSync } from './steam-profile.ts';
 import { SteamInventoryClient } from '../../../packages/steam-adapter/src/inventory.ts';
 import { RateLimiter, DEFAULT_RATE_POLICY, AddressRateGuard, ActorRateGuard } from './rate-limit.ts';
 import { DomainError } from '../../../packages/trade-domain/src/index.ts';
@@ -59,7 +61,7 @@ export async function makeApp(config:Config):Promise<{app:INestApplication;metri
  const db=await connectDb({...config,onPoolError:code=>{metrics.inc('skintandem_db_idle_client_errors_total');log?.({level:'warn',msg:'db_idle_client_error',code});config.onPoolError?.(code)}});try{await migrate(db,config);const cipher=TradeTokenCipher.fromConfig(config.demo,config.tradeLinkKey);
  if(config.demo&&config.seed!==false&&!(await db.query('SELECT 1 FROM steam_trading_setup LIMIT 1')).length)await seedDemoTradingSetup(db,cipher);
  const inspection=!config.demo&&config.inspection?new InspectionEnrichment(db,new Cs2SpaceInspectionClient(config.inspection.apiKey,config.inspectionFetch)):undefined;
- const service=new MarketplaceService(db);const sessions=new SessionService(db,config.demo?'DEMO':'STEAM');
+ const service=new MarketplaceService(db,!config.demo&&config.profileFetch?new SteamProfileSync(db,new SteamProfileClient(config.profileFetch)):undefined);const sessions=new SessionService(db,config.demo?'DEMO':'STEAM');
  const settings:AuthSettings=config.demo?{mode:'demo'}:{mode:'steam',webOrigin:config.steam!.webOrigin,callbackUrl:config.steam!.callbackUrl,
   flow:new SteamLoginFlow(new SteamOnboardingService(db,{mode:'approved',demo:false,openId:{realm:config.steam!.realm,callbackUrl:config.steam!.callbackUrl}},new SteamDirectVerifier(config.steamFetch)),sessions)};
  @Module({controllers:[AccountController,ApiController,AuthController,ModerationController,TradingSetupController,InventorySyncController],providers:[{provide:SERVICE,useValue:service},{provide:SESSION_SERVICE,useValue:sessions},{provide:ACCOUNT_SERVICE,useValue:new AccountService(db)},{provide:AUTH_SETTINGS,useValue:settings},{provide:MODERATION_SERVICE,useValue:new ModerationService(db)},{provide:TRADING_SETUP_SERVICE,useValue:new TradingSetupService(db,cipher)},{provide:INVENTORY_SYNC_SERVICE,useValue:new InventorySyncService(db,new SteamInventoryClient(config.inventoryFetch),{...DEFAULT_SYNC_OPTIONS,...config.inventorySync},inspection)}]}) class AppModule{}

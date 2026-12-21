@@ -6,7 +6,7 @@ import { fail } from './errors.ts';
 import { MIGRATIONS } from './db.ts';
 import { Actor, Anonymous } from './auth.ts';
 import { RateLimit } from './rate-limit.ts';
-import { CreateTradeInput, ReviseTradeInput, ExpectedVersion, LinkOfferInput, UnverifiedClosureInput, ListingInput, RequestInput, MessageInput, Category, Id } from '../../../packages/contracts/src/index.ts';
+import { CreateTradeInput, ReviseTradeInput, ExpectedVersion, LinkOfferInput, UnverifiedClosureInput, ListingInput, BulkListingInput, RequestInput, MessageInput, Category, Id } from '../../../packages/contracts/src/index.ts';
 export const SERVICE='MARKETPLACE_SERVICE';
 const parse=<T>(schema:z.ZodType<T>,input:unknown):T=>{const parsed=schema.safeParse(input);if(!parsed.success)fail(422,'INVALID_INPUT',parsed.error.issues.map(x=>`${x.path.join('.')||'body'}: ${x.message}`).join('; '));return parsed.data};
 @ApiTags('SkinTandem MVP · demo')
@@ -27,6 +27,7 @@ export class ApiController {
  @Get('catalog') async catalog(@Actor()actor:string,@Query('q')q?:string){await this.svc.actor(actor);return this.svc.catalog(q?parse(z.string().max(100),q):'')}
  @Get('listings') async market(@Actor() actor:string,@Query('category')cat?:string,@Query('q')q?:string,@Query('acceptsOwn')own?:string){return this.svc.market(await this.svc.actor(actor),cat?parse(Category,cat):undefined,q,own==='true')}
  @Post('listings') async postListing(@Actor() actor:string,@Body()body:unknown){return this.svc.createListing(await this.svc.actor(actor),parse(ListingInput,body))}
+ @Post('listings/bulk') async postListings(@Actor() actor:string,@Body()body:unknown){return this.svc.createListings(await this.svc.actor(actor),parse(BulkListingInput,body))}
  @Delete('listings/:id') async hide(@Actor() actor:string,@Param('id')id:string){return this.svc.hideListing(await this.svc.actor(actor),parse(Id,id))}
  @Post('requests') async request(@Actor()actor:string,@Body()body:unknown){return this.svc.createRequest(await this.svc.actor(actor),parse(RequestInput,body))}
  @Get('requests') async requests(@Actor()actor:string){return this.svc.requests(await this.svc.actor(actor))}

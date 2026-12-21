@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { Database, SQL, Row } from './db.ts';
-import { fail } from './errors.ts';
+import { fail, ApiError } from './errors.ts';
 import { RESTRICTED_NOW, assertCanTrade, activeRestriction } from './restrictions.ts';
 import { assertTradeReady } from './trading-setup.ts';
 import { createTrade, reviseTrade, acceptTrade, declineTrade, withdrawTrade, linkSteamOffer, supersedeTrade, applySteamObservation, requestUnverifiedClosure, withdrawUnverifiedClosure, confirmUnverifiedClosure, CLOSURE_WAIT_MS, assertParticipant, type SteamObservation, type Trade, type TradeStatus } from '../../../packages/trade-domain/src/index.ts';
-import type { CreateTradeDto, ReviseTradeDto, ListingDto, RequestDto } from '../../../packages/contracts/src/index.ts';
+import type { CreateTradeDto, ReviseTradeDto, ListingDto, BulkListingDto, RequestDto } from '../../../packages/contracts/src/index.ts';
 
 type Asset=Row & {stickers?:string[]|null;id:string;owner_id:string;title:string;category:string;wear:string;phase:string|null;price_minor:number;tradable:boolean;listed:boolean;float:string|number|null;paint_seed?:number|null;paint_index?:number|null;inspect_link?:string|null;float_source?:string|null;seed_source?:string|null;finish_source?:string|null};
 type Listing=Asset & {listing_id:string;wanted_kind:string;wanted_category:string|null;wanted_title:string|null;wanted_min_minor:number|null;wanted_max_minor:number|null;owner_name:string};
@@ -86,6 +86,16 @@ export class MarketplaceService {
   const w=dto.wants,id=uuid();const [listing]=await q.query(`INSERT INTO listings(id,owner_id,asset_id,wanted_kind,wanted_category,wanted_title,wanted_min_minor,wanted_max_minor,status,ask_margin_pct,max_discount_pct) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'active',$9,$10) ON CONFLICT(asset_id) DO UPDATE SET wanted_kind=EXCLUDED.wanted_kind,wanted_category=EXCLUDED.wanted_category,wanted_title=EXCLUDED.wanted_title,wanted_min_minor=EXCLUDED.wanted_min_minor,wanted_max_minor=EXCLUDED.wanted_max_minor,status='active',ask_margin_pct=EXCLUDED.ask_margin_pct,max_discount_pct=EXCLUDED.max_discount_pct RETURNING *`,[id,actor,asset.id,w.kind,w.kind==='category'?w.category:null,w.kind==='item'?w.title:null,w.kind==='range'?w.minMinor:null,w.kind==='range'?w.maxMinor:null,dto.marginPct??8,dto.maxDiscountPct??null]);
   await q.query('UPDATE inventory_items SET listed=true WHERE id=$1 AND owner_id=$2',[asset.id,actor]);return listing;
  })}
+ /** S10-E: one listing per asset, each in its own transaction, so one locked or reserved skin does not stop the rest.
+  * Account-level refusals (restriction, missing Trade URL) are not per-skin: they stop the whole request. */
+ async createListings(actor:string,dto:BulkListingDto){
+  const listed:string[]=[],skipped:{assetId:string;code:string}[]=[];
+  for(const assetId of dto.assetIds){
+   try{await this.createListing(actor,{assetId,marginPct:dto.marginPct,maxDiscountPct:dto.maxDiscountPct,wants:dto.wants});listed.push(assetId)}
+   catch(e){if(e instanceof ApiError&&['ASSET_UNAVAILABLE','ASSET_RESERVED','INVALID_ASSETS'].includes(e.code))skipped.push({assetId,code:e.code});else throw e}
+  }
+  return {listed,skipped};
+ }
  async hideListing(actor:string,id:string){return this.db.transaction(async q=>{
   const [existing]=await q.query<{asset_id:string}>('SELECT asset_id FROM listings WHERE id=$1 AND owner_id=$2',[id,actor]);if(!existing)fail(404,'NOT_FOUND','Listing not found');
   // Asset first, listing second: same order as createListing and sync.

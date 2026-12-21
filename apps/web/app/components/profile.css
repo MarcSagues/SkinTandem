@@ -1,0 +1,17 @@
+/* S10-M: compact trader profile. */
+.profile-page{display:grid;gap:16px}
+.profile-card{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"avatar id actions" "facts facts facts";gap:14px 16px;align-items:center;padding:20px}
+.profile-avatar{grid-area:avatar;width:56px;height:56px;font-size:18px}
+.profile-id{grid-area:id;min-width:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.profile-id h1{margin:0;font-size:28px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-badge{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--border,var(--hairline));color:var(--muted)}
+.profile-badge.verified{color:var(--green,#7fc17b);border-color:currentColor}
+.profile-actions{grid-area:actions;display:flex;gap:8px;align-items:center}
+.profile-report{font-size:13px;color:var(--muted)}
+.profile-facts{grid-area:facts;display:flex;flex-wrap:wrap;gap:8px 28px;margin:0;padding-top:12px;border-top:1px solid var(--border,var(--hairline))}
+.profile-facts div{display:flex;align-items:baseline;gap:6px}
+.profile-facts dd{margin:0;order:-1;font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
+.profile-facts dd.red{color:var(--red,#e0645c)}
+.profile-facts dt{color:var(--muted);font-size:13px}
+.profile-tabs{justify-self:start}
+@media(max-width:700px){.profile-card{grid-template-columns:auto 1fr;grid-template-areas:"avatar id" "actions actions" "facts facts"}.profile-id h1{font-size:22px}.profile-actions .btn{flex:1}}

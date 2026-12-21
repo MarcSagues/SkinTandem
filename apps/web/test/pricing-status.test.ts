@@ -101,8 +101,8 @@ test('S08-C: every missing price has a reason, and the CSFloat quota is visible 
  assert.match(n.text,/1 could not be quoted and will be retried within 30 minutes/);
  assert.match(n.text,/1 is waiting for a quote; every tradable item is quoted at least once a day/);
  assert.equal(missingPriceReason(items[0]!),null);
- assert.equal(missingPriceReason(items[1]!),'No estimate: only 2 buy-now listings on CSFloat (3 needed).');
- assert.equal(missingPriceReason(item('X','thin',0,1)),'No estimate: only 1 buy-now listing on CSFloat (3 needed).');
+ assert.equal(missingPriceReason(items[1]!),'No estimate: only 2 buy-now listings on CSFloat (3 needed) and no Skinport price.');
+ assert.equal(missingPriceReason(item('X','thin',0,1)),'No estimate: only 1 buy-now listing on CSFloat (3 needed) and no Skinport price.');
  assert.match(missingPriceReason(items[4]!)!,/phase is unknown/);
  // Older API responses without price_state keep the previous wording.
  assert.match(coverageNotice(priceCoverage([item('AK-47 | A',null,1000),item('AK-47 | C',null)]),false)!.text,/1 has no current quote yet/);
@@ -111,4 +111,21 @@ test('S08-C: every missing price has a reason, and the CSFloat quota is visible 
  assert.equal(priceNotice(feed,()=> '23:40').operator,'CSFloat quota: 1,234 of 2,000 left · resets 23:40');
  assert.equal(quotaText({...feed,quota:null}),null);
  assert.match(priceNotice({...feed,result:'RATE_LIMITED',retryAt:'2026-12-20T23:40:00Z'},()=> '23:40').operator!,/CSFloat quota: 1,234 of 2,000 left/);
+});
+
+test('ADR-012: the Skinport fallback is announced to players and its state shown to the operator',async()=>{
+ const {fallbackText}=await import('../app/pricing-status');
+ const item=(title:string,price_state:string|null,price_minor=0,quote_listings:number|null=null)=>({title,price_state,price_minor,price_known:price_minor>0,quote_listings});
+ const feed:PricingStatus={...base,fallback:{provider:'skinport',lastSuccessAt:'2026-12-21T10:20:00Z',quoteCount:24987,fresh:true}};
+ const n=priceNotice(feed,()=> '10:20');
+ assert.match(n.text,/Skinport listing median when CSFloat has too few listings/);
+ assert.equal(n.operator,'Skinport fallback: 24,987 items · updated 10:20');
+ assert.doesNotMatch(playerText(n),NO_KEYS);
+ // A stale fallback is not promised to players; the operator sees why.
+ const stale=priceNotice({...feed,fallback:{...feed.fallback!,fresh:false}},()=> '10:20');
+ assert.doesNotMatch(stale.text,/Skinport/);
+ assert.match(stale.operator!,/out of date, not used/);
+ assert.equal(fallbackText({...feed,fallback:{provider:'skinport',lastSuccessAt:null,quoteCount:null,fresh:false}}),'Skinport fallback: not loaded yet');
+ assert.equal(fallbackText(base),null);
+ assert.match(coverageNotice(priceCoverage([item('AK-47 | A','thin',0,1)]),false)!.text,/no Skinport price/);
 });

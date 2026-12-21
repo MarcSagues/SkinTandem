@@ -4,7 +4,7 @@ Base `http://127.0.0.1:4000/api/v1`. For authenticated calls use the HttpOnly ap
 
 | Method and path | Purpose |
 |---|---|
-| GET /health/live, /health/ready | API/database health, no live Steam capability |
+| GET /health/live, /health/ready | Liveness returns the configured authentication mode (`local-demo` or `steam`). Readiness checks database migrations. Neither verifies Steam offers. |
 | GET /auth/capabilities | Reports authentication mode and Steam sign-in capability |
 | POST /auth/steam/start | Demo: 503. Configured Steam mode: browser-bound OpenID challenge and official Steam login redirect |
 | GET /auth/steam/callback | Demo: 503. Steam mode: verify signed assertion and challenge, then issue session; cannot accept client-supplied identity |

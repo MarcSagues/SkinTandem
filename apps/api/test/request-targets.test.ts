@@ -26,7 +26,7 @@ test('matches are per trader: the best distinct set covering every wanted skin; 
     const market = new MarketplaceService(db);
     const dto = (tolerance: number, extra: string) => RequestInput.parse({ target: { kind: 'skin', title: 'M9 Bayonet | Doppler' }, phase: 'Phase 2', offeredAssetIds: ['a-knife'], tolerance, alsoWant: [{ title: extra }] });
     // Bob lists both wanted skins: €1,130 + €1,188 = €2,318 for Alice's €1,214 → complete but outside 10 %.
-    const r = await market.createRequest('alice', dto(10, 'Sport Gloves | Vice'));
+    const r = await market.createRequest('alice', dto(10, 'Sport Gloves | Vice')) as unknown as { id: string };
     let m = await market.matches('alice', r.id) as { bundles: { ownerId: string; items: { id: string }[]; complete: boolean; valueMinor: number }[]; nearBundles: { ownerId: string; complete: boolean; covered: number }[] };
     assert.deepEqual(m.bundles, []);
     assert.deepEqual(m.nearBundles.map(b => [b.ownerId, b.complete]), [['bob', true]]);
@@ -42,11 +42,11 @@ test('matches are per trader: the best distinct set covering every wanted skin; 
     const mine = await market.requests('alice') as { id: string; also_want: { title: string }[] }[];
     assert.deepEqual(mine.find(x => x.id === r.id)!.also_want.map(x => x.title), ['Butterfly Knife | Doppler']);
     await market.editRequest('alice', r.id, dto(100, 'Sport Gloves | Vice'));
-    const seen = (await market.community('bob') as { id: string; canFulfill: boolean; fulfillAssetIds: string[]; fulfilledCount: number; wantedCount: number }[]).find(x => x.id === r.id)!;
+    const seen = (await market.community('bob') as unknown as { id: string; canFulfill: boolean; fulfillAssetIds: string[]; fulfilledCount: number; wantedCount: number }[]).find(x => x.id === r.id)!;
     assert.equal(seen.canFulfill, true);
     assert.deepEqual([...seen.fulfillAssetIds].sort(), ['b-gloves', 'b-knife']);
     assert.deepEqual([seen.fulfilledCount, seen.wantedCount], [2, 2]);
-    const charlie = (await market.community('charlie') as typeof seen[]).find(x => x.id === r.id)!;
+    const charlie = (await market.community('charlie') as unknown as typeof seen[]).find(x => x.id === r.id)!;
     assert.deepEqual([charlie.canFulfill, charlie.fulfilledCount], [false, 0]);
   } finally { await db.close(); }
 });

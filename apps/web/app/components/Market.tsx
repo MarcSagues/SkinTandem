@@ -193,9 +193,12 @@ function CategoryPanel({name,weapons,weapon,onWeapon,skins,skin,onSkin,loading}:
  // Marc (2026-12-21): the mouse wheel also moves the strip sideways; the arrows show only when there is more to see.
  useEffect(()=>{const el=strip.current;if(!el)return;
   const update=()=>setEdges({start:el.scrollLeft<=2,end:el.scrollLeft+el.clientWidth>=el.scrollWidth-2});
+  // S10-W: vertical wheel → horizontal scroll (line/page wheel modes converted to pixels). While the strip can
+  // still move, the page does not scroll; at either end the wheel goes back to scrolling the page.
   const wheel=(e:WheelEvent)=>{if(el.scrollWidth<=el.clientWidth||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
-   const atStart=el.scrollLeft<=0&&e.deltaY<0,atEnd=el.scrollLeft+el.clientWidth>=el.scrollWidth&&e.deltaY>0;
-   if(atStart||atEnd)return;e.preventDefault();el.scrollLeft+=e.deltaY};
+   const dy=e.deltaY*(e.deltaMode===1?40:e.deltaMode===2?el.clientWidth:1);
+   const atStart=el.scrollLeft<=1&&dy<0,atEnd=el.scrollLeft+el.clientWidth>=el.scrollWidth-1&&dy>0;
+   if(atStart||atEnd)return;e.preventDefault();el.scrollLeft+=dy*1.5};
   update();el.addEventListener('scroll',update,{passive:true});el.addEventListener('wheel',wheel,{passive:false});window.addEventListener('resize',update);
   return()=>{el.removeEventListener('scroll',update);el.removeEventListener('wheel',wheel);window.removeEventListener('resize',update)}},[skins.length]);
  const wearOrder=['FN','MW','FT','WW','BS'];

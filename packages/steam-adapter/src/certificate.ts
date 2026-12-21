@@ -19,13 +19,15 @@ type Field={wire:number;value:number|Uint8Array};
 function fields(bytes:Uint8Array):Map<number,Field[]>|null{
  const out=new Map<number,Field[]>();let i=0;
  const varint=():number|null=>{
-  let result=0,scale=1;
+  // Read the complete uint64. Unknown fields (e.g. item ids) may exceed JS safe
+  // integers. Keep them out of numeric comparisons without truncating high bits.
+  let value=0n;
   for(let n=0;n<10;n++){
    if(i>=bytes.length)return null;
    const b=bytes[i++]!;
-   if(scale<2**53)result+=(b&0x7f)*scale;
-   if(b<0x80)return result;
-   scale*=128;
+   if(n===9&&b>1)return null;
+   value|=BigInt(b&127)<<BigInt(7*n);
+   if(b<128)return value>BigInt(Number.MAX_SAFE_INTEGER)?Infinity:Number(value);
   }
   return null;
  };
@@ -63,6 +65,7 @@ function decoration(bytes:Uint8Array):CertificateDecoration|null{
  const map=fields(bytes);if(!map)return null;
  const slot=uint(map,1,63),id=uint(map,2,4294967295),wear=real(map,3),offsetX=real(map,7),offsetY=real(map,8),rotation=real(map,5),pattern=uint(map,10,4294967295);
  if(slot===undefined||id===undefined||id===null||wear===undefined||offsetX===undefined||offsetY===undefined||rotation===undefined||pattern===undefined)return null;
+ if(wear!==null&&(wear<0||wear>1))return null;
  return {slot:slot??0,id,wear,offsetX,offsetY,rotation,pattern};
 }
 export function decodeCertificate(hex:unknown):Certificate|null{

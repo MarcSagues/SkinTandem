@@ -76,3 +76,4 @@ body>.main{flex:1 0 auto;width:100%}
 .navcount.on-icon{position:absolute;top:4px;left:calc(50% + 6px)}.mobile-nav button{position:relative}
 /* The magnifier covered part of the skin on every card. */
 @media(hover:hover){.item .st-preview{opacity:0;transition:opacity .12s}.item:hover .st-preview,.item:focus-within .st-preview,.st-preview:focus-visible{opacity:1}}
+.empty-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}

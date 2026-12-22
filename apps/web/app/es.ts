@@ -1152,4 +1152,13 @@ export const ES:Record<string,string>={
  "Offer closed: the other trader is no longer available":"Oferta cerrada: la otra persona ya no está disponible",
  "You have reached the limit of blocked traders":"Has llegado al límite de usuarios bloqueados",
  "trader unavailable":"usuario no disponible",
+ "Your skins will be here":"Aquí estarán tus skins",
+ "Add your Steam Trade URL first. Then your tradable skins come from Steam by themselves.":"Pon antes tu Trade URL de Steam. Después, tus skins intercambiables llegan solas.",
+ "Only tradable CS2 items from your public Steam inventory are shown. Items in trade hold appear when Steam releases them.":"Solo salen los objetos de CS2 intercambiables de tu inventario público de Steam. Los retenidos aparecerán cuando Steam los libere.",
+ "One step left: bring your skins from Steam.":"Solo falta un paso: trae tus skins de Steam.",
+ "With them you can make offers and list what you want to trade.":"Con ellas puedes hacer ofertas y publicar lo que quieras cambiar.",
+ "Bring my skins":"Traer mis skins",
+ "No skins listed yet":"Aún no hay skins publicadas",
+ "Be the first: list yours, or say what you are looking for and traders who have it can write to you.":"Sé el primero: publica las tuyas o di qué buscas, y quien lo tenga podrá hacerte una oferta.",
+ "List my skins":"Publicar mis skins",
 };

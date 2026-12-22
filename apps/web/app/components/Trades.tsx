@@ -7,7 +7,7 @@ import {balance,estimateText} from '../trade-view';
 import {tradeProgress} from '../trade-progress';
 import {type Item,steamImage,imageFor,rarityStyle} from './Market';
 import './trade-progress.css';
-import {EmptySwap} from './LookingFor';
+import {EmptySwap} from './Swap';
 import './trades-list.css';
 /** S06-F: pictures of what changes hands (up to four), then how many more. */
 function Side({label,items,count,value}:{label:string;items:TradePreview[];count:number;value:string}){

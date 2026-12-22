@@ -1,4 +1,5 @@
-import { Controller, Get, Post, HttpCode, Patch, Delete, Body, Param, Query, Inject } from '@nestjs/common';
+import { Controller, Get, Post, HttpCode, Patch, Delete, Body, Param, Query, Inject, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { inventoryLookup } from './inventory-lookup.ts';
 import { ApiTags, ApiCookieAuth } from '@nestjs/swagger';
 import { z } from 'zod';
@@ -37,6 +38,8 @@ export class ApiController {
  @Get('me/inventory') async inventory(@Actor() actor:string){return this.svc.inventory(await this.svc.actor(actor))}
  @Get('traders/:id') async trader(@Actor() actor:string,@Param('id')id:string){await this.svc.actor(actor);return this.svc.traderProfile(parse(Id,id))}
  @Get('traders/:id/inventory') async traderInventory(@Actor() actor:string,@Param('id')id:string,@Query('tradeId')tradeId?:string){return this.svc.traderInventory(await this.svc.actor(actor),parse(Id,id),tradeId===undefined?undefined:parse(Id,tradeId))}
+ /** S06-J: what a visitor sees before signing in: a few listed skins, never who has them. */
+ @Anonymous() @Get('public/listings') publicListings(@Res({passthrough:true})res:Response){res.setHeader('Cache-Control','public, max-age=60');return this.svc.publicListings()}
  @Get('catalog') async catalog(@Actor()actor:string,@Query('q')q?:string){await this.svc.actor(actor);return this.svc.catalog(q?parse(z.string().max(100),q):'')}
  @Get('market') async marketPage(@Actor() actor:string,@Query()query:Record<string,unknown>){return this.svc.marketPage(await this.svc.actor(actor),parse(MarketQuery,query))}
  @Get('listings') async market(@Actor() actor:string,@Query('category')cat?:string,@Query('q')q?:string,@Query('acceptsOwn')own?:string){return this.svc.market(await this.svc.actor(actor),cat?parse(Category,cat):undefined,q,own==='true')}

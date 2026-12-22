@@ -15,7 +15,7 @@ export default function Spanish(){return <>
  <h2>Qué ven los demás</h2>
  <p>Los traders que han entrado pueden ver tu nombre y avatar de Steam, un enlace a tu perfil de Steam, tus anuncios y búsquedas, y las skins intercambiables de tu inventario público cuando lo has sincronizado. Tu Trade URL solo se enseña a quien debe enviarte una oferta acordada. El chat lo ven los dos traders y, si se denuncia, los moderadores.</p>
  <h2>Cookies y datos en tu navegador</h2>
- <p>Una cookie de sesión imprescindible (8 horas) y, mientras entras, otra que protege el acceso (10 minutos). Tu tema de color y tu idioma se guardan en tu navegador. Nada más, por eso no hay aviso de cookies.</p>
+ <p>Una cookie de sesión imprescindible (30 días) y, mientras entras, otra que protege el acceso (10 minutos). Tu tema de color y tu idioma se guardan en tu navegador. Nada más, por eso no hay aviso de cookies.</p>
  <h2>Servicios que intervienen</h2>
  <p>Steam confirma tu acceso y sirve perfiles, inventarios e imágenes; al cargar una imagen, la red de imágenes de Steam recibe tu dirección IP. Los precios de referencia vienen de CSFloat y Skinport, que reciben nombres de objetos y nunca nada sobre ti. Si el titular activa los detalles de fase, los códigos de inspección públicos de tus objetos se envían al proveedor que los descifra cuando tú lo pides. El servidor lo aloja un proveedor por cuenta del titular.</p>
  <h2>La extensión del navegador</h2>

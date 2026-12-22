@@ -149,6 +149,13 @@ export class AuthController {
   return {...identity,mode:this.settings.mode==='steam'?'steam':'local-demo'};
  }
 
+ @Post('logout-all')
+ @HttpCode(200)
+ async logoutAll(@Actor()actor:string,@Res({passthrough:true})res:Response){
+  await this.sessions.revokeAll(actor);res.clearCookie(SESSION_COOKIE,sessionCookieOptions(this.settings));
+  return {signedOut:true};
+ }
+
  @Post('logout')
  @HttpCode(200)
  async logout(@Req()req:Request,@Res({passthrough:true})res:Response){

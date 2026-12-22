@@ -3,6 +3,10 @@
 import LanguagePicker from './LanguagePicker';
 import {tr} from '../i18n';
 import {nameOf} from '../api-types';
+import {useEffect,useState} from 'react';
+import {requestJson} from '../http';
+import {money} from './Market';
+import {Pic,type Picture} from './Swap';
 import SiteFooter from './SiteFooter';
 
 export type LoginCapabilities={mode:'local-demo'|'steam';demoSignIn:boolean;steamSignIn:{available:boolean;reason:string;startPath?:string}};
@@ -10,7 +14,7 @@ const STEPS=[[tr('Find a trader'),tr('List your skins or say what you want. Matc
  [tr('Agree the exact items'),tr('Offer, counter and chat until you both accept the same items, with reference prices on both sides.')],
  [tr('Swap on Steam'),tr('Send the offer from your own Steam account. SkinTandem never holds skins or money.')]] as const;
 
-export default function SignIn({capabilities,error,busy,demoAccounts,steamHref,onDemo,onRetry}:{capabilities:LoginCapabilities|null|undefined;error:string;busy:boolean;demoAccounts:readonly string[];steamHref:string|null;onDemo:(actor:string)=>void;onRetry:()=>void}){
+export default function SignIn({capabilities,error,busy,demoAccounts,steamHref,onDemo,onRetry,onSteam,listingsUrl}:{onSteam:()=>void;listingsUrl:string;capabilities:LoginCapabilities|null|undefined;error:string;busy:boolean;demoAccounts:readonly string[];steamHref:string|null;onDemo:(actor:string)=>void;onRetry:()=>void}){
  const demo=capabilities?.demoSignIn===true;
  return <><header className="topbar"><span className="brand"><span className="brandmark"><i/><i/></span><span className="wordmark">SKIN<em>TANDEM</em></span></span><div className="topright"><LanguagePicker/></div></header>
   <main className="main landing">
@@ -23,9 +27,19 @@ export default function SignIn({capabilities,error,busy,demoAccounts,steamHref,o
     {capabilities===undefined?<p className="muted" role="status">{tr('Connecting…')}</p>
      :capabilities===null?<><p className="muted">{tr('SkinTandem is not answering right now.')}</p><button className="btn outline full" onClick={onRetry}>{tr('Try again')}</button></>
      :<>{demo&&<><p className="muted">{tr('Local demo with fictional accounts and items.')}</p><div className="auth-accounts">{demoAccounts.map(actor=><button key={actor} className="btn outline auth-account" disabled={busy} onClick={()=>onDemo(actor)}><span className="avatar" aria-hidden="true">{nameOf(actor).slice(0,2).toUpperCase()}</span><strong>{nameOf(actor)}</strong><span>›</span></button>)}</div></>}
-      {steamHref&&<><a className="btn primary full" href={steamHref}>{tr('Sign in with Steam')}</a>
+      {steamHref&&<><a className="btn primary full" href={steamHref} onClick={onSteam}>{tr('Sign in with Steam')}</a>
        <ul className="landing-trust"><li>{tr('You sign in on Steam\'s own page. We never see your password or Steam Guard codes.')}</li><li>{tr('We only receive your SteamID and your public Steam name and avatar.')}</li><li>{tr('Check that the address starts with')}{' '}<span className="mono">{tr('https://steamcommunity.com')}</span>.</li></ul>
        <p className="small muted">{tr('By signing in you accept the')}{' '}<a href="/terms">{tr('Terms')}</a> {' '}{tr('and the')}{' '}<a href="/privacy">{tr('Privacy policy')}</a>.</p></>}</>}
    </section>
-  </main><SiteFooter/></>;
+  </main><MarketNow url={listingsUrl}/><SiteFooter/></>;
+}
+
+type PublicListing=Picture&{wear:string|null;price_minor:number};
+/** S06-J: a visitor sees real skins before signing in. No trader names: those are only for members. */
+function MarketNow({url}:{url:string}){
+ const [data,setData]=useState<{total:number;items:PublicListing[]}|null>(null);
+ useEffect(()=>{let live=true;void requestJson(url).then(r=>{if(live&&r.ok)setData(r.data as unknown as {total:number;items:PublicListing[]})}).catch(()=>{});return()=>{live=false}},[url]);
+ if(!data||data.items.length<4)return null;
+ return <section className="landing-now main" aria-labelledby="now-title"><h2 id="now-title">{tr('On the Market now')}</h2><p>{tr('{0} skins waiting for an offer. Sign in to see who has them and what they accept.',data.total)}</p>
+  <ul>{data.items.map((x,i)=><li key={i}><Pic size="lg" item={x}/><strong title={x.title}>{x.title}</strong><small>{[x.wear,x.phase].filter(Boolean).join(' · ')||'\u00a0'}</small><b>{money(x.price_minor)}</b></li>)}</ul></section>;
 }

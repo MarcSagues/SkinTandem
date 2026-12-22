@@ -58,6 +58,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     pg = open_from_site(ctx, 'https://steamcommunity.com/tradeoffer/new/?partner=1&token=x3' + frag(['1000001', '1000003'], ['2000002']))
     check(pg.locator('#skintandem-helper').count() == 1, 'panel shown when opened from SkinTandem')
     check(pg.evaluate('g_moves.length') == 0, 'nothing selected before the click')
+    check(not pg.locator('#skintandem-helper .report').is_visible(), 'no report button before an offer exists')
     pg.locator('#skintandem-helper').get_by_role('button', name='Select agreed items').click()
     pg.wait_for_function('g_moves.length === 3', timeout=10000)
     check(sorted(pg.evaluate('g_moves')) == ['item730_2_1000001', 'item730_2_1000003', 'item730_2_2000002'], 'exactly the agreed items moved')

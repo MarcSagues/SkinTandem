@@ -17,6 +17,9 @@ export function buildExtension(origin) {
   if (!list.test(files['core.js'])) throw new Error('core.js: ALLOWED_ORIGINS not found');
   files['core.js'] = files['core.js'].replace(list, `var ALLOWED_ORIGINS = ['${origin}'];`);
   const manifest = JSON.parse(readFileSync(new URL('manifest.json', src), 'utf8'));
+  // Chrome Web Store limits: it refuses the upload above these lengths.
+  if (manifest.description.length > 132) throw new Error(`manifest.json: description has ${manifest.description.length} characters, the store allows 132`);
+  if (manifest.name.length > 75) throw new Error(`manifest.json: name has ${manifest.name.length} characters, the store allows 75`);
   const site = manifest.content_scripts.filter(c => c.js.includes('web.js'));
   if (site.length !== 1) throw new Error('manifest.json: expected one content script for the site');
   site[0].matches = [origin + '/*'];

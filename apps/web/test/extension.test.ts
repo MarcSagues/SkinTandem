@@ -25,3 +25,9 @@ test('the site and the extension speak the same fragment format', async () => {
  const f=handoffFragment({code:'ST-ABCD1234',give:[{assetId:'1000001',title:'é'}],receive:[{assetId:'2000001',title:'x'}]},'t-1','http://localhost:3000');
  assert.deepEqual(JSON.parse(JSON.stringify(core.parseHandoff(f))),{v:1,trade:'t-1',code:'ST-ABCD1234',origin:'http://localhost:3000',give:['1000001'],receive:['2000001']});
 });
+
+test('S23-F: the extension is only offered where browsers have extensions',async()=>{
+ const {canHaveExtension}=await import('../app/extension');
+ assert.equal(canHaveExtension('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36'),true);
+ for(const agent of ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148 Safari/604.1 SkinTandemApp/1.0.0','Mozilla/5.0 (Linux; Android 15) Chrome/140.0 Mobile Safari/537.36'])assert.equal(canHaveExtension(agent),false);
+});

@@ -1,0 +1,6 @@
+// Everything that changes between projects lives here. The TestFlight workflow overrides these from the
+// repository variables, so nobody needs to edit the Xcode project.
+SKINTANDEM_HOST = skintandem.invalid
+PRODUCT_BUNDLE_IDENTIFIER = com.skintandem.app
+MARKETING_VERSION = 1.0.0
+CURRENT_PROJECT_VERSION = 1

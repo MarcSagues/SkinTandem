@@ -1,0 +1,60 @@
+name: iOS app check
+# Builds the iPhone app and opens it in the simulator against the fictional demo. No signing, no secrets, nothing reaches Steam.
+on:
+  pull_request:
+    paths: ['apps/ios/**', '.github/workflows/ios-check.yml']
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Select Xcode 26
+        run: bash scripts/ios/select-xcode.sh
+      - name: Build
+        run: |
+          xcodebuild build -project apps/ios/SkinTandem.xcodeproj -scheme SkinTandem -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO | tail -40
+          test -f "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/SkinTandem.app/PrivacyInfo.xcprivacy"
+          test -d "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/SkinTandem.app/es.lproj"
+      - name: Release archive without signing
+        run: |
+          xcodebuild archive -project apps/ios/SkinTandem.xcodeproj -scheme SkinTandem -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO SKINTANDEM_HOST=example.com CURRENT_PROJECT_VERSION=7 | tail -15
+          plist="$RUNNER_TEMP/app.xcarchive/Products/Applications/SkinTandem.app/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :SkinTandemHost' "$plist")" = example.com
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")" = 7
+          /usr/libexec/PlistBuddy -c Print "$plist"
+      - name: Open it in the simulator
+        run: |
+          pnpm install --frozen-lockfile
+          PGLITE_PATH=memory:// pnpm dev:api > api.log 2>&1 &
+          pnpm dev:web > web.log 2>&1 &
+          curl --retry 60 --retry-connrefused --retry-delay 2 -fsS http://localhost:4000/api/v1/health/ready
+          curl --retry 60 --retry-connrefused --retry-delay 2 -fsS http://localhost:3000/ > /dev/null
+          device=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d,reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$device" && xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/SkinTandem.app"
+          app=com.skintandem.app; mkdir -p shots
+          open_app() { xcrun simctl terminate "$device" $app 2>/dev/null || true; SIMCTL_CHILD_SKINTANDEM_URL="$1" xcrun simctl launch "$device" $app -AppleLanguages "($2)" -AppleLocale "$2"; sleep "$3"; xcrun simctl io "$device" screenshot "shots/$4.png"; }
+          open_app http://localhost:3000 es 30 home
+          open_app http://localhost:3999 es 8 offline
+          # Still running: launching twice must not leave a crash behind.
+          xcrun simctl spawn "$device" launchctl list | grep -q "$app"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-screenshots
+          path: shots
+          retention-days: 7

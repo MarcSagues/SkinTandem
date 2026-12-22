@@ -2,6 +2,7 @@
 // S10-L: the account menu behind the user button (Marc, 2026-12-21). Replaces the "Signed in with Steam · Refresh ·
 // Sign out" strip. Keyboard: Enter/Space/ArrowDown opens, arrows move, Escape closes and returns focus.
 import {tr} from '../i18n';
+import {canHaveExtension} from '../extension';
 import Avatar from './Avatar';
 import {useEffect,useRef,useState,type KeyboardEvent} from 'react';
 import './user-menu.css';
@@ -9,7 +10,7 @@ import './user-menu.css';
 export type UserMenuAction='profile'|'inventory'|'trades'|'requests'|'settings'|'extension'|'refresh'|'signout';
 export const USER_MENU:{id:UserMenuAction;label:string;separated?:boolean}[]=[
  {id:'profile',label:tr('My profile')},{id:'inventory',label:tr('Inventory')},{id:'trades',label:tr('My trades')},{id:'requests',label:tr('My requests')},
- {id:'settings',label:tr('Settings')},{id:'extension',label:tr('Browser extension')},{id:'refresh',label:tr('Refresh data'),separated:true},{id:'signout',label:tr('Sign out')}];
+ {id:'settings',label:tr('Settings')},...(canHaveExtension()?[{id:'extension' as const,label:tr('Browser extension')}]:[]),{id:'refresh',label:tr('Refresh data'),separated:true},{id:'signout',label:tr('Sign out')}];
 
 export default function UserMenu({name,avatar,signedInWith,busy,onAction}:{name:string;avatar?:string|null;signedInWith:string;busy?:boolean;onAction:(a:UserMenuAction)=>void}){
  const [open,setOpen]=useState(false);

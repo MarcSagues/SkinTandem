@@ -77,3 +77,6 @@ body>.main{flex:1 0 auto;width:100%}
 /* The magnifier covered part of the skin on every card. */
 @media(hover:hover){.item .st-preview{opacity:0;transition:opacity .12s}.item:hover .st-preview,.item:focus-within .st-preview,.st-preview:focus-visible{opacity:1}}
 .empty-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+/* S06-L: phones. The four inventory tabs get their own row; the request form opens below the fixed header. */
+@media(max-width:700px){.inventory-page .inventory-toolbar{flex-wrap:wrap}.inventory-page .inventory-toolbar .segment{flex:1 1 100%;order:3;overflow-x:auto}.inventory-page .inventory-toolbar .segment button{flex:1 0 auto;padding-inline:6px}.inventory-page .inventory-toolbar .sort{flex:1;max-width:none}}
+.lf-composer{scroll-margin-top:76px}

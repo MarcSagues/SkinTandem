@@ -2,7 +2,7 @@ import {Operator} from '../components/LegalPage';
 export default function Spanish(){return <>
  <Operator lang="es"/>
  <h2>Qué guardamos y para qué</h2>
- <div className="legal-table"><table><thead><tr><th>Datos</th><th>Para qué</th><th>Cuánto tiempo</th></tr></thead><tbody>
+ <div className="legal-table" tabIndex={0} role="group"><table><thead><tr><th>Datos</th><th>Para qué</th><th>Cuánto tiempo</th></tr></thead><tbody>
   <tr><td>Tu SteamID público, confirmado por Steam cuando entras</td><td>Saber que la cuenta es tuya y enlazar tu perfil de Steam</td><td>Hasta que borres tu cuenta</td></tr>
   <tr><td>Tu nombre y avatar públicos de Steam, leídos de tu perfil como máximo una vez al día cuando usas la web</td><td>Que otros traders te reconozcan</td><td>Hasta que borres tu cuenta</td></tr>
   <tr><td>Tu Trade URL de Steam. Su código privado se guarda cifrado</td><td>Que quien te envía una oferta acordada pueda hacerlo</td><td>Hasta que la quites o borres tu cuenta</td></tr>

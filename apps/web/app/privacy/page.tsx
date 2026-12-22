@@ -7,7 +7,7 @@ export default async function Page(props:LegalProps){
  return <LegalPage title="Privacy" lang="en" path="/privacy">
  <Operator lang="en"/>
  <h2>What we store and why</h2>
- <div className="legal-table"><table><thead><tr><th>Data</th><th>Why</th><th>How long</th></tr></thead><tbody>
+ <div className="legal-table" tabIndex={0} role="group"><table><thead><tr><th>Data</th><th>Why</th><th>How long</th></tr></thead><tbody>
   <tr><td>Your public SteamID, confirmed by Steam when you sign in</td><td>To know the account is yours and link your Steam profile</td><td>Until you delete your account</td></tr>
   <tr><td>Your public Steam name and avatar, read from your Steam profile at most once a day when you use the site</td><td>So other traders recognise you</td><td>Until you delete your account</td></tr>
   <tr><td>Your Steam Trade URL. Its private token is stored encrypted</td><td>So the trader who sends you an agreed offer can do it</td><td>Until you remove it or delete your account</td></tr>

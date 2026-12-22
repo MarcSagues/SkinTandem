@@ -35,3 +35,5 @@ export const isSkinCategory=(id:string|null|undefined)=>ITEM_CATEGORIES.some(c=>
 /** S10-R (Marc): the top bar always shows every category, whatever the search or filters, in this order. */
 export const TOP_BAR:readonly ItemCategory[]=['rifle','sniper','pistol','smg','shotgun','machinegun','knife','glove','agent','container','sticker','charm','patch','collectible','musickit','graffiti','equipment','tool','other'];
 export const topBarCategories=()=>TOP_BAR.map(id=>ITEM_CATEGORIES.find(c=>c.id===id)!);
+/** S06-I: «any knife». Gloves come in pairs in Spanish, so they have their own sentence. */
+export const anyCategory=(id:string|null|undefined)=>id==='glove'?tr('Any glove'):tr('Any {0}',categorySingular(id));

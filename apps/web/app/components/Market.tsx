@@ -3,7 +3,7 @@
 import {tr,moneyLocale,moneyRound} from '../i18n';
 import Avatar from './Avatar';
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
-import {ITEM_CATEGORIES,categorySingular,railCategories,isSkinCategory,topBarCategories} from '../categories';
+import {ITEM_CATEGORIES,anyCategory,railCategories,isSkinCategory,topBarCategories} from '../categories';
 import {askingPrice,minimumOffer} from '../listing-terms';
 import {cardFacts} from '../card-facts';
 import {stickerLabel,estimateTooltip,formatItemFloat,metadataTooltip,safeInspectLink,type ItemDetails,type Api} from '../api-types';
@@ -55,7 +55,7 @@ export function imageFor(item:Item):string|null{
 }
 export function wantsText(item:Item):string {
  switch(item.wanted_kind){
-  case 'category':return tr('Any {0}',categorySingular(item.wanted_category));
+  case 'category':return anyCategory(item.wanted_category);
   case 'item':return item.wanted_title??tr('Specific skin');
   case 'range':return item.wanted_min_minor!=null&&item.wanted_max_minor!=null?`${money(item.wanted_min_minor)}–${money(item.wanted_max_minor)}`:tr('Value range');
   default:return tr('Open to offers');

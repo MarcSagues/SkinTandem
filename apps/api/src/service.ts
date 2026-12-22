@@ -208,10 +208,21 @@ export class MarketplaceService {
   const [request]=await q.query('INSERT INTO requests(id,owner_id,target_kind,target_category,target_title,wear,phase,max_float,tolerance) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *',[id,actor,t.kind,t.kind==='category'?t.category:null,t.kind==='skin'?t.title:null,dto.wear,dto.phase,dto.maxFloat,dto.tolerance]);
   for(const a of dto.offeredAssetIds)await q.query('INSERT INTO request_assets(request_id,asset_id) VALUES($1,$2)',[id,a]);await saveAlsoWant(q,id,dto.alsoWant??[]);return {...request,offeredAssetIds:dto.offeredAssetIds,also_want:dto.alsoWant??[]};
  })}
- async requests(actor:string){return this.db.query('SELECT r.*, ARRAY(SELECT asset_id FROM request_assets WHERE request_id=r.id ORDER BY asset_id) AS offered_asset_ids,'+ALSO_WANT+' FROM requests r WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 100',[actor])}
+ /** S06-I: the picture and rarity of each wanted skin, from any synced copy of it (the phase's own picture when known). */
+ private async withPictures<T extends Row>(rows:T[]):Promise<T[]>{
+  const also=(r:T)=>(Array.isArray(r.also_want)?r.also_want:[]) as {title:string;phase:string|null}[];
+  const titles=[...new Set(rows.flatMap(r=>[r.target_title,...also(r).map(x=>x.title)]).filter(Boolean).map(t=>String(t).toLowerCase()))];
+  if(!titles.length)return rows;
+  const found=await this.db.query<{title:string;phase:string;icon:string;rarity:string|null}>(`SELECT lower(title) AS title,COALESCE(phase,'') AS phase,min(icon_path) AS icon,min(rarity_color) AS rarity FROM inventory_items WHERE lower(title)=ANY($1::text[]) AND icon_path IS NOT NULL GROUP BY 1,2`,[titles]);
+  // A known phase without its own picture stays without one: another phase's picture would mislead.
+  const art=(title:unknown,phase:unknown)=>{const same=found.filter(x=>x.title===String(title).toLowerCase()),own=same.find(x=>x.phase===(phase??''))??(phase?undefined:same[0]);return {icon_path:own?.icon??null,rarity_color:(own??same[0])?.rarity??null}};
+  return rows.map(r=>({...r,...(r.target_title?{target_icon:art(r.target_title,r.phase).icon_path,target_rarity:art(r.target_title,r.phase).rarity_color}:{}),also_want:also(r).map(x=>({...x,...art(x.title,x.phase)}))}));
+ }
+ async deleteRequest(actor:string,id:string){const [row]=await this.db.query('DELETE FROM requests WHERE id=$1 AND owner_id=$2 RETURNING id',[id,actor]);if(!row)fail(404,'NOT_FOUND','Request not found');return {id,deleted:true}}
+ async requests(actor:string){return this.withPictures(await this.db.query('SELECT r.*, ARRAY(SELECT asset_id FROM request_assets WHERE request_id=r.id ORDER BY asset_id) AS offered_asset_ids,'+ALSO_WANT+' FROM requests r WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 100',[actor]))}
  async community(actor:string){
   const mine=await this.db.query<Asset>(`SELECT i.* FROM valued_inventory_items i WHERE owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id)`,[actor]);
-  const requests=await this.db.query(`SELECT r.*,u.display_name AS owner_name,u.avatar_hash AS owner_avatar,(SELECT count(*)::int FROM request_assets a WHERE a.request_id=r.id) AS offered_count,${ALSO_WANT} FROM requests r JOIN users u ON u.id=r.owner_id WHERE r.active AND r.owner_id<>$1 AND NOT ${RESTRICTED_NOW('r.owner_id')} ORDER BY r.created_at DESC LIMIT 100`,[actor]);
+  const requests=await this.withPictures(await this.db.query(`SELECT r.*,u.display_name AS owner_name,u.avatar_hash AS owner_avatar,(SELECT count(*)::int FROM request_assets a WHERE a.request_id=r.id) AS offered_count,${ALSO_WANT} FROM requests r JOIN users u ON u.id=r.owner_id WHERE r.active AND r.owner_id<>$1 AND NOT ${RESTRICTED_NOW('r.owner_id')} ORDER BY r.created_at DESC LIMIT 100`,[actor]));
   // One query for every request's items (it was one per request).
   const offers=requests.length?await this.db.query<Asset&{request_id:string}>(`SELECT i.*,a.request_id FROM request_assets a JOIN requests r ON r.id=a.request_id JOIN valued_inventory_items i ON i.id=a.asset_id AND i.owner_id=r.owner_id WHERE a.request_id=ANY($1::text[]) AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id)`,[requests.map(r=>r.id)]):[];
   const byRequest=new Map<string,Asset[]>();for(const {request_id,...x} of offers){const list=byRequest.get(request_id);if(list)list.push(x as Asset);else byRequest.set(request_id,[x as Asset])}

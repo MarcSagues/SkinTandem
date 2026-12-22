@@ -47,6 +47,7 @@ export class ApiController {
  @Get('requests') async requests(@Actor()actor:string){return this.svc.requests(await this.svc.actor(actor))}
  @Get('requests/community') async community(@Actor() actor:string){return this.svc.community(await this.svc.actor(actor))}
  @Patch('requests/:id') async editRequest(@Actor() actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.editRequest(await this.svc.actor(actor),parse(Id,id),parse(RequestInput,body))}
+ @Delete('requests/:id') async deleteRequest(@Actor()actor:string,@Param('id')id:string){return this.svc.deleteRequest(await this.svc.actor(actor),parse(Id,id))}
  @Patch('requests/:id/active') async activeRequest(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.setRequestActive(await this.svc.actor(actor),parse(Id,id),parse(z.object({active:z.boolean()}).strict(),body).active)}
  @Get('requests/:id/matches') async matches(@Actor()actor:string,@Param('id')id:string){return this.svc.matches(await this.svc.actor(actor),parse(Id,id))}
  // S14-C: both sides are re-read from Steam (at most once a minute per trader) right before the offer is created.

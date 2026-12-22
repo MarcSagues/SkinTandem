@@ -62,11 +62,10 @@ export default function Profile({id,actor,api,onBack,onOwnInventory,onMakeOffer,
     </div>
     <dl className="profile-facts">{profileFacts(profile).map(f=><div key={f.label}><dt>{f.label}</dt><dd className={f.tone}>{f.value}</dd></div>)}</dl>
    </header>
-   <div className="profile-tabs segment" role="tablist" aria-label={tr('Items')}>
+ {own?<h2 className="profile-listed">{tr('Listed')}{page?` (${page.total})`:''}</h2>:<div className="profile-tabs segment" role="tablist" aria-label={tr('Items')}>
     <button role="tab" aria-selected={view==='listed'} className={view==='listed'?'active':''} onClick={()=>setView('listed')}>{tr('Listed')}{page?` (${page.total})`:''}</button>
-    {own?<button role="tab" aria-selected={false} onClick={onOwnInventory}>{tr('Whole inventory')}</button>
-     :<button role="tab" aria-selected={view==='all'} className={view==='all'?'active':''} onClick={()=>void showAll()}>{tr('All tradable')}</button>}
-   </div>
+    <button role="tab" aria-selected={view==='all'} className={view==='all'?'active':''} onClick={()=>void showAll()}>{tr('All tradable')}</button>
+   </div>}
    {cards.length?<div className="marketgrid profile-grid">{cards.map(l=><MarketCard key={l.listing_id} listing={l} listMode={false} onDetail={()=>{if(own)onOwnInventory();else offer(l.id)}} onOffer={()=>offer(l.id)}/>)}</div>
     :(view==='listed'?!page&&loading:!all&&!err)?<CardSkeleton count={5} label={tr('Loading skins…')}/>
     :<div className="empty compact">{profile.blocked_by_me?tr('You blocked this trader.'):view==='listed'?(own?tr('You have no listings yet.'):tr('{0} has no listings right now.',name)):tr('No tradable items.')}</div>}

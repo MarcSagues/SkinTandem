@@ -52,12 +52,16 @@ const requestMeta=(r:Pick<Request,'wear'|'phase'|'tolerance'|'max_float'>,priced
 type FormState={id?:string;target:Target;wear:Wear|null;maxFloat:string;phase:string|null;tolerance:number;offeredAssetIds:string[];alsoWant:AlsoWant[];icon?:string|null};
 const freshForm=():FormState=>({target:{kind:'any'},wear:null,maxFloat:'1',phase:null,tolerance:10,offeredAssetIds:[],alsoWant:[]});
 const MAX_ALSO_WANT=4;
-/** Catalogue suggestions for a typed skin name: local rows first, then the API's full catalogue (S24-D). */
+/** Catalogue suggestions for a typed skin name: local rows first, then every CS2 item from the API (S24-D, S24-H). */
 function useSkinSuggestions(api:API|undefined,catalog:CatalogItem[],query:string){
  const [remote,setRemote]=useState<CatalogItem[]>([]);
  useEffect(()=>{const q=query.trim();if(!api||q.length<2){setRemote([]);return}let current=true;const t=setTimeout(()=>{api<CatalogItem[]>('/catalog?q='+encodeURIComponent(q.slice(0,100))).then(rows=>{if(current)setRemote(rows)}).catch(()=>{})},250);return()=>{current=false;clearTimeout(t)}},[api,query]);
- const merged=useMemo(()=>{const m=new Map<string,CatalogItem>();for(const x of [...catalog,...remote])m.set(x.title.toLowerCase(),x);return [...m.values()]},[catalog,remote]);
- return skinOptions(merged).filter(x=>fuzzy(query,x.label)).slice(0,12);
+ // S24-H: the API already searched every CS2 item (and knows nicknames), so its answer and order are kept.
+ return useMemo(()=>{
+  const found=new Set(remote.map(x=>x.title.toLowerCase())),local=skinOptions(catalog.filter(x=>!found.has(x.title.toLowerCase()))).filter(x=>fuzzy(query,x.label));
+  const options=remote.flatMap(x=>{const rows=skinOptions([x]),exact=rows.length>1?rows.filter(o=>fuzzy(query,o.label)):rows;return exact.length?exact:rows});
+  return [...options,...local].slice(0,60);
+ },[catalog,remote,query]);
 }
 const WEARS=['FN','MW','FT','WW','BS'] as const;
 /** S24-B/D: the catalogue search shared by the main skin and the extra ones. */

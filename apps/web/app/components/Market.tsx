@@ -194,12 +194,12 @@ export function marketQuery(f:{category:string;query:string;ownOnly:boolean;acce
  const q=p.toString();return '/market'+(q?'?'+q:'');
 }
 /** S10-Q: one row of categories (text and chevron); the open one shows its panel underneath. */
-function CategoryBar({categories,active,openId,onPick,empty}:{empty?:(id:string)=>boolean;categories:{id:string;name:string}[];active:string;openId:string|null;onPick:(id:string)=>void}){
+function CategoryBar({categories,active,openId,onPick}:{categories:{id:string;name:string}[];active:string;openId:string|null;onPick:(id:string)=>void}){
  // S06-M: the bar fades at the edge while there are more categories to scroll to.
  const bar=useRef<HTMLElement|null>(null),[more,setMore]=useState(false);
  useEffect(()=>{const el=bar.current;if(!el)return;const update=()=>setMore(el.scrollLeft+el.clientWidth<el.scrollWidth-4);update();el.addEventListener('scroll',update,{passive:true});window.addEventListener('resize',update);return()=>{el.removeEventListener('scroll',update);window.removeEventListener('resize',update)}},[categories.length]);
- return <nav ref={bar} className={'cat-bar'+(more?' has-more':'')} aria-label={tr('Categories')}>{categories.map(c=><button type="button" key={c.id} aria-pressed={active===c.id} aria-expanded={c.id!=='all'?openId===c.id:undefined}
-  className={'cat-tab'+(empty?.(c.id)?' none':'')+(active===c.id?' active':'')+(openId===c.id?' open':'')} onClick={()=>onPick(c.id)}>{c.name}{c.id!=='all'&&<svg className={'cat-caret'+(openId===c.id?' up':'')} aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>}</button>)}</nav>;
+ return <nav ref={bar} className={'cat-bar'+(more?' has-more':'')} aria-label={tr('Categories')}>{categories.map(c=><button type="button" key={c.id} aria-pressed={active===c.id} aria-expanded={openId===c.id}
+  className={'cat-tab'+(active===c.id?' active':'')+(openId===c.id?' open':'')} onClick={()=>onPick(c.id)}>{c.name}<svg className={'cat-caret'+(openId===c.id?' up':'')} aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>)}</nav>;
 }
 const STEAM_THUMB=(path:string)=>STEAM_ICON.test(path)?`https://community.cloudflare.steamstatic.com/economy/image/${path}/256fx192f`:null;
 /** S10-Q: weapon tabs and a strip of skin cards ("from €X", lowest price per wear on hover); a card filters to that skin. */
@@ -301,7 +301,7 @@ export default function Market({api,reloadKey=0,onMakeOffer,onProfile,onNewReque
   {gone&&<div className="market-gone" role="status"><span>{gone}</span><button className="btn sm" onClick={()=>setGone('')}>{tr('OK')}</button></div>}
   <div className="pagehead market-pagehead"><div><h1>{tr('Market')}</h1><button className="how-link" onClick={()=>setGuide(true)}>{tr('How trading works')}{' '}{icon('arrow')}</button></div><div className="actions market-actions"><button className="btn outline" onClick={onInventory}>{tr('List my skins')}</button><button className="btn primary" onClick={onNewRequest}>{tr('New request')}</button></div><button className="iconbtn mobile-market-menu" aria-label={tr('Market actions')} onClick={()=>setMenu(true)}>{icon('more')}</button></div>
   <div className="cat-wrap" ref={catWrap}>
-  <CategoryBar empty={!active&&page?id=>id!=='all'&&!counts[id]:undefined} categories={[categories[0]!,...topBarCategories()]} active={category} openId={panelOpen?openCat:null} onPick={id=>{if(id==='all'){applyCat('all');setPanelOpen(false);return}
+  <CategoryBar categories={topBarCategories()} active={category} openId={panelOpen?openCat:null} onPick={id=>{
    if(panelOpen&&openCat===id){setPanelOpen(false);return}
    setOpenCat(id);setPanelWeapon(category===id?weapon:null);setPanelPage(null);setPanelOpen(true)}}/>
   {panelOpen&&openCat&&<CategoryPanel name={categories.find(c=>c.id===openCat)?.name??''} weapons={isSkinCategory(openCat)?panelPage?.weapons?.[openCat]:undefined} weapon={panelWeapon}

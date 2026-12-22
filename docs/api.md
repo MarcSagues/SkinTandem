@@ -14,7 +14,7 @@ Base `http://127.0.0.1:4000/api/v1`. For authenticated calls use the HttpOnly ap
 | GET /me, /me/inventory | Demo account and its items; listing_id and wants if actively listed |
 | GET /traders/:id | Public demo profile; listed count/estimate, verified completed trades, unknown Steam identity history null |
 | GET /traders/:id/inventory?tradeId=... | Demo offer picker: publicly listed and unlisted tradable assets; excludes reserved except same authorized room |
-| GET /catalog?q=dopler | Seed-catalog search; title, category, catalog_key, phases and observed wears |
+| GET /catalog?q=dopler | Searches every tradable CS2 item, also those no trader has (`apps/api/data`), up to 80: title, category, catalog_key, icons, phases and wears. Without `q`, items traders have had |
 | GET /listings?category=knife&q=Doppler&acceptsOwn=true | Market filters |
 | GET /listings/:id | One active listing, by its link. `404` once it is gone or the trader is blocked |
 | POST /listings, DELETE /listings/:id | List item / hide listing |

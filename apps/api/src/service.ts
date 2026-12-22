@@ -6,6 +6,7 @@ import { RESTRICTED_NOW, assertCanTrade, activeRestriction } from './restriction
 import { assertTradeReady } from './trading-setup.ts';
 import { createTrade, reviseTrade, acceptTrade, declineTrade, withdrawTrade, linkSteamOffer, supersedeTrade, applySteamObservation, requestUnverifiedClosure, withdrawUnverifiedClosure, confirmUnverifiedClosure, CLOSURE_WAIT_MS, assertParticipant, type SteamObservation, type Trade, type TradeStatus, closeUnverifiedTrade } from '../../../packages/trade-domain/src/index.ts';
 import type { CreateTradeDto, ReviseTradeDto, ListingDto, BulkListingDto, SettingsDto, RequestDto, MarketQueryDto } from '../../../packages/contracts/src/index.ts';
+import { searchCatalog, catalogItem } from './item-catalog.ts';
 import { fuzzyMatches, marketHaystack, weaponOf, specialOf, skinKey } from './market-search.ts';
 
 type Asset=Row & {stickers?:string[]|null;id:string;owner_id:string;title:string;category:string;wear:string;phase:string|null;price_minor:number;tradable:boolean;listed:boolean;float:string|number|null;paint_seed?:number|null;paint_index?:number|null;inspect_link?:string|null;float_source?:string|null;seed_source?:string|null;finish_source?:string|null};
@@ -103,19 +104,21 @@ export class MarketplaceService {
    FROM valued_inventory_items i LEFT JOIN listings l ON l.asset_id=i.id AND l.owner_id=i.owner_id AND l.status='active'
    WHERE i.owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id AND r.trade_id IS DISTINCT FROM $2::text) ORDER BY i.title,i.id`,[id,tradeId??null]);
  }
- async catalog(query=''){
+ /** S24-H: every CS2 item, whether or not a trader here has had it. Without a query, only what traders have. */
+ async catalog(query=''){return searchCatalog(query.slice(0,100),await this.seenItems()).map(({rarity_color,...row})=>({...row,phases:fullPhases(row.title)}))}
+ private async seenItems(){
   // S10-T (Marc): each Doppler phase shows its own picture. Steam's icon differs per phase, so the catalogue keeps one
   // public icon per (skin, phase) seen in any synced inventory; '' is the skin without a phase.
   const rows=await this.db.query<{catalog_key:string;title:string;category:string;wears:string[];icons:Record<string,string>|null}>(`SELECT i.catalog_key,i.title,i.category,array_agg(DISTINCT i.wear ORDER BY i.wear) AS wears,
    (SELECT jsonb_object_agg(x.k,x.icon) FROM (SELECT COALESCE(j.phase,'') AS k,min(j.icon_path) AS icon FROM inventory_items j WHERE j.catalog_key=i.catalog_key AND j.icon_path IS NOT NULL GROUP BY 1) x) AS icons
    FROM inventory_items i GROUP BY i.catalog_key,i.title,i.category ORDER BY i.title LIMIT 5000`);
-  return rows.map(row=>({...row,phases:fullPhases(row.title),score:searchScore(row.title,query.slice(0,100))})).filter(row=>Number.isFinite(row.score)).sort((a,b)=>a.score-b.score||a.title.localeCompare(b.title)).slice(0,50).map(({score,...row})=>row);
+  return rows;
  }
 
  /** S20-B: traders whose listings this person does not see: blocked by them, or who blocked them. */
  private async hiddenFrom(actor?:string){return new Set(actor?(await this.db.query<{id:string}>('SELECT blocked_id AS id FROM user_blocks WHERE blocker_id=$1 UNION SELECT blocker_id FROM user_blocks WHERE blocked_id=$1',[actor])).map(r=>r.id):[])}
  async market(actor?:string,category?:string,q?:string,onlyOwn=false){
-  const titles=q?.trim()? (await this.catalog(q)).map(x=>x.title):null;
+  const titles=q?.trim()? (await this.seenItems()).filter(x=>Number.isFinite(searchScore(x.title,q.slice(0,100)))).map(x=>x.title):null;
   const rows=await this.db.query<Listing>(MARKET_SELECT+` AND ($1::text IS NULL OR i.category=$1) AND ($2::text[] IS NULL OR i.title=ANY($2::text[])) ORDER BY i.price_known DESC,i.price_minor ASC,i.id LIMIT 100`,[category||null,titles]);
   const mine=actor?await this.db.query<Asset>(`SELECT i.* FROM valued_inventory_items i WHERE owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id)`,[actor]):[];
   // Your own listings are shown too (marked `mine`), so you can see how your skin appears on the Market. You cannot offer on them.
@@ -239,7 +242,8 @@ export class MarketplaceService {
   if(!titles.length)return rows;
   const found=await this.db.query<{title:string;phase:string;icon:string;rarity:string|null}>(`SELECT lower(title) AS title,COALESCE(phase,'') AS phase,min(icon_path) AS icon,min(rarity_color) AS rarity FROM inventory_items WHERE lower(title)=ANY($1::text[]) AND icon_path IS NOT NULL GROUP BY 1,2`,[titles]);
   // A known phase without its own picture stays without one: another phase's picture would mislead.
-  const art=(title:unknown,phase:unknown)=>{const same=found.filter(x=>x.title===String(title).toLowerCase()),own=same.find(x=>x.phase===(phase??''))??(phase?undefined:same[0]);return {icon_path:own?.icon??null,rarity_color:(own??same[0])?.rarity??null}};
+  const art=(title:unknown,phase:unknown)=>{const same=found.filter(x=>x.title===String(title).toLowerCase()),own=same.find(x=>x.phase===(phase??''))??(phase?undefined:same[0]);const known=catalogItem(String(title)),icons=known?.icons??{};
+   return {icon_path:own?.icon??icons[String(phase??'')]??(phase?null:Object.values(icons)[0]??null),rarity_color:(own??same[0])?.rarity??known?.rarity_color??null}};
   return rows.map(r=>({...r,...(r.target_title?{target_icon:art(r.target_title,r.phase).icon_path,target_rarity:art(r.target_title,r.phase).rarity_color}:{}),also_want:also(r).map(x=>({...x,...art(x.title,x.phase)}))}));
  }
  async deleteRequest(actor:string,id:string){const [row]=await this.db.query('DELETE FROM requests WHERE id=$1 AND owner_id=$2 RETURNING id',[id,actor]);if(!row)fail(404,'NOT_FOUND','Request not found');return {id,deleted:true}}

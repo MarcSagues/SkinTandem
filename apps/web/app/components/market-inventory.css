@@ -57,6 +57,8 @@
 .sync-panel>div:first-child{display:grid;gap:3px}
 .sync-panel small{color:var(--muted);font-size:12px}
 .sync-panel .mi-feedback{flex-basis:100%;margin:0}
+.sync-line{display:grid;gap:8px;margin:-4px 0 16px;font-size:14px;color:var(--muted)}.sync-line p{margin:0}.sync-line strong{color:var(--text);font-weight:600}.sync-now{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}.sync-line .sync-warn{color:var(--amber)}
+.sync-line summary{cursor:pointer;width:fit-content;font-size:13px}.sync-line details>div{display:grid;gap:6px;justify-items:start;padding:10px 0 2px;max-width:86ch}.sync-line details small{font-size:13px;line-height:1.5}.sync-line .mi-feedback{margin:0}
 .no-price{color:var(--muted);font-size:13px;font-weight:500}
 
 .applied-stickers{margin-top:7px;min-width:0;font-size:12px;line-height:1.45;color:var(--soft);overflow-wrap:anywhere}

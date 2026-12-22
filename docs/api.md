@@ -20,6 +20,7 @@ Base `http://127.0.0.1:4000/api/v1`. For authenticated calls use the HttpOnly ap
 | GET, POST /requests | Get and create own requests |
 | GET /requests/community | Requests others can fulfill |
 | PATCH /requests/:id, /requests/:id/active | Edit and pause/reactivate |
+| DELETE /requests/:id | Delete an own request (offers already sent stay) |
 | GET /requests/:id/matches | Matches, near matches, two-way matches |
 | GET, POST /trades | List or send a trade; draft is client-only |
 | GET /trades/:id | Participant-only status, revisions, events |

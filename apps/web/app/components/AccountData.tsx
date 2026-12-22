@@ -15,12 +15,13 @@ export default function AccountData({api}:{api:Api}){
  async function remove(){setBusy(true);setError('');
   try{await api('/me','DELETE',{confirm:'DELETE'});window.location.assign('/')}
   catch(e){setError(e instanceof Error?e.message:tr('Could not delete your account'));setBusy(false)}}
- return <section className="panel settings-card settings-data" aria-labelledby="data-title">
+ return <section id="data" aria-labelledby="data-title">
   <h2 id="data-title">{tr('Your data')}</h2>
-  <p className="small">{tr('Download everything SkinTandem stores about you, or delete your account. See')}{' '}<a href="/privacy">{tr('Privacy')}</a>.</p>
   {error&&!open&&<div className="mi-feedback red" role="alert">{error}</div>}
-  <div className="settings-data-actions"><button type="button" className="btn outline sm" disabled={busy} onClick={()=>void download()}>{tr('Download my data')}</button>
-   {mode==='steam'?<button type="button" className="btn danger sm" disabled={busy} onClick={()=>{setWord('');setError('');setOpen(true)}}>{tr('Delete account')}</button>:<small>{tr('Demo accounts cannot be deleted.')}</small>}</div>
+  <div className="set-rows">
+   <div className="set-row"><div><strong>{tr('Download your data')}</strong><small>{tr('Everything SkinTandem stores about you, in one file. See')}{' '}<a className="textbtn" href="/privacy">{tr('Privacy')}</a>.</small></div><div className="set-row-actions"><button type="button" className="btn outline sm" disabled={busy} onClick={()=>void download()}>{tr('Download my data')}</button></div></div>
+   <div className="set-row"><div><strong>{tr('Delete your account')}</strong><small>{mode==='steam'?tr('Removes your data and closes your open offers. It cannot be undone.'):tr('Demo accounts cannot be deleted.')}</small></div>{mode==='steam'&&<div className="set-row-actions"><button type="button" className="btn danger sm" disabled={busy} onClick={()=>{setWord('');setError('');setOpen(true)}}>{tr('Delete account')}</button></div>}</div>
+  </div>
   {open&&<LocalModal title={tr('Delete your account')} onClose={()=>!busy&&setOpen(false)} footer={<><button type="button" className="btn outline" disabled={busy} onClick={()=>setOpen(false)}>{tr('Cancel')}</button><button type="button" className="btn danger" disabled={busy||word!=='DELETE'} onClick={()=>void remove()}>{busy?tr('Deleting…'):tr('Delete for good')}</button></>}>
    <p>{tr('This removes your Trade URL, inventory, listings, requests, settings and the text of your messages, and closes your open offers. The other trader keeps the history of past trades, without your name.')}{' '}<strong>{tr('It cannot be undone.')}</strong></p>
    <p>{tr('Finish or close your agreed trades first.')}</p>

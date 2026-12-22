@@ -660,12 +660,3 @@ small,.small{font-size:13px}
 .bulk-table .bulk-head{position:sticky;top:0;background:var(--surface,var(--c-1f201c,#1f201c));border-top:0;color:var(--muted);font-weight:600}
 @media(max-width:620px){.bulk-table>div{grid-template-columns:minmax(0,1fr) 72px 80px;font-size:12px}.bulk-table>div>span:nth-child(4){display:none}}
 
-/* S06-A: settings */
-.settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:18px}
-.settings-card{display:grid;gap:14px;padding:18px;align-content:start}
-.settings-card fieldset{border:0;padding:0;margin:0;display:grid;gap:8px}
-.settings-card legend{font-weight:600;margin-bottom:6px}
-.accent-options{display:flex;flex-wrap:wrap;gap:8px}
-.accent-option{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--border-light);border-radius:6px;background:var(--surface-2);color:var(--text)}
-.accent-option.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.accent-option .swatch{width:16px;height:16px;border-radius:50%;border:1px solid var(--hairline-strong)}

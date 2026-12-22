@@ -1,0 +1,41 @@
+'use client';
+// S20-C: every trader, by the estimated value of their skins, with a search.
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {tr} from '../i18n';
+import {money,rememberName,type Api} from '../api-types';
+import Avatar from './Avatar';
+import {Pics,type Picture} from './Swap';
+import {RowSkeleton} from './Skeleton';
+import './traders.css';
+type Trader={id:string;display_name:string;avatar_hash:string|null;value_minor:number;skins:number;listed:number;items:Picture[];rank:number;mine:boolean};
+type Page={total:number;nextOffset:number|null;items:Trader[]};
+export type TradersMemory={query:string;page:Page|null;at:number};
+export default function Traders({api,onProfile,memory}:{api:Api;onProfile:(id:string)=>void;memory:{current:TradersMemory|null}}){
+ // Coming back from a profile finds the same search and the same rows.
+ const [was]=useState(()=>memory.current&&Date.now()-memory.current.at<180_000?memory.current:null);
+ const [query,setQuery]=useState(was?.query??''),[page,setPage]=useState<Page|null>(was?.page??null),[error,setError]=useState(''),[more,setMore]=useState(false);
+ const turn=useRef(0),skip=useRef(!!was?.page);
+ useEffect(()=>{memory.current={query,page,at:Date.now()}});
+ const load=useCallback(async(q:string,offset:number)=>{
+  const mine=++turn.current;if(offset)setMore(true);
+  try{const p=await api<Page>('/traders?offset='+offset+(q?'&q='+encodeURIComponent(q):''));if(mine!==turn.current)return;p.items.forEach(t=>rememberName(t.id,t.display_name,t.avatar_hash));setError('');
+   setPage(old=>offset&&old?{...p,items:[...old.items,...p.items.filter(x=>!old.items.some(y=>y.id===x.id))]}:p)}
+  catch(e){if(mine===turn.current)setError(e instanceof Error?e.message:tr('Traders unavailable'))}finally{if(mine===turn.current)setMore(false)}
+ },[api]);
+ useEffect(()=>{if(skip.current){skip.current=false;return}const t=setTimeout(()=>void load(query.trim(),0),query?250:0);return()=>clearTimeout(t)},[query,load]);
+ return <section className="traders-page">
+  <div className="pagehead"><div><h1>{tr('Traders')}</h1><p>{tr('Everyone on SkinTandem, by the estimated value of their skins.')}</p></div></div>
+  <label className="search traders-search"><svg className="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" value={query} maxLength={64} aria-label={tr('Search traders')} placeholder={tr('Search by name or SteamID')} onChange={e=>setQuery(e.target.value)}/></label>
+  {error&&<div className="safety-notice" role="alert">{error} <button className="btn sm" onClick={()=>void load(query.trim(),0)}>{tr('Retry')}</button></div>}
+  {!page?!error&&<RowSkeleton label={tr('Loading traders…')}/>:page.items.length?<>
+   <ol className="panel trader-list">{page.items.map(t=><li key={t.id}><button type="button" className={'trader-row'+(t.mine?' mine':'')} onClick={()=>onProfile(t.id)}>
+    <span className="trader-rank">{t.rank}</span><Avatar name={t.display_name} hash={t.avatar_hash}/>
+    <span className="trader-who"><strong>{t.display_name}{t.mine&&<em>{tr('You')}</em>}</strong><small>{t.skins===1?tr('1 skin'):tr('{0} skins',t.skins)}{t.listed?' · '+tr('{0} on the Market',t.listed):''}</small></span>
+    <span className="trader-pics"><Pics size="sm" items={t.items}/></span>
+    <span className="trader-value">{t.value_minor>0?money(t.value_minor):'—'}</span>
+   </button></li>)}</ol>
+   {page.nextOffset!==null&&<div className="market-more"><button className="btn" disabled={more} onClick={()=>void load(query.trim(),page.nextOffset!)}>{more?tr('Loading…'):tr('Load more')}</button></div>}
+   <p className="small muted trader-note">{tr('Estimates of each public inventory the last time it was synced. A high value does not mean a trader is trustworthy.')}</p>
+  </>:<div className="empty"><h3>{tr('No trader matches that search')}</h3></div>}
+ </section>;
+}

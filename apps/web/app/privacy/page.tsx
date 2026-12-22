@@ -18,7 +18,7 @@ export default async function Page(props:LegalProps){
  </tbody></table></div>
  <p>Your IP address is used in memory to limit abuse and is not written to our application logs. We never see your Steam password, API key or Steam Guard codes, and we use no advertising or analytics trackers.</p>
  <h2>What other people see</h2>
- <p>Signed-in traders can see your Steam name and avatar, a link to your Steam profile, your listings and requests, and the tradable skins in your public inventory once you have synced it. Your Trade URL is shown only to the trader who must send you an agreed offer. Chat is visible to the two traders and, if reported, to moderators.</p>
+ <p>Signed-in traders can see your Steam name and avatar, a link to your Steam profile, your listings and requests, and the tradable skins in your public inventory once you have synced it. The Traders page also shows the estimated total value of your public inventory; you can leave that page in <strong>Settings › Account</strong>. Your Trade URL is shown only to the trader who must send you an agreed offer. Chat is visible to the two traders and, if reported, to moderators.</p>
  <h2>Cookies and storage in your browser</h2>
  <p>One essential session cookie (30 days) and, while you sign in, one that protects the sign-in (10 minutes). Your colour theme and language are saved in your browser. Nothing else, so there is no cookie banner.</p>
  <h2>Services involved</h2>

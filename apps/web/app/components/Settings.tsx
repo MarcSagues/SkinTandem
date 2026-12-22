@@ -18,6 +18,9 @@ export default function Settings({api,me,onSetupChanged,onExtension}:{api:Api;me
  const [look,setLook]=useState<Appearance>(()=>loadAppearance());
  const [margin,setMargin]=useState(''),[discount,setDiscount]=useState(''),[state,setState]=useState<'loading'|'ready'|'saving'>('loading'),[msg,setMsg]=useState<{tone:'green'|'red';text:string}|null>(null);
  useEffect(()=>{let live=true;api<ListingDefaults>('/me/settings').then(d=>{if(!live)return;setMargin(String(d.defaultMarginPct));setDiscount(d.defaultMaxDiscountPct==null?'':String(d.defaultMaxDiscountPct));setState('ready')}).catch(()=>{if(live){setMargin('8');setState('ready')}});return()=>{live=false}},[api]);
+ const [shown,setShown]=useState<boolean|null>(null);
+ useEffect(()=>{let live=true;api<{visible:boolean}>('/me/directory').then(r=>{if(live)setShown(r.visible)}).catch(()=>{});return()=>{live=false}},[api]);
+ async function show(visible:boolean){setShown(visible);try{await api('/me/directory','PATCH',{visible})}catch(e){setShown(!visible);setMsg({tone:'red',text:e instanceof Error?e.message:tr('Could not save')})}}
  function change(next:Appearance){setLook(next);saveAppearance(next);applyAppearance(next)}
  const preview=resolveMode(look.mode,typeof matchMedia==='function'&&matchMedia('(prefers-color-scheme: light)').matches);
  async function save(e:React.FormEvent){
@@ -35,7 +38,8 @@ export default function Settings({api,me,onSetupChanged,onExtension}:{api:Api;me
   <div className="pagehead"><h1>{tr('Settings')}</h1></div>
   <nav className="set-nav" aria-label={tr('Settings sections')}>{sections.map(([id,label])=><a key={id} href={'#'+id} onClick={e=>{e.preventDefault();document.getElementById(id!)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}}>{label}</a>)}</nav>
   <div className="set-body">
-   <section id="account" aria-label={tr('Account')}><div className="set-account"><Avatar name={me?.display_name??'?'} hash={me?.avatar_hash}/><div><strong>{me?.display_name}</strong><small>{me?.identity_verified?tr('Signed in with your verified Steam account'):tr('Demo account')}</small></div></div></section>
+   <section id="account" aria-label={tr('Account')}><div className="set-account"><Avatar name={me?.display_name??'?'} hash={me?.avatar_hash}/><div><strong>{me?.display_name}</strong><small>{me?.identity_verified?tr('Signed in with your verified Steam account'):tr('Demo account')}</small></div></div>
+    <div className="set-rows set-directory"><div className="set-row"><div><label htmlFor="set-directory"><strong>{tr('Show me in Traders')}</strong></label><small>{tr('Your name and the estimated value of your public inventory. Turning it off does not hide your listings.')}</small></div><input id="set-directory" type="checkbox" checked={shown??true} disabled={shown===null} onChange={e=>void show(e.target.checked)}/></div></div></section>
    <section id="steam" aria-labelledby="steam-title"><h2 id="steam-title">{tr('Steam trading')}</h2><div className="set-rows"><TradingSetupPanel api={api} onChanged={onSetupChanged}/></div></section>
    <section id="listings" aria-labelledby="defaults-title"><h2 id="defaults-title">{tr('Listing defaults')}</h2>
     <form className="set-rows" onSubmit={e=>void save(e)}>

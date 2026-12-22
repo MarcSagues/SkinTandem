@@ -14,6 +14,7 @@ import { SteamDirectVerifier } from '../../../packages/steam-adapter/src/openid.
 import { SessionService, SESSION_COOKIE } from './session.ts';
 import { ApiError } from './errors.ts';
 import { startMaintenance } from './maintenance.ts';
+import { BlockController, BlockService, BLOCK_SERVICE } from './blocks.ts';
 import { AccountController, AccountService, ACCOUNT_SERVICE } from './account.ts';
 import { ModerationService } from './moderation.ts';
 import { TradingSetupService, TradeTokenCipher, seedDemoTradingSetup } from './trading-setup.ts';
@@ -64,7 +65,7 @@ export async function makeApp(config:Config):Promise<{app:INestApplication;metri
  const service=new MarketplaceService(db,!config.demo&&config.profileFetch?new SteamProfileSync(db,new SteamProfileClient(config.profileFetch)):undefined);const sessions=new SessionService(db,config.demo?'DEMO':'STEAM');
  const settings:AuthSettings=config.demo?{mode:'demo'}:{mode:'steam',webOrigin:config.steam!.webOrigin,callbackUrl:config.steam!.callbackUrl,
   flow:new SteamLoginFlow(new SteamOnboardingService(db,{mode:'approved',demo:false,openId:{realm:config.steam!.realm,callbackUrl:config.steam!.callbackUrl}},new SteamDirectVerifier(config.steamFetch)),sessions)};
- @Module({controllers:[AccountController,ApiController,AuthController,ModerationController,TradingSetupController,InventorySyncController],providers:[{provide:SERVICE,useValue:service},{provide:SESSION_SERVICE,useValue:sessions},{provide:ACCOUNT_SERVICE,useValue:new AccountService(db)},{provide:AUTH_SETTINGS,useValue:settings},{provide:MODERATION_SERVICE,useValue:new ModerationService(db)},{provide:TRADING_SETUP_SERVICE,useValue:new TradingSetupService(db,cipher)},{provide:INVENTORY_SYNC_SERVICE,useValue:new InventorySyncService(db,new SteamInventoryClient(config.inventoryFetch),{...DEFAULT_SYNC_OPTIONS,...config.inventorySync},inspection)}]}) class AppModule{}
+ @Module({controllers:[BlockController,AccountController,ApiController,AuthController,ModerationController,TradingSetupController,InventorySyncController],providers:[{provide:SERVICE,useValue:service},{provide:SESSION_SERVICE,useValue:sessions},{provide:BLOCK_SERVICE,useValue:new BlockService(db)},{provide:ACCOUNT_SERVICE,useValue:new AccountService(db)},{provide:AUTH_SETTINGS,useValue:settings},{provide:MODERATION_SERVICE,useValue:new ModerationService(db)},{provide:TRADING_SETUP_SERVICE,useValue:new TradingSetupService(db,cipher)},{provide:INVENTORY_SYNC_SERVICE,useValue:new InventorySyncService(db,new SteamInventoryClient(config.inventoryFetch),{...DEFAULT_SYNC_OPTIONS,...config.inventorySync},inspection)}]}) class AppModule{}
  const app=await NestFactory.create<NestExpressApplication>(AppModule,{logger:['error','warn'],bodyParser:true});// Request IDs, access logs and HTTP metrics wrap everything, including body-parser and auth failures.
  if(config.trustProxy)app.set('trust proxy',/^\d+$/.test(config.trustProxy)?Number(config.trustProxy):config.trustProxy.split(',').map(x=>x.trim()));
  app.disable('x-powered-by');

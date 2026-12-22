@@ -1,3 +1,4 @@
+import { BLOCKED_PAIR,assertNotBlocked } from './blocks.ts';
 import { randomUUID } from 'node:crypto';
 import type { Database, SQL, Row } from './db.ts';
 import { fail, ApiError } from './errors.ts';
@@ -78,12 +79,13 @@ export class MarketplaceService {
   const [u]=await this.db.query("SELECT id,display_name,avatar_hash,identity_verified,EXISTS(SELECT 1 FROM staff_roles s WHERE s.user_id=users.id AND s.role='moderator') AS is_moderator FROM users WHERE id=$1",[actor]);const r=await activeRestriction(this.db,actor);const [ts]=await this.db.query<{bound:boolean}>('SELECT bound_steam_id IS NOT NULL AS bound FROM steam_trading_setup WHERE user_id=$1',[actor]);return {...u,restriction:r?{id:r.id,ends_at:timestamp(r.ends_at),note:r.note}:null,trade_setup:{configured:Boolean(ts),bound_to_verified_steam:Boolean(ts?.bound)}}}
  async inventory(actor:string){return this.db.query(`SELECT ${inventoryColumns}, ${eligible} AS tradable, NOT ${currentInventory} AS sync_required, ${listingFields}, EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id) AS reserved FROM valued_inventory_items i LEFT JOIN listings l ON l.asset_id=i.id AND l.owner_id=i.owner_id AND l.status='active' WHERE i.owner_id=$1 AND i.removed_at IS NULL ORDER BY i.title,i.id`,[actor])}
  // Demo-only public profile: reputational claims are never inferred from reported offers.
- async traderProfile(id:string){
+ async traderProfile(id:string,viewer?:string){
   const [profile]=await this.db.query(`SELECT u.id,u.display_name,u.avatar_hash,u.identity_verified,u.steam_id,
    (SELECT count(*)::int FROM listings l JOIN valued_inventory_items i ON i.id=l.asset_id WHERE l.owner_id=u.id AND l.status='active' AND i.listed AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id)) AS listed_count,
    (SELECT CASE WHEN bool_or(NOT i.price_known OR i.price_minor<=0) THEN NULL ELSE COALESCE(sum(i.price_minor),0)::text END FROM listings l JOIN valued_inventory_items i ON i.id=l.asset_id WHERE l.owner_id=u.id AND l.status='active' AND i.listed AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id)) AS listed_estimate_minor,
-   (SELECT count(*)::int FROM trades t WHERE (t.initiator_id=u.id OR t.recipient_id=u.id) AND t.status='FINAL' AND t.steam_verification='VERIFIED') AS completed_trades
-   FROM users u WHERE u.id=$1`,[id]);if(!profile)fail(404,'NOT_FOUND','Trader not found');
+   (SELECT count(*)::int FROM trades t WHERE (t.initiator_id=u.id OR t.recipient_id=u.id) AND t.status='FINAL' AND t.steam_verification='VERIFIED') AS completed_trades,
+   EXISTS(SELECT 1 FROM user_blocks ub WHERE ub.blocker_id=$2 AND ub.blocked_id=u.id) AS blocked_by_me
+   FROM users u WHERE u.id=$1`,[id,viewer??null]);if(!profile)fail(404,'NOT_FOUND','Trader not found');
   // S10-P: a link to the trader's own Steam profile, only for accounts verified through Steam sign-in.
   const {steam_id,...rest}=profile as Record<string,unknown>&{steam_id:string|null;identity_verified:boolean};
   const steamProfileUrl=rest.identity_verified&&typeof steam_id==='string'&&/^7656119[0-9]{10}$/.test(steam_id)?'https://steamcommunity.com/profiles/'+steam_id:null;
@@ -110,12 +112,15 @@ export class MarketplaceService {
   return rows.map(row=>({...row,phases:fullPhases(row.title),score:searchScore(row.title,query.slice(0,100))})).filter(row=>Number.isFinite(row.score)).sort((a,b)=>a.score-b.score||a.title.localeCompare(b.title)).slice(0,50).map(({score,...row})=>row);
  }
 
+ /** S20-B: traders whose listings this person does not see: blocked by them, or who blocked them. */
+ private async hiddenFrom(actor?:string){return new Set(actor?(await this.db.query<{id:string}>('SELECT blocked_id AS id FROM user_blocks WHERE blocker_id=$1 UNION SELECT blocker_id FROM user_blocks WHERE blocked_id=$1',[actor])).map(r=>r.id):[])}
  async market(actor?:string,category?:string,q?:string,onlyOwn=false){
   const titles=q?.trim()? (await this.catalog(q)).map(x=>x.title):null;
   const rows=await this.db.query<Listing>(MARKET_SELECT+` AND ($1::text IS NULL OR i.category=$1) AND ($2::text[] IS NULL OR i.title=ANY($2::text[])) ORDER BY i.price_known DESC,i.price_minor ASC,i.id LIMIT 100`,[category||null,titles]);
   const mine=actor?await this.db.query<Asset>(`SELECT i.* FROM valued_inventory_items i WHERE owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id)`,[actor]):[];
   // Your own listings are shown too (marked `mine`), so you can see how your skin appears on the Market. You cannot offer on them.
-  return rows.map(x=>{const own=x.owner_id===actor;return {...x,mine:own,accepts_items_i_own:!own&&includeWants(x,mine)}}).filter(x=>!onlyOwn||x.accepts_items_i_own);
+  const hidden=await this.hiddenFrom(actor);
+  return rows.filter(x=>!hidden.has(String(x.owner_id))).map(x=>{const own=x.owner_id===actor;return {...x,mine:own,accepts_items_i_own:!own&&includeWants(x,mine)}}).filter(x=>!onlyOwn||x.accepts_items_i_own);
  }
  private shop:{at:number;data:Promise<{total:number;items:Row[]}>}|null=null;
  /** Same rules as the Market. One query a minute for everybody, so visitors cannot load the database. */
@@ -140,7 +145,8 @@ export class MarketplaceService {
   const q=f.q?.trim()??'';
   const priced=(x:Listing)=>(x as {price_known?:boolean}).price_known!==false&&x.price_minor>0;
   const names=(list:unknown)=>Array.isArray(list)?list.map(v=>typeof v==='string'?v:(v as {name?:string})?.name??'').filter(Boolean):[];
-  const matched=rows.map(x=>{const own=x.owner_id===actor;return {...x,mine:own,accepts_items_i_own:!own&&includeWants(x,mine)}})
+  const hidden=await this.hiddenFrom(actor);
+  const matched=rows.filter(x=>!hidden.has(String(x.owner_id))).map(x=>{const own=x.owner_id===actor;return {...x,mine:own,accepts_items_i_own:!own&&includeWants(x,mine)}})
    .filter(x=>(!f.acceptsOwn||x.accepts_items_i_own)&&(!q||fuzzyMatches(marketHaystack(x),q))
     // S10-N: price and float filters leave out items without that value; special, sticker and charm match the item itself.
     &&(f.minPrice===undefined||(priced(x)&&x.price_minor>=f.minPrice))&&(f.maxPrice===undefined||(priced(x)&&x.price_minor<=f.maxPrice))
@@ -233,7 +239,7 @@ export class MarketplaceService {
  async requests(actor:string){return this.withPictures(await this.db.query('SELECT r.*, ARRAY(SELECT asset_id FROM request_assets WHERE request_id=r.id ORDER BY asset_id) AS offered_asset_ids,'+ALSO_WANT+' FROM requests r WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 100',[actor]))}
  async community(actor:string){
   const mine=await this.db.query<Asset>(`SELECT i.* FROM valued_inventory_items i WHERE owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id)`,[actor]);
-  const requests=await this.withPictures(await this.db.query(`SELECT r.*,u.display_name AS owner_name,u.avatar_hash AS owner_avatar,(SELECT count(*)::int FROM request_assets a WHERE a.request_id=r.id) AS offered_count,${ALSO_WANT} FROM requests r JOIN users u ON u.id=r.owner_id WHERE r.active AND r.owner_id<>$1 AND NOT ${RESTRICTED_NOW('r.owner_id')} ORDER BY r.created_at DESC LIMIT 100`,[actor]));
+  const requests=await this.withPictures(await this.db.query(`SELECT r.*,u.display_name AS owner_name,u.avatar_hash AS owner_avatar,(SELECT count(*)::int FROM request_assets a WHERE a.request_id=r.id) AS offered_count,${ALSO_WANT} FROM requests r JOIN users u ON u.id=r.owner_id WHERE r.active AND r.owner_id<>$1 AND NOT ${BLOCKED_PAIR('$1','r.owner_id')} AND NOT ${RESTRICTED_NOW('r.owner_id')} ORDER BY r.created_at DESC LIMIT 100`,[actor]));
   // One query for every request's items (it was one per request).
   const offers=requests.length?await this.db.query<Asset&{request_id:string}>(`SELECT i.*,a.request_id FROM request_assets a JOIN requests r ON r.id=a.request_id JOIN valued_inventory_items i ON i.id=a.asset_id AND i.owner_id=r.owner_id WHERE a.request_id=ANY($1::text[]) AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id)`,[requests.map(r=>r.id)]):[];
   const byRequest=new Map<string,Asset[]>();for(const {request_id,...x} of offers){const list=byRequest.get(request_id);if(list)list.push(x as Asset);else byRequest.set(request_id,[x as Asset])}
@@ -254,7 +260,7 @@ export class MarketplaceService {
   const base={offeredValueMinor:value,openRequest:open,matches:[],nearMatches:[],offerUnavailable,valuationUnavailable:false,bundles:[] as Bundle[],nearBundles:[] as Bundle[]};
   if(!r.active||offerUnavailable)return base;
   if(!open&&(offered.some(a=>a.price_known===false)||!value))return {...base,valuationUnavailable:true};
-  const pools=await Promise.all(wanted.map(w=>this.db.query<Listing>(MARKET_SELECT+` ${open?'':'AND i.price_known'} AND i.owner_id<>$1 AND lower(i.title)=lower($2) AND ($3::text IS NULL OR i.wear=$3) AND ($4::text IS NULL OR i.phase=$4) AND (i.float<=$5 OR (i.float IS NULL AND $5=1)) ORDER BY i.price_minor,i.id LIMIT 300`,[actor,w.title,w.wear,w.phase,w.max_float])));
+  const pools=await Promise.all(wanted.map(w=>this.db.query<Listing>(MARKET_SELECT+` ${open?'':'AND i.price_known'} AND i.owner_id<>$1 AND NOT ${BLOCKED_PAIR('$1','i.owner_id')} AND lower(i.title)=lower($2) AND ($3::text IS NULL OR i.wear=$3) AND ($4::text IS NULL OR i.phase=$4) AND (i.float<=$5 OR (i.float IS NULL AND $5=1)) ORDER BY i.price_minor,i.id LIMIT 300`,[actor,w.title,w.wear,w.phase,w.max_float])));
   const owners=new Map<string,Listing[][]>();
   pools.forEach((pool,k)=>{for(const x of pool){const o=String(x.owner_id);if(!owners.has(o))owners.set(o,wanted.map(()=>[]));owners.get(o)![k]!.push(x)}});
   const bundles:Bundle[]=[];
@@ -277,10 +283,10 @@ export class MarketplaceService {
   // S24-C: nothing offered: every listing of the wanted skin is a match; the other side proposes what it wants in return.
   if(!Number(count?.count)){
    if(!r.active)return {matches:[],nearMatches:[],offeredValueMinor:0,openRequest:true,offerUnavailable:false};
-   const open=await this.db.query<Listing>(MARKET_SELECT+` AND i.owner_id<>$1 AND ($2::text IS NULL OR i.category=$2) AND ($3::text IS NULL OR lower(i.title)=lower($3)) AND ($4::text IS NULL OR i.wear=$4) AND ($5::text IS NULL OR i.phase=$5) AND (i.float<=$6 OR (i.float IS NULL AND $6=1)) ORDER BY i.price_known DESC,i.price_minor ASC,i.id LIMIT 30`,[actor,r.target_category,r.target_title,r.wear,r.phase,r.max_float]);
+   const open=await this.db.query<Listing>(MARKET_SELECT+` AND i.owner_id<>$1 AND NOT ${BLOCKED_PAIR('$1','i.owner_id')} AND ($2::text IS NULL OR i.category=$2) AND ($3::text IS NULL OR lower(i.title)=lower($3)) AND ($4::text IS NULL OR i.wear=$4) AND ($5::text IS NULL OR i.phase=$5) AND (i.float<=$6 OR (i.float IS NULL AND $6=1)) ORDER BY i.price_known DESC,i.price_minor ASC,i.id LIMIT 30`,[actor,r.target_category,r.target_title,r.wear,r.phase,r.max_float]);
    return {offeredValueMinor:0,openRequest:true,matches:open.map(x=>({...x,deltaMinor:0,deltaPercentage:0,twoWayMatch:false})),nearMatches:[],offerUnavailable:false};
   }const valuationUnavailable=offered.some(a=>a.price_known===false);if(!value||!r.active||offerUnavailable||valuationUnavailable)return {matches:[],nearMatches:[],offeredValueMinor:value,offerUnavailable,valuationUnavailable};
-  const rows=await this.db.query<Listing>(MARKET_SELECT+` AND i.price_known AND i.owner_id<>$1 AND ($2::text IS NULL OR i.category=$2) AND ($3::text IS NULL OR lower(i.title)=lower($3)) AND ($4::text IS NULL OR i.wear=$4) AND ($5::text IS NULL OR i.phase=$5) AND (i.float<=$6 OR (i.float IS NULL AND $6=1)) ORDER BY abs(i.price_minor-$7),i.id LIMIT 100`,[actor,r.target_category,r.target_title,r.wear,r.phase,r.max_float,value]);
+  const rows=await this.db.query<Listing>(MARKET_SELECT+` AND i.price_known AND i.owner_id<>$1 AND NOT ${BLOCKED_PAIR('$1','i.owner_id')} AND ($2::text IS NULL OR i.category=$2) AND ($3::text IS NULL OR lower(i.title)=lower($3)) AND ($4::text IS NULL OR i.wear=$4) AND ($5::text IS NULL OR i.phase=$5) AND (i.float<=$6 OR (i.float IS NULL AND $6=1)) ORDER BY abs(i.price_minor-$7),i.id LIMIT 100`,[actor,r.target_category,r.target_title,r.wear,r.phase,r.max_float,value]);
   const all=rows.map(x=>({...x,deltaMinor:x.price_minor-value,deltaPercentage:(x.price_minor-value)*100/value,twoWayMatch:includeWants(x,offered)}));
   const fits=(x:typeof all[number])=>Math.abs(x.deltaMinor)*100<=value*Number(r.tolerance);
   return {offeredValueMinor:value,matches:all.filter(fits).slice(0,30),nearMatches:all.filter(x=>!fits(x)).slice(0,10),offerUnavailable:false};
@@ -326,7 +332,7 @@ export class MarketplaceService {
  async send(actor:string,dto:CreateTradeDto){return this.db.transaction(async q=>{
   await this.lockTradeWrites(q);
   if(!(await q.query('SELECT id FROM users WHERE id=$1',[dto.recipientId])).length)fail(404,'NOT_FOUND','Trader not found');
-  await assertCanTrade(q,actor,dto.recipientId);await assertTradeReady(q,actor,dto.recipientId);
+  await assertNotBlocked(q,actor,dto.recipientId);await assertCanTrade(q,actor,dto.recipientId);await assertTradeReady(q,actor,dto.recipientId);
   const t=createTrade({id:uuid(),initiatorId:actor,...dto}),assets=await this.validateTradeAssets(q,t);
   await q.query('INSERT INTO trades(id,initiator_id,recipient_id,status,version,current_revision) VALUES($1,$2,$3,$4,$5,$6)',[t.id,t.initiatorId,t.recipientId,t.status,t.version,t.revision.number]);await this.appendRevision(q,t,assets);await this.event(q,t,actor,'OFFER_SENT','New offer sent');return t;
  })}
@@ -396,7 +402,7 @@ export class MarketplaceService {
  async change(actor:string,id:string,kind:'revise'|'accept'|'decline'|'withdraw'|'link',expectedVersion:number,extra?:ReviseTradeDto|string){return this.db.transaction(async q=>{
   await this.lockTradeWrites(q);
   const old=await this.load(q,id,actor,true);let t:Trade;
-  if(kind==='revise'||kind==='accept'){const other=old.initiatorId===actor?old.recipientId:old.initiatorId;await assertCanTrade(q,actor,other);await assertTradeReady(q,actor,other);}
+  if(kind==='revise'||kind==='accept'){const other=old.initiatorId===actor?old.recipientId:old.initiatorId;await assertNotBlocked(q,actor,other);await assertCanTrade(q,actor,other);await assertTradeReady(q,actor,other);}
   if(kind==='revise'){const d=extra as ReviseTradeDto;t=reviseTrade(old,actor,expectedVersion,d.offeredAssetIds,d.requestedAssetIds);const rows=await this.validateTradeAssets(q,t);await this.appendRevision(q,t,rows);if(old.status==='AGREED')await q.query('DELETE FROM trade_reservations WHERE trade_id=$1',[id]);}
   else if(kind==='accept'){t=acceptTrade(old,actor,expectedVersion);const rows=await this.validateTradeAssets(q,t);
    // Item IDs alone cannot detect a sticker change. Recheck under the asset locks.
@@ -495,7 +501,7 @@ export class MarketplaceService {
   ) AS page ORDER BY created_at,id`,before?[id,before]:[id]);
  }
  async message(actor:string,id:string,body:string){return this.db.transaction(async q=>{
-  const t=await this.load(q,id,actor,true);await assertCanTrade(q,actor);assertParticipant(t,actor);
+  const t=await this.load(q,id,actor,true);await assertCanTrade(q,actor);assertParticipant(t,actor);await assertNotBlocked(q,actor,t.initiatorId===actor?t.recipientId:t.initiatorId);
   const [row]=await q.query('INSERT INTO messages(id,trade_id,sender_id,body) VALUES($1,$2,$3,$4) RETURNING id,sender_id,body,false AS hidden,created_at',[uuid(),id,actor,body]);
   const recipient=t.initiatorId===actor?t.recipientId:t.initiatorId;
   // The trade row lock serializes chat sends. Keep at most one unread message

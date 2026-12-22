@@ -35,6 +35,7 @@ export class AccountService {
       trades: await q('SELECT id,status,steam_offer_id,created_at,updated_at FROM trades WHERE initiator_id=$1 OR recipient_id=$1 ORDER BY created_at'),
       messagesSent: await q('SELECT trade_id,body,created_at FROM messages WHERE sender_id=$1 ORDER BY created_at'),
       reportsSent: await q('SELECT target_kind,reason,note,status,created_at FROM reports WHERE reporter_id=$1 ORDER BY created_at'),
+      blockedTraders: await q('SELECT blocked_id,created_at FROM user_blocks WHERE blocker_id=$1 ORDER BY created_at'),
       sanctions: await q('SELECT kind,note,created_at,ends_at,revoked_at FROM sanctions WHERE user_id=$1 ORDER BY created_at'),
     };
   }
@@ -68,6 +69,7 @@ export class AccountService {
         'DELETE FROM user_settings WHERE user_id=$1',
         'DELETE FROM steam_inventory_sync WHERE user_id=$1',
         'DELETE FROM steam_trading_setup WHERE user_id=$1',
+        'DELETE FROM user_blocks WHERE blocker_id=$1 OR blocked_id=$1',
         'DELETE FROM app_sessions WHERE actor_id=$1',
         // Items that trade history points to stay as an anonymous, unusable snapshot; the rest are deleted.
         'DELETE FROM inventory_items i WHERE i.owner_id=$1 AND NOT EXISTS(SELECT 1 FROM revision_assets a WHERE a.asset_id=i.id)',

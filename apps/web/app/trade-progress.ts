@@ -61,11 +61,11 @@ export function tradeProgress(t:ProgressInput,actor:string,name:(id:string)=>str
  steps.push(result);
  // 5. Done
  let done:Step;
- if(t.status==='FINAL')done={id:'done',label:tr('Completed'),state:'done',detail:tr('Exchange finalized')};
- else if(t.status==='TRADE_PROTECTION')done={id:'done',label:tr('Completed'),state:'current',detail:tr('Steam trade protection')+(t.protectedUntil?tr(' until ')+when(t.protectedUntil):'')};
- else if(t.status==='CLOSED_UNVERIFIED'&&both)done={id:'done',label:tr('Completed'),state:'done',detail:tr('Confirmed by both traders · not verified by Steam')};
+ if(t.status==='FINAL')done={id:'done',label:tr('Finished'),state:'done',detail:tr('Exchange finalized')};
+ else if(t.status==='TRADE_PROTECTION')done={id:'done',label:tr('Finished'),state:'current',detail:tr('Steam trade protection')+(t.protectedUntil?tr(' until ')+when(t.protectedUntil):'')};
+ else if(t.status==='CLOSED_UNVERIFIED'&&both)done={id:'done',label:tr('Finished'),state:'done',detail:tr('Confirmed by both traders · not verified by Steam')};
  else if(t.status==='CLOSED_UNVERIFIED')done={id:'done',label:tr('Closed'),state:'done',detail:tr('Closed in SkinTandem without Steam evidence')};
- else done={id:'done',label:tr('Completed'),state:'todo',detail:tr('After Steam trade protection ends')};
+ else done={id:'done',label:tr('Finished'),state:'todo',detail:tr('After Steam trade protection ends')};
  steps.push(done);
  const cur=steps.find(s=>s.state==='current'),bad=steps.find(s=>s.state==='failed');
  const resultDone=steps[3]!.state==='done'&&steps[4]!.state==='todo'&&!both;

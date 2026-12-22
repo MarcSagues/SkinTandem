@@ -29,6 +29,8 @@ test('HTTP vertical slice: two users, category matching, stale revisions, reserv
   const market=(await req('/listings','alice')).data;assert.equal(market.length,4);
   assert.deepEqual(market.filter((l:any)=>l.mine).map((l:any)=>[l.owner_id,l.accepts_items_i_own]),[['alice',false]],'own listing visible, marked mine, never "accepts items I own"');
   assert.equal((await req('/listings?acceptsOwn=true','alice')).data.length,2);
+  const linked=market.find((l:any)=>!l.mine),one=await req('/listings/'+linked.listing_id,'alice');assert.equal(one.status,200,JSON.stringify(one.data));assert.equal(one.data.listing_id,linked.listing_id);assert.equal(one.data.mine,false);assert.equal(one.data.accepts_items_i_own,linked.accepts_items_i_own);
+  assert.equal((await req('/listings/not-a-listing','alice')).status,404);assert.equal((await req('/listings/'+linked.listing_id)).status,401);
   const community=await req('/requests/community','alice');assert.equal(community.status,200);assert(community.data.some((r:any)=>r.id==='r-b-any-knife'&&r.canFulfill&&r.fulfillAssetIds.includes('a-knife')));
   assert.equal((await req('/requests/r-b-any-knife/active','alice','PATCH',{active:false})).status,404);
   assert.equal((await req('/requests/r-b-any-knife/active','bob','PATCH',{active:false})).status,200);
@@ -48,6 +50,7 @@ test('HTTP vertical slice: two users, category matching, stale revisions, reserv
   const second=await req('/trades','alice','POST',{recipientId:'charlie',offeredAssetIds:['a-knife'],requestedAssetIds:['c-knife']});assert.equal(second.status,201,JSON.stringify(second.data));const secondId=second.data.id;
   const agreed=await req('/trades/'+id+'/accept','alice','POST',{expectedVersion:2});assert.equal(agreed.status,201,JSON.stringify(agreed.data));assert.equal(agreed.data.status,'AGREED');assert.equal(agreed.data.acceptedRevision,2);
   assert.equal((await req('/trades/'+secondId,'charlie')).data.status,'SUPERSEDED');
+  assert.equal((await req('/trades','alice')).data.find((x:any)=>x.id===id).tab,'Action needed','the initiator still has to send it on Steam');assert.equal((await req('/trades','bob')).data.find((x:any)=>x.id===id).tab,'On Steam');
   assert.equal((await req('/trades/'+secondId+'/accept','charlie','POST',{expectedVersion:1})).status,409);
   assert((await req('/notifications','charlie')).data.some((n:any)=>n.kind==='OFFER_SUPERSEDED'&&n.trade_id===secondId));
   assert.equal((await req('/trades','alice','POST',{recipientId:'charlie',offeredAssetIds:['a-knife'],requestedAssetIds:['c-knife']})).status,409);
@@ -60,7 +63,13 @@ test('HTTP vertical slice: two users, category matching, stale revisions, reserv
   assert.equal((await req('/notifications','bob')).data.filter((n:any)=>!n.read_at).length,0);
   assert.equal((await req('/notifications','charlie')).data.filter((n:any)=>!n.read_at).length,charlieUnread,'only your own');
   const detail=await req('/trades/'+id,'bob');assert.equal(detail.status,200);assert.equal(detail.data.verificationAvailable,false);assert.equal(detail.data.history.length,5);
-  assert((await req('/notifications','bob')).data.some((n:any)=>n.kind==='STEAM_OFFER_REPORTED'&&n.message.includes('not verified')));
+  // S06-M: a notification names who acted, and whoever acted is not notified of it.
+  const alerts=async(who:string)=>(await req('/notifications',who)).data.filter((n:any)=>n.trade_id===id).map((n:any)=>n.message);
+  const forBob=await alerts('bob'),forAlice=await alerts('alice');
+  assert(forBob.includes('Alice sent you an offer')&&!forAlice.includes('Alice sent you an offer'));
+  assert(forAlice.includes('Bob changed the offer. Review it.')&&!forBob.includes('Bob changed the offer. Review it.'));
+  assert(forBob.includes('Alice accepted. Now they send you the offer on Steam.')||forBob.includes('Alice accepted. Your turn: send the offer on Steam.'));
+  assert.equal([...forBob,...forAlice].filter(m=>/says the offer is on Steam|added the Steam offer number/.test(m)).length,1);
   assert.equal((await req('/trades/'+id+'/revisions','bob','POST',{expectedVersion:4,offeredAssetIds:['a-knife'],requestedAssetIds:['b-gloves']})).status,409);
  }finally{await close()}
 });
@@ -203,7 +212,7 @@ test('HTTP closure: explicit attestation, participant/version checks, waiting ta
   assert.equal((await req('/me/inventory','alice')).data.find((x:any)=>x.id==='a-knife').reserved,false);
   for(const uid of ['alice','bob']){
    const notifications=(await req('/notifications',uid)).data.filter((x:any)=>x.trade_id===id);
-   assert.equal(notifications.filter((x:any)=>x.kind==='CLOSED_UNVERIFIED_BY_BOTH').length,1);
+   assert.equal(notifications.filter((x:any)=>x.kind==='CLOSED_UNVERIFIED_BY_BOTH').length,uid==='bob'?1:0,'alice confirmed it herself');
    assert.equal(notifications.filter((x:any)=>['STEAM_DECLINED','STEAM_REVERSED','STEAM_COMPLETED'].includes(x.kind)).length,0);
   }
   assert.equal((await req('/trades','alice','POST',{recipientId:'bob',offeredAssetIds:['a-knife'],requestedAssetIds:['b-gloves']})).status,201);
@@ -221,7 +230,7 @@ test('chat inbox: recipient-only coalesced alerts, read ownership and new alerts
   assert.deepEqual(sends.map(r=>r.status),[201,201]);
   const alerts=async(actor:string)=>(await req('/notifications',actor)).data.filter((n:any)=>n.kind==='MESSAGE_RECEIVED');
   const bobAlerts=await alerts('bob');assert.equal(bobAlerts.length,1);const notice=bobAlerts[0];
-  assert.equal(notice.trade_id,id);assert.equal(notice.read_at,null);assert.equal(notice.message,'New message in your negotiation');
+  assert.equal(notice.trade_id,id);assert.equal(notice.read_at,null);assert.equal(notice.message,'New message from Alice');
   assert.equal((await alerts('alice')).length,0);assert.equal((await alerts('charlie')).length,0);
   assert.equal((await req('/notifications/'+notice.id+'/read','alice','PATCH')).status,404);
   assert.equal((await req(path,'charlie')).status,404);

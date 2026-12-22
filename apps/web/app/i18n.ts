@@ -33,6 +33,15 @@ export function translate(to:Locale,text:string,...values:unknown[]):string{
 export const tr=(text:string,...values:unknown[])=>translate(locale,text,...values);
 /** Messages that arrive ready-made in English from the API (errors, notifications), some with names inside. */
 const PATTERNS:[RegExp,string][]=[
+ [/^(.+) sent you an offer$/,'{0} sent you an offer'],
+ [/^(.+) accepted\. Your turn: send the offer on Steam\.$/,'{0} accepted. Your turn: send the offer on Steam.'],
+ [/^(.+) accepted\. Now they send you the offer on Steam\.$/,'{0} accepted. Now they send you the offer on Steam.'],
+ [/^(.+) changed the offer\. Review it\.$/,'{0} changed the offer. Review it.'],
+ [/^(.+) declined the offer$/,'{0} declined the offer'],
+ [/^(.+) withdrew the offer$/,'{0} withdrew the offer'],
+ [/^(.+) says the offer is on Steam\. Check it there before accepting\.$/,'{0} says the offer is on Steam. Check it there before accepting.'],
+ [/^(.+) added the Steam offer number$/,'{0} added the Steam offer number'],
+ [/^New message from (.+)$/,'New message from {0}'],
  [/^A moderator issued you a warning: ([\s\S]*) You can appeal from your account notice\.$/,'A moderator issued you a warning: {0} You can appeal from your account notice.'],
  [/^A moderator removed your listing for ([\s\S]*?): ([\s\S]*) You can appeal\.$/,'A moderator removed your listing for {0}: {1} You can appeal.'],
  [/^Your account cannot trade until (.+?): ([\s\S]*) You can still decline or withdraw offers, and appeal\.$/,'Your account cannot trade until {0}: {1} You can still decline or withdraw offers, and appeal.'],

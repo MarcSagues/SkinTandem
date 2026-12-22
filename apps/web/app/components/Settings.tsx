@@ -4,7 +4,7 @@ import LanguagePicker from './LanguagePicker';
 import {tr} from '../i18n';
 import {useEffect,useState} from 'react';
 import {TradingSetupPanel} from './TradingSetup';
-import {useExtension} from '../extension';
+import {canHaveExtension,useExtension} from '../extension';
 import AccountData from './AccountData';
 import Avatar from './Avatar';
 import {money} from './Market';
@@ -29,7 +29,7 @@ export default function Settings({api,me,onSetupChanged,onExtension}:{api:Api;me
   catch(err){setMsg({tone:'red',text:err instanceof Error?err.message:tr('Could not save')})}finally{setState('ready')}
  }
  const m=Number(margin),d=discount.trim()===''?null:Number(discount),known=margin.trim()!==''&&Number.isFinite(m)&&(d===null||Number.isFinite(d));
- const ask=100_00*(1+m/100),sections=[['account',tr('Account')],['steam',tr('Steam trading')],['listings',tr('Listing defaults')],['appearance',tr('Appearance')],['extension',tr('Browser extension')],['data',tr('Your data')]];
+ const ask=100_00*(1+m/100),sections=[['account',tr('Account')],['steam',tr('Steam trading')],['listings',tr('Listing defaults')],['appearance',tr('Appearance')],...(canHaveExtension()?[['extension',tr('Browser extension')]]:[]),['data',tr('Your data')]];
  const tile=(mode:'dark'|'light')=>{const t=themeTokens(mode,look.accent);return <b key={mode} style={{background:t.bg,'--line':t['border-light'],'--accent':t.accent} as React.CSSProperties}/>};
  return <section className="set-page">
   <div className="pagehead"><h1>{tr('Settings')}</h1></div>
@@ -49,7 +49,7 @@ export default function Settings({api,me,onSetupChanged,onExtension}:{api:Api;me
     <div className="set-row"><div><strong>{tr('Accent colour')}</strong><small>{ACCENTS.find(a=>a.id===look.accent)?.name}</small></div><div className="set-accents" role="group" aria-label={tr('Accent colour')}>{ACCENTS.map(a=><button type="button" className="set-accent" key={a.id} aria-pressed={look.accent===a.id} aria-label={a.name} title={a.name} onClick={()=>change({...look,accent:a.id})}><i style={{background:themeTokens(preview,a.id).accent}} aria-hidden="true"/></button>)}</div></div>
     <div className="set-row"><div><strong>{tr('Language')}</strong><small>{tr('Changing it reloads the page.')}</small></div><LanguagePicker bare/></div>
    </div></section>
-   <section id="extension" aria-labelledby="ext-title"><h2 id="ext-title">{tr('Browser extension')}</h2><div className="set-rows"><div className="set-row"><div><strong>{ext?tr('Installed · v{0}',ext):tr('Not installed')}</strong><small>{tr('Optional. It selects the agreed items for you in Steam\'s trade window.')}</small></div><div className="set-row-actions"><button type="button" className="btn outline sm" onClick={onExtension}>{ext?tr('How it works'):tr('Set up the extension')}</button></div></div></div></section>
+   {canHaveExtension()&&<section id="extension" aria-labelledby="ext-title"><h2 id="ext-title">{tr('Browser extension')}</h2><div className="set-rows"><div className="set-row"><div><strong>{ext?tr('Installed · v{0}',ext):tr('Not installed')}</strong><small>{tr('Optional. It selects the agreed items for you in Steam\'s trade window.')}</small></div><div className="set-row-actions"><button type="button" className="btn outline sm" onClick={onExtension}>{ext?tr('How it works'):tr('Set up the extension')}</button></div></div></div></section>}
    <AccountData api={api}/>
   </div>
  </section>;

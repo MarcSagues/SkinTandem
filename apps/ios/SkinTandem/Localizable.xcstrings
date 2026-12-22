@@ -1,0 +1,46 @@
+{
+ "sourceLanguage": "en",
+ "strings": {
+  "Cancel": {
+   "localizations": {
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Cancelar"
+     }
+    }
+   }
+  },
+  "No connection": {
+   "localizations": {
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Sin conexión"
+     }
+    }
+   }
+  },
+  "SkinTandem needs the internet to show skins and trades. Check your connection and try again.": {
+   "localizations": {
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "SkinTandem necesita internet para mostrar skins e intercambios. Revisa tu conexión e inténtalo de nuevo."
+     }
+    }
+   }
+  },
+  "Try again": {
+   "localizations": {
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Reintentar"
+     }
+    }
+   }
+  }
+ },
+ "version": "1.0"
+}

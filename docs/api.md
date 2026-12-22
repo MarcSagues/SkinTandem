@@ -21,6 +21,7 @@ Base `http://127.0.0.1:4000/api/v1`. For authenticated calls use the HttpOnly ap
 | GET /requests/community | Requests others can fulfill |
 | PATCH /requests/:id, /requests/:id/active | Edit and pause/reactivate |
 | GET /public/listings | No sign-in: up to 12 listed skins, without traders. Cached for 60 s |
+| GET /me/blocks; PUT, DELETE /me/blocks/:id | Blocked traders. A block hides both from each other, stops offers and messages and closes open offers; agreements stay |
 | POST /auth/logout-all | Close every session of the account |
 | DELETE /requests/:id | Delete an own request (offers already sent stay) |
 | GET /requests/:id/matches | Matches, near matches, two-way matches |

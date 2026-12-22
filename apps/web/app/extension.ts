@@ -6,6 +6,9 @@ import {useEffect,useState} from 'react';
 export const EXTENSION_STORE_URL=process.env.NEXT_PUBLIC_EXTENSION_URL||'';
 export const EXTENSION_ATTR='data-skintandem-extension';
 
+/** S23-F: phones and the iPhone app have no browser extensions, so there the site does not mention it. */
+export const canHaveExtension=(agent=typeof navigator==='undefined'?'':navigator.userAgent)=>!/SkinTandemApp|Android|iPhone|iPad|Mobile/i.test(agent);
+
 /** The extension's version when it is installed and active on this page, else null. It marks <html> and fires an event. */
 export function useExtension():string|null{
  const [version,setVersion]=useState<string|null>(null);

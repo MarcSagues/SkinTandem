@@ -18,3 +18,4 @@
 .room-draft .tradecol:first-child .trade-items{padding:14px}
 @media(max-width:900px){.room-draft .tradecols{grid-template-columns:minmax(0,1fr)}.room-draft .tradecol:last-child{order:-1}.room-draft .tradecol .trade-items{min-height:0}}
 @media(max-width:700px){.pick-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));max-height:52dvh}.room-draft .pick-grid{max-height:none}.trade-skin .swap-pic{--w:62px}.room-draft .trade-actions{display:none}}
+.trade-name{font:inherit;letter-spacing:inherit;color:inherit;padding:0;text-decoration:underline;text-decoration-color:var(--border-light);text-underline-offset:4px;text-decoration-thickness:1px}.trade-name:hover{text-decoration-color:var(--accent)}

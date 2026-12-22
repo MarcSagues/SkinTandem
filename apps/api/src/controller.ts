@@ -36,7 +36,7 @@ export class ApiController {
   return inventoryLookup(this.svc.db,await this.svc.actor(actor),title);
  }
  @Get('me/inventory') async inventory(@Actor() actor:string){return this.svc.inventory(await this.svc.actor(actor))}
- @Get('traders/:id') async trader(@Actor() actor:string,@Param('id')id:string){await this.svc.actor(actor);return this.svc.traderProfile(parse(Id,id))}
+ @Get('traders/:id') async trader(@Actor() actor:string,@Param('id')id:string){return this.svc.traderProfile(parse(Id,id),await this.svc.actor(actor))}
  @Get('traders/:id/inventory') async traderInventory(@Actor() actor:string,@Param('id')id:string,@Query('tradeId')tradeId?:string){return this.svc.traderInventory(await this.svc.actor(actor),parse(Id,id),tradeId===undefined?undefined:parse(Id,tradeId))}
  /** S06-J: what a visitor sees before signing in: a few listed skins, never who has them. */
  @Anonymous() @Get('public/listings') publicListings(@Res({passthrough:true})res:Response){res.setHeader('Cache-Control','public, max-age=60');return this.svc.publicListings()}

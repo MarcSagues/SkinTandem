@@ -2,7 +2,7 @@
 import {tr} from '../i18n';
 import {useCallback,useEffect,useState} from 'react';
 import {type Api,type TradingSetupStatus,type Handoff} from '../api-types';
-import {useExtension,handoffFragment} from '../extension';
+import {canHaveExtension,useExtension,handoffFragment} from '../extension';
 import './settings.css';
 
 const STEAM_PRIVACY_URL='https://steamcommunity.com/my/tradeoffers/privacy';
@@ -62,7 +62,7 @@ export function SteamHandoffAction({api,tradeId,otherName,version,onExtension}:{
    <p className="small">{tr('Opens {0}\'s trade window on Steam (SteamID',otherName)}{' '}{h.recipientSteamId64}).{helped?'':tr(' Add exactly the agreed items below; Steam does not pre-fill them.')}</p>
    {helped?<p className="small ext-note ext-on" role="note"><strong>{tr('SkinTandem Helper is on.')}</strong> {' '}{tr('In Steam, press')}{' '}<em>{tr('Select agreed items')}</em> {' '}{tr('in its panel: it picks exactly these items and adds the code')}{' '}<span className="mono">{h.prefill!.code}</span> {' '}{tr('to the offer message. You still check them and press Send.')}</p>
    :ext?<p className="small ext-note" role="note">{tr('SkinTandem Helper can\'t pre-select this trade because not every item is synced from Steam. Add them by hand.')}</p>
-   :<p className="small ext-note" role="note">{tr('Optional: the')}{' '}<button type="button" className="textbtn" onClick={onExtension}>{tr('SkinTandem Helper')}</button> {' '}{tr('browser extension selects the agreed items for you in Steam\'s window.')}</p>}</>;
+   :canHaveExtension()&&<p className="small ext-note" role="note">{tr('Optional: the')}{' '}<button type="button" className="textbtn" onClick={onExtension}>{tr('SkinTandem Helper')}</button> {' '}{tr('browser extension selects the agreed items for you in Steam\'s window.')}</p>}</>;
  }
  return <><button className="btn primary full" disabled>{tr('Open trade offer on Steam')}</button>{h&&h.reason&&<p className="small handoff-reason">{REASONS[h.reason]?.(otherName)}</p>}</>;
 }

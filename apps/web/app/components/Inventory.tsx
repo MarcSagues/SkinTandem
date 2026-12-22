@@ -3,12 +3,13 @@ import {tr,trServer,intl} from '../i18n';
 import {useMode} from '../mode';
 import {compareEstimate} from '../trade-view';
 
-import {useEffect,useMemo,useState,type FormEvent} from 'react';
+import {useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
 import {askingPrice,minimumOffer,DEFAULT_MARGIN_PCT} from '../listing-terms';
 import {BulkList} from './BulkList';
 import type {ListingDefaults} from './Settings';
 import {lookupMessage,type LookupResult} from '../inventory-lookup';
 import {bulkEligible} from '../bulk-list';
+import {EmptySwap} from './Swap';
 import {type Item,categories,fuzzyMatches,money,wantsText,SkinVisual,SkinInfo,CardHead,AppliedStickers,LocalModal,Availability,PriceTag,rarityStyle} from './Market';
 
 type Api=<T>(path:string,method?:string,body?:unknown)=>Promise<T>;
@@ -55,6 +56,9 @@ function SteamSync({api,refresh,onOpenSetup,inventory,onAvailability}:{api:Api;r
   }catch(e){setMsg({tone:'red',text:e instanceof Error?e.message:tr('Could not sync your inventory.')})}
   finally{setBusy(false);void load()}
  }
+ // S06-K: the first visit after adding the Trade URL brings the skins by itself; later it is always the person's choice.
+ const first=useRef(false);
+ useEffect(()=>{if(s?.available&&!s.lastAttemptAt&&!s.inProgress&&!first.current){first.current=true;void sync()}});
  if(!s)return null;
  if(!s.available)return <div className="safety-notice sync-panel" role="status"><span>{trServer(s.message??'')}</span>{s.reason==='TRADE_URL_REQUIRED'&&onOpenSetup&&<button className="btn sm primary" onClick={onOpenSetup}>{tr('Add Trade URL')}</button>}</div>;
  // S06-I: one line and one button. What needs attention stays in view; the rest waits under "Details".
@@ -158,7 +162,8 @@ export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryP
  };
  return <section className="inventory-page">
   <div className="pagehead"><div><h1>{tr('Inventory')}</h1><p>{tr('Choose which skins are available to trade.')}</p></div><div className="actions">{inventoryAction(mode,syncAvailable)==='refresh'&&<button className="btn" onClick={()=>{setBusy(true);setFeedback('');setError('');void refresh().then(()=>setFeedback(tr('Inventory refreshed.'))).catch(err=>setError(err instanceof Error?err.message:tr('Unable to refresh.'))).finally(()=>setBusy(false))}} disabled={busy}>{tr('Refresh inventory')}</button>}</div></div>
-  {mode==='steam'&&<SteamSync api={api} refresh={refresh} onOpenSetup={onOpenSetup} inventory={inventory} onAvailability={setSyncAvailable}/>}<div className="invstats">
+  {mode==='steam'&&<SteamSync api={api} refresh={refresh} onOpenSetup={onOpenSetup} inventory={inventory} onAvailability={setSyncAvailable}/>}
+  {!inventory.length?<EmptySwap title={tr('Your skins will be here')}><p>{mode==='steam'&&syncAvailable===false?tr('Add your Steam Trade URL first. Then your tradable skins come from Steam by themselves.'):tr('Only tradable CS2 items from your public Steam inventory are shown. Items in trade hold appear when Steam releases them.')}</p></EmptySwap>:<><div className="invstats">
    {estimateStat(inventory,tr('Inventory estimate'))}
    {estimateStat(listed,tr('Listed estimate'))}
    <div className="stat"><small>{tr('Tradable skins')}</small><strong>{tradable.length}</strong></div>
@@ -192,7 +197,7 @@ export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryP
   </article>)}</div>:<div className="empty"><h3>{tr('No skins found')}</h3>
    {mode==='steam'&&status==='all'&&query.trim().length>=3&&query.trim().length<=100&&
     <MissingItemCheck key={query.trim()} title={query.trim()} api={api} refresh={refresh}/>}
-   <button className="btn" onClick={()=>{setQuery('');setStatus('all')}}>{tr('Clear filters')}</button></div>}
+   <button className="btn" onClick={()=>{setQuery('');setStatus('all')}}>{tr('Clear filters')}</button></div>}</>}
   {editing&&form&&<LocalModal title={editing.listed?tr('Edit listing'):tr('List a skin')} onClose={close} footer={<><button className="btn" onClick={close} disabled={busy}>{tr('Cancel')}</button><button type="submit" form="mi-listing-form" className="btn primary" disabled={busy}>{busy?tr('Saving…'):editing.listed?tr('Save listing'):tr('List skin')}</button></>}>
    <div className="mi-listing-preview"><div className="mi-preview-visual"><SkinVisual item={editing}/></div><div><h3>{editing.title}</h3><p className="price"><PriceTag item={editing}/></p><AppliedStickers item={editing} expanded/><Availability item={editing}/></div></div>
    <form id="mi-listing-form" onSubmit={e=>void save(e)} className="mi-listing-form">

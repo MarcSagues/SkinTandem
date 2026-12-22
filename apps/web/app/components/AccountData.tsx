@@ -1,10 +1,22 @@
 'use client';
 // S06-E: download your data and delete your account (API: S23-E).
 import {tr} from '../i18n';
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
+import Avatar from './Avatar';
 import type {Api} from '../api-types';
 import {useMode} from '../mode';
 import {LocalModal} from './Market';
+
+type Blocked={id:string;display_name:string;avatar_hash?:string|null};
+/** S20-B: shown only when there is somebody to unblock. */
+function BlockedTraders({api}:{api:Api}){
+ const [list,setList]=useState<Blocked[]>([]),[error,setError]=useState('');
+ useEffect(()=>{let live=true;api<Blocked[]>('/me/blocks').then(x=>{if(live)setList(x)}).catch(()=>{});return()=>{live=false}},[api]);
+ async function lift(id:string){setError('');try{await api('/me/blocks/'+encodeURIComponent(id),'DELETE');setList(l=>l.filter(x=>x.id!==id))}catch(e){setError(e instanceof Error?e.message:tr('Could not save'))}}
+ if(!list.length)return null;
+ return <section aria-labelledby="blocked-title"><h2 id="blocked-title">{tr('Blocked traders')}</h2>{error&&<div className="mi-feedback red" role="alert">{error}</div>}
+  <div className="set-rows">{list.map(x=><div className="set-row set-person" key={x.id}><div><Avatar name={x.display_name} hash={x.avatar_hash}/><strong>{x.display_name}</strong></div><div className="set-row-actions"><button type="button" className="btn outline sm" onClick={()=>void lift(x.id)}>{tr('Unblock')}</button></div></div>)}</div></section>;
+}
 
 export default function AccountData({api}:{api:Api}){
  const mode=useMode(),[busy,setBusy]=useState(false),[open,setOpen]=useState(false),[word,setWord]=useState(''),[error,setError]=useState('');
@@ -18,7 +30,7 @@ export default function AccountData({api}:{api:Api}){
  async function remove(){setBusy(true);setError('');
   try{await api('/me','DELETE',{confirm:'DELETE'});window.location.assign('/')}
   catch(e){setError(e instanceof Error?e.message:tr('Could not delete your account'));setBusy(false)}}
- return <section id="data" aria-labelledby="data-title">
+ return <><BlockedTraders api={api}/><section id="data" aria-labelledby="data-title">
   <h2 id="data-title">{tr('Your data')}</h2>
   {error&&!open&&<div className="mi-feedback red" role="alert">{error}</div>}
   <div className="set-rows">
@@ -32,5 +44,5 @@ export default function AccountData({api}:{api:Api}){
    <label className="field">{tr('Type DELETE to confirm')}<input className="input" value={word} autoComplete="off" onChange={e=>setWord(e.target.value)}/></label>
    {error&&<div className="mi-feedback red" role="alert">{error}</div>}
   </LocalModal>}
- </section>;
+ </section></>;
 }

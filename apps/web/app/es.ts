@@ -734,7 +734,6 @@ export const ES:Record<string,string>={
  "Report trader":"Denunciar trader",
  "Report":"Denunciar",
  "Items":"Objetos",
- "Whole inventory":"Todo el inventario",
  "All tradable":"Todo lo intercambiable",
  "Loading skins…":"Cargando skins…",
  "You have no listings yet.":"Aún no tienes anuncios.",

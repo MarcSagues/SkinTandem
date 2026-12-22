@@ -117,7 +117,7 @@ test('UI catalog, public profile and offer picker: authenticated demo, exact roo
   const alice=await req('/traders/alice/inventory','bob');assert.equal(alice.status,200);assert.deepEqual(alice.data.map((a:any)=>a.id).sort(),['a-knife','a-vulcan']);
   assert.equal(alice.data.find((a:any)=>a.id==='a-vulcan').listing_id,null);
   const inv=await req('/me/inventory','alice');assert.equal(inv.data.find((a:any)=>a.id==='a-knife').listing_id,'l-a-knife');
-  const catalog=await req('/catalog?q=dopler','alice');assert.equal(catalog.status,200);assert.equal(catalog.data.length,2);assert(catalog.data.every((c:any)=>c.title.includes('Doppler')&&c.phases.includes('Ruby')));
+  const catalog=await req('/catalog?q=dopler','alice');assert.equal(catalog.status,200);assert(catalog.data.length>30);assert(catalog.data.slice(0,20).every((c:any)=>c.title.includes('Doppler')&&c.phases.includes('Phase 2')));
   const fuzzy=await req('/listings?q=dopler','alice');assert.equal(fuzzy.status,200);assert.equal(fuzzy.data.length,2);
   // Condition alone uses its upper bound; selecting a max beyond its condition fails.
   const wear=await req('/requests','alice','POST',{target:{kind:'category',category:'knife'},offeredAssetIds:['a-knife'],wear:'FN'});assert.equal(wear.status,201);assert.equal(Number(wear.data.max_float),.07);

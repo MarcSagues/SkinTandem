@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { connectDb, migrate } from '../src/db.ts';
+import { catalogItem } from '../src/item-catalog.ts';
 import { MarketplaceService } from '../src/service.ts';
 import { testConfig } from './db-target.ts';
 
@@ -22,7 +23,8 @@ test('a request shows the picture of the wanted phase, never another phase; only
     const mine = new Map((await service.requests('bob')).map(r => [r.id, r as Record<string, any>]));
     assert.equal(mine.get(four.id)!.target_icon, 'iconPhaseFour');
     assert.equal(mine.get(four.id)!.also_want[0].icon_path, 'iconPhaseOne');
-    assert.equal(mine.get(ruby.id)!.target_icon, null);
+    // S24-H: no trader has a Ruby, so its picture comes from the full CS2 list, never from another phase.
+    assert.equal(mine.get(ruby.id)!.target_icon, catalogItem(title)!.icons!.Ruby);
     assert.equal(mine.get(ruby.id)!.target_rarity, 'eb4b4b');
     assert.ok(mine.get(any.id)!.target_icon);
     const seen = (await service.community('alice') as Record<string, any>[]).find(r => r.id === four.id)!;

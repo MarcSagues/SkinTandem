@@ -50,6 +50,11 @@ jobs:
           open_app() { xcrun simctl terminate "$device" $app 2>/dev/null || true; SIMCTL_CHILD_SKINTANDEM_URL="$1" xcrun simctl launch "$device" $app -AppleLanguages "($2)" -AppleLocale "$2"; sleep "$3"; xcrun simctl io "$device" screenshot "shots/$4.png"; }
           open_app http://localhost:3000 es 30 home
           open_app http://localhost:3999 es 8 offline
+          swiftc -o read-text scripts/ios/read-text.swift
+          for shot in home offline; do echo "== $shot"; ./read-text "shots/$shot.png" | tee "shots/$shot.txt"; done
+          # The page really renders inside the app, with live data from the API, and the offline page is native and in Spanish.
+          grep -qi "skin por skin" shots/home.txt; grep -qi "Alice" shots/home.txt
+          grep -qi "Sin conexi" shots/offline.txt; grep -qi "Reintentar" shots/offline.txt
           # Still running: launching twice must not leave a crash behind.
           xcrun simctl spawn "$device" launchctl list | grep -q "$app"
       - uses: actions/upload-artifact@v4

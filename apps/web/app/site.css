@@ -64,3 +64,15 @@ body>.main{flex:1 0 auto;width:100%}
 .legal-lang{float:right;margin:4px 0 0}
 /* On phones the search bar is sticky (z-index 25) and covered the open category panel. */
 @media(max-width:700px){.market-page .cat-wrap{z-index:26}.trade-skin .thumb{overflow:hidden;grid-template-rows:minmax(0,1fr)}.trade-skin .thumb img{min-height:0}}
+/* S06-J: touch and mouse. iOS zooms the page into any field whose text is under 16px. */
+.touch-only{display:none}@media(hover:none){.touch-only{display:inline}.mouse-only{display:none}}
+@media(pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea,.input,.select{font-size:16px!important}}
+/* Signed out: what is on the Market now. */
+.landing-now{max-width:1140px;margin:clamp(34px,6vw,72px) auto 0}.landing-now h2{font-size:20px;margin:0 0 4px}.landing-now>p{color:var(--muted);margin:0 0 16px}
+.landing-now ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.landing-now li{display:grid;gap:2px;padding:10px;border-radius:10px;background:var(--surface);border:1px solid var(--hairline);min-width:0}.landing-now .swap-pic{width:100%;--w:100%;margin-bottom:6px}
+.landing-now li strong{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.landing-now li small{color:var(--muted);font-size:12.5px}.landing-now li b{font-size:15px;font-variant-numeric:tabular-nums;margin-top:3px}
+@media(max-width:620px){.landing-now ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+.navcount.on-icon{position:absolute;top:4px;left:calc(50% + 6px)}.mobile-nav button{position:relative}
+/* The magnifier covered part of the skin on every card. */
+@media(hover:hover){.item .st-preview{opacity:0;transition:opacity .12s}.item:hover .st-preview,.item:focus-within .st-preview,.st-preview:focus-visible{opacity:1}}

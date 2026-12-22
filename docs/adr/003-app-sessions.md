@@ -12,3 +12,7 @@ Official references reviewed 2026-12-19:
 - https://partner.steamgames.com/doc/features/auth#website
 - https://partner.steamgames.com/doc/webapi/IEconService
 - https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html (implementation review reference)
+
+## Update 2026-12-22 (S06-J): thirty days
+
+The absolute lifetime is now **30 days** (it was eight hours). Signing in through Steam again every day pushed people away and trained them to type their Steam password often, which is itself a phishing risk. What limits the damage of a stolen session: the cookie stays HttpOnly, SameSite=Strict, Secure and host-only; the lifetime is absolute, with no silent renewal; `POST /auth/logout-all` (Settings › Your data) revokes every session at once; and a session can never move skins, because every exchange is confirmed by its owner in the Steam app.

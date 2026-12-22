@@ -1,9 +1,10 @@
 'use client';
 import {tr,moneyLocale} from '../i18n';
 import Avatar from './Avatar';
+import {Pic,Pics,SwapMark,EmptySwap,type Picture} from './Swap';
 import {CardSkeleton,RowSkeleton} from './Skeleton';
-import {CardHead,SkinImage,LocalModal,steamImage,imageFor,rarityStyle,type Item} from './Market';
-import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from 'react';
+import {CardHead,SkinImage,LocalModal,rarityStyle,type Item} from './Market';
+import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
 import {sum,hasEstimate,estimateText,compareEstimate} from '../trade-view';
 import {estimateTooltip} from '../api-types';
 import './looking-for.css';
@@ -36,22 +37,6 @@ const maxByWear:Record<Wear,number>={FN:.07,MW:.15,FT:.38,WW:.45,BS:1};
 const minByWear:Record<Wear,number>={FN:0,MW:.07,FT:.15,WW:.38,BS:.45};
 const wearOf=(n:number):Wear=>n<.07?'FN':n<.15?'MW':n<.38?'FT':n<.45?'WW':'BS';
 const available=(x:LFItem)=>x.tradable&&!x.reserved;
-// S06-I (Marc): a request is a swap with two sides, "you give ⇄ you want", drawn with the skins' own pictures.
-// S10-T: every Doppler phase has its own picture. Without a known Steam icon for that phase, a colour swatch stands in
-// rather than another phase's picture.
-const PHASE_COLOURS:Record<string,string>={'Phase 1':'linear-gradient(135deg,#1b1b22,#7a2a5c)','Phase 2':'linear-gradient(135deg,#7a2a6a,#e05aa8)','Phase 3':'linear-gradient(135deg,#1f6b5a,#4aa0b8)','Phase 4':'linear-gradient(135deg,#1d3fa8,#6a8cff)',Ruby:'linear-gradient(135deg,#6a0d16,#e0243a)',Sapphire:'linear-gradient(135deg,#0b2c8c,#2f7bff)','Black Pearl':'linear-gradient(135deg,#120c1c,#5a3a7a)',Emerald:'linear-gradient(135deg,#0b5a2c,#2fd27a)'};
-type Picture={title:string;category?:string|null;phase?:string|null;icon_path?:string|null;rarity_color?:string|null;catalog_key?:string|null};
-function Pic({item,size='md',broad=false}:{item:Picture;size?:'sm'|'md'|'lg';broad?:boolean}){
- const steam=steamImage(item),local=broad?ITEM_CATEGORIES.find(c=>c.id===item.category)?.image:imageFor({title:item.title,catalog_key:item.catalog_key} as Item);
- const src=steam??(local&&(broad||!item.phase||!PHASE_COLOURS[item.phase]||item.catalog_key)?'/assets/'+local:null);
- return <span className={'swap-pic swap-pic-'+size+(broad?' swap-pic-broad':'')} style={rarityStyle(item)} title={skinLabel(item.title,item.phase??null)}>
-  {src?<img src={src} alt="" loading="lazy" referrerPolicy="no-referrer"/>:item.phase&&PHASE_COLOURS[item.phase]?<b className="swap-phase" style={{background:PHASE_COLOURS[item.phase]}}>{item.phase}</b>:<b>{broad?'?':item.title.replace('★ ','').split(' | ').pop()}</b>}</span>;
-}
-function Pics({items,size='md',max=4}:{items:Picture[];size?:'sm'|'md'|'lg';max?:number}){return <span className="swap-pics">{items.slice(0,max).map((x,i)=><Pic key={i} item={x} size={size}/>)}{items.length>max&&<span className={'swap-pic swap-more swap-pic-'+size}>+{items.length-max}</span>}</span>}
-/** The same swap mark as in Trades. */
-export const SwapMark=()=><svg className="swap-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg>;
-/** An empty swap: used where there is nothing yet. */
-export function EmptySwap({title,children}:{title:string;children:ReactNode}){return <div className="panel swap-empty"><div className="swap-empty-art" aria-hidden="true"><i/><SwapMark/><i/></div><h2>{title}</h2>{children}</div>}
 /** What a request wants, as pictures: the first skin (or a whole category) and the others wanted with it. */
 type Wanting=Pick<Request,'target_kind'|'target_category'|'target_title'|'phase'|'also_want'>&{target_icon?:string|null;target_rarity?:string|null};
 const isBroad=(r:Wanting)=>r.target_kind!=='skin';

@@ -41,8 +41,8 @@ with sync_playwright() as p:
     expect(page.get_by_text("You can fulfill this",exact=True)).to_be_visible()
     page.get_by_role("button",name="Make offer",exact=True).first.click()
     expect(page.get_by_role("heading",name="Trade with Bob")).to_be_visible()
-    expect(page.get_by_text("Karambit | Tiger Tooth",exact=True)).to_be_visible()
-    expect(page.get_by_text("Sport Gloves | Vice",exact=True)).to_be_visible()
+    expect(page.locator(".pick-item.on").get_by_text("Karambit | Tiger Tooth",exact=True)).to_be_visible()
+    expect(page.locator(".tradecol").nth(1).get_by_text("Sport Gloves | Vice",exact=True)).to_be_visible()
     shot(page,"02-prefilled-draft.png")
     page.get_by_role("button",name="Discard",exact=False).first.click()
     page.get_by_role("button",name="+ New request").click()
@@ -61,9 +61,7 @@ with sync_playwright() as p:
     # Draft a second offer using the same skin, this time to Charlie.
     nav.get_by_role("button",name="Market").click()
     page.locator(".marketgrid article").filter(has_text="Butterfly Knife").get_by_role("button",name="Offer",exact=True).click()  # S10-G: the card action is "Offer"
-    page.get_by_role("button",name="Edit offered items").click()
-    page.get_by_role("dialog").locator(".selector-option").filter(has_text="Karambit | Tiger Tooth").locator("input").check()
-    page.get_by_role("button",name="Apply selection").click()
+    page.locator(".pick-item").filter(has_text="Karambit | Tiger Tooth").locator("input").check()
     page.get_by_role("button",name="Send offer",exact=True).first.click()
     expect(page.get_by_text("Waiting for Charlie",exact=True)).to_be_visible()
     # Bob counters adding his unlisted Redline to received side, Alice accepts.
@@ -74,7 +72,7 @@ with sync_playwright() as p:
     page.get_by_role("button",name="Counter",exact=True).click()
     expect(page.get_by_text("Draft of revision 2")).to_be_visible()
     page.get_by_role("button",name="Edit offered items").click()
-    page.get_by_role("dialog").locator(".selector-option").filter(has_text="AK-47 | Redline").locator("input").check()
+    page.get_by_role("dialog").locator(".pick-item").filter(has_text="AK-47 | Redline").locator("input").check()
     page.get_by_role("button",name="Apply selection").click()
     page.get_by_role("button",name="Send revision",exact=True).first.click()
     expect(page.get_by_text("Waiting for Alice",exact=True)).to_be_visible()

@@ -20,7 +20,7 @@ export default async function Page(props:LegalProps){
  <h2>What other people see</h2>
  <p>Signed-in traders can see your Steam name and avatar, a link to your Steam profile, your listings and requests, and the tradable skins in your public inventory once you have synced it. Your Trade URL is shown only to the trader who must send you an agreed offer. Chat is visible to the two traders and, if reported, to moderators.</p>
  <h2>Cookies and storage in your browser</h2>
- <p>One essential session cookie (8 hours) and, while you sign in, one that protects the sign-in (10 minutes). Your colour theme and language are saved in your browser. Nothing else, so there is no cookie banner.</p>
+ <p>One essential session cookie (30 days) and, while you sign in, one that protects the sign-in (10 minutes). Your colour theme and language are saved in your browser. Nothing else, so there is no cookie banner.</p>
  <h2>Services involved</h2>
  <p>Steam confirms your sign-in and serves profiles, inventories and images; loading an image tells Steam&apos;s image network your IP address. Reference prices come from CSFloat and Skinport; they receive item names, never anything about you. If the operator enables phase details, the public inspect codes of your items are sent to the provider that decodes them when you ask for it. The server is run by a hosting provider on the operator&apos;s behalf.</p>
  <h2>The browser extension</h2>

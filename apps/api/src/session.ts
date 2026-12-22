@@ -3,7 +3,7 @@ import type { Database } from './db.ts';
 import { fail } from './errors.ts';
 
 export const SESSION_COOKIE='skintandem_session';
-export const SESSION_TTL_SECONDS=28800; // Eight-hour absolute lifetime; no implicit extension.
+export const SESSION_TTL_SECONDS=30*86400; // S06-J: thirty days, absolute, no implicit extension (ADR-003). "Sign out everywhere" revokes them all.
 export type SessionIdentity={actor:string;csrfToken:string;expiresAt:string};
 export type IssuedSession=SessionIdentity & {sessionToken:string};
 export type SessionMode='DEMO'|'STEAM'|'DISABLED';
@@ -83,6 +83,11 @@ export class SessionService {
   if(!session)fail(401,'AUTHENTICATION_REQUIRED','Sign in to continue');
   if(!validToken(csrfToken)||!equalHash(hash(csrfToken),hash(session.csrfToken)))fail(403,'CSRF_INVALID','Missing or invalid CSRF token');
   return session;
+ }
+
+ /** S06-J: every open session of the account, this one included. */
+ async revokeAll(actor:string):Promise<void>{
+  await this.db.query('UPDATE app_sessions SET revoked_at=$2 WHERE actor_id=$1 AND revoked_at IS NULL AND auth_mode=$3',[actor,this.clock().toISOString(),this.mode]);
  }
 
  async revoke(sessionToken:string|undefined):Promise<void>{

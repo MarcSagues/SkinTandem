@@ -100,7 +100,7 @@ export function SkinInfo({item,onClick,children}:{item:Item;onClick?:()=>void;ch
  return <div className="itembody">
   {parts.length>1&&<div className="itemtype">{parts[0]}</div>}
   {onClick?<button type="button" className="itemname skin-title-button" title={item.title} onClick={onClick}>{display}</button>:<div className="itemname" title={item.title}>{display}</div>}
-  <div className="pricebar"><span className="price" title={estimateTitle(item)}><PriceTag item={item}/></span><Availability item={item}/></div>
+  <div className="pricebar"><span className="price" title={estimateTitle(item)}><PriceTag item={item}/></span>{(!item.tradable||item.reserved||item.sync_required)&&<Availability item={item}/>}</div>
   {askingPrice(item)!==null&&<div className="asking-line" title={tr('Asking price = estimate + the seller\'s margin. A minimum only warns; offers are never blocked.')}>{tr('Asking')}{' '}{money(askingPrice(item)!)}{minimumOffer(item)!==null&&<> {' '}{tr('· min')}{' '}{money(minimumOffer(item)!)}</>}</div>}
   {/* S10-G: one line of facts (float · phase · Fade % · pattern); stickers are on the image, the rest in the pop-up. */}
   {(()=>{const f=cardFacts(item);return <div className="itemdata" title={metadataTooltip(item)}><span>{f.left}</span>{f.right&&<span>{f.right}</span>}</div>})()}

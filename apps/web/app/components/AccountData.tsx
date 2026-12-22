@@ -12,6 +12,9 @@ export default function AccountData({api}:{api:Api}){
   try{const data=await api<unknown>('/me/export'),url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
    const a=document.createElement('a');a.href=url;a.download='skintandem-data.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10_000)}
   catch(e){setError(e instanceof Error?e.message:tr('Could not prepare your data'))}finally{setBusy(false)}}
+ async function closeAll(){setBusy(true);setError('');
+  try{await api('/auth/logout-all','POST');window.location.assign('/')}
+  catch(e){setError(e instanceof Error?e.message:tr('Could not sign out. Try again.'));setBusy(false)}}
  async function remove(){setBusy(true);setError('');
   try{await api('/me','DELETE',{confirm:'DELETE'});window.location.assign('/')}
   catch(e){setError(e instanceof Error?e.message:tr('Could not delete your account'));setBusy(false)}}
@@ -19,6 +22,7 @@ export default function AccountData({api}:{api:Api}){
   <h2 id="data-title">{tr('Your data')}</h2>
   {error&&!open&&<div className="mi-feedback red" role="alert">{error}</div>}
   <div className="set-rows">
+   <div className="set-row"><div><strong>{tr('Your sessions')}</strong><small>{tr('You stay signed in for 30 days on each device. If you lost one, close them all.')}</small></div><div className="set-row-actions"><button type="button" className="btn outline sm" disabled={busy} onClick={()=>void closeAll()}>{tr('Sign out everywhere')}</button></div></div>
    <div className="set-row"><div><strong>{tr('Download your data')}</strong><small>{tr('Everything SkinTandem stores about you, in one file. See')}{' '}<a className="textbtn" href="/privacy">{tr('Privacy')}</a>.</small></div><div className="set-row-actions"><button type="button" className="btn outline sm" disabled={busy} onClick={()=>void download()}>{tr('Download my data')}</button></div></div>
    <div className="set-row"><div><strong>{tr('Delete your account')}</strong><small>{mode==='steam'?tr('Removes your data and closes your open offers. It cannot be undone.'):tr('Demo accounts cannot be deleted.')}</small></div>{mode==='steam'&&<div className="set-row-actions"><button type="button" className="btn danger sm" disabled={busy} onClick={()=>{setWord('');setError('');setOpen(true)}}>{tr('Delete account')}</button></div>}</div>
   </div>

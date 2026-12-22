@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "SkinTandem Helper",
   "short_name": "SkinTandem",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Selects the items you agreed on SkinTandem in Steam's trade window. You always press Send yourself.",
   "permissions": ["storage"],
   "minimum_chrome_version": "111",

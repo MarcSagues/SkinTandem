@@ -19,7 +19,9 @@ test('catalog returns one icon per phase of a skin, keyed by phase', async () =>
     await ins('t-ruby', 'bob', 'Ruby', null);
     const market = new MarketplaceService(db);
     const row = (await market.catalog('m9 doppler')).find(r => r.title === '★ M9 Bayonet | Doppler') as unknown as { icons: Record<string, string>; phases: string[] };
-    assert.deepEqual(row.icons, { 'Phase 1': 'iconPhaseOne', 'Phase 4': 'iconPhaseFour' });
+    assert.equal(row.icons['Phase 1'], 'iconPhaseOne'); assert.equal(row.icons['Phase 4'], 'iconPhaseFour');
+    // S24-H: phases nobody here has take their own picture from the full CS2 list.
+    assert.equal(new Set(Object.values(row.icons)).size, 7);
     assert.ok(row.phases.includes('Ruby'), 'phases without a known icon are still offered');
   } finally { await db.close(); }
 });

@@ -38,7 +38,7 @@ const currency=new Intl.NumberFormat(moneyLocale,{style:'currency',currency:'EUR
 export const money=(cents:number)=>currency.format(cents/100);
 /** Unavailable prices must never be shown as €0.00. */
 export const hasPrice=(item:Pick<Item,'price_known'|'price_minor'>)=>item.price_known!==false&&item.price_minor>0;
-export function PriceTag({item}:{item:Item}){return hasPrice(item)?<>{money(item.price_minor)}<span className="est">{tr('est.')}</span></>:<span className="no-price">{!item.phase&&/\| (Gamma )?Doppler$/i.test(item.title)?tr('Phase needed'):tr('No price yet')}</span>}
+export function PriceTag({item}:{item:Item}){return hasPrice(item)?<>{money(item.price_minor)} <span className="est">{tr('est.')}</span></>:<span className="no-price">{!item.phase&&/\| (Gamma )?Doppler$/i.test(item.title)?tr('Phase needed'):tr('No price yet')}</span>}
 const STEAM_ICON=/^[A-Za-z0-9_-]{1,2048}$/;
 export const steamImage=(item:Pick<Item,'icon_path'>)=>item.icon_path&&STEAM_ICON.test(item.icon_path)?`https://community.cloudflare.steamstatic.com/economy/image/${item.icon_path}/256fx256f`:null;
 export const categories:ReadonlyArray<{id:string;name:string;image?:string;singular?:string}>=[{id:'all',name:tr('All items')},...ITEM_CATEGORIES];
@@ -94,6 +94,12 @@ export function AppliedStickers({item,expanded=false}:{item:ItemDetails;expanded
  if(expanded)return <div className="applied-stickers"><strong>{title}</strong><p>{label}</p></div>;
  return <details className="applied-stickers"><summary title={label}>{title}</summary><p>{label}</p></details>;
 }
+/** S06-M: how far the asking value is from the estimate; what "Best deals" sorts by. */
+export function Deal({item}:{item:Item}){
+ const ask=askingPrice(item);if(ask===null||!hasPrice(item))return null;
+ const pct=Math.round(100*(ask-item.price_minor)/item.price_minor);if(!pct)return null;
+ return <span className={'deal'+(pct<0?' deal-good':'')} title={pct<0?tr('Asks {0} % less than the estimate',-pct):tr('Asks {0} % more than the estimate',pct)}>{pct<0?'−':'+'}{Math.abs(pct)}&nbsp;%</span>;
+}
 export function SkinInfo({item,onClick,children}:{item:Item;onClick?:()=>void;children?:ReactNode}){
  const parts=item.title.split(' | '),display=parts.length>1?parts.slice(1).join(' | '):item.title;
  const float=item.float==null?null:Number(item.float),valid=float!=null&&Number.isFinite(float);
@@ -101,7 +107,7 @@ export function SkinInfo({item,onClick,children}:{item:Item;onClick?:()=>void;ch
   {parts.length>1&&<div className="itemtype">{parts[0]}</div>}
   {onClick?<button type="button" className="itemname skin-title-button" title={item.title} onClick={onClick}>{display}</button>:<div className="itemname" title={item.title}>{display}</div>}
   <div className="pricebar"><span className="price" title={estimateTitle(item)}><PriceTag item={item}/></span>{(!item.tradable||item.reserved||item.sync_required)&&<Availability item={item}/>}</div>
-  {askingPrice(item)!==null&&<div className="asking-line" title={tr('Asking price = estimate + the seller\'s margin. A minimum only warns; offers are never blocked.')}>{tr('Asking')}{' '}{money(askingPrice(item)!)}{minimumOffer(item)!==null&&<> {' '}{tr('· min')}{' '}{money(minimumOffer(item)!)}</>}</div>}
+  {askingPrice(item)!==null&&<div className="asking-line" title={tr('Asking price = estimate + the seller\'s margin. A minimum only warns; offers are never blocked.')}>{tr('Asking')}{' '}{money(askingPrice(item)!)}<Deal item={item}/>{minimumOffer(item)!==null&&<> {' '}{tr('· min')}{' '}{money(minimumOffer(item)!)}</>}</div>}
   {/* S10-G: one line of facts (float · phase · Fade % · pattern); stickers are on the image, the rest in the pop-up. */}
   {(()=>{const f=cardFacts(item);return <div className="itemdata" title={metadataTooltip(item)}><span>{f.left}</span>{f.right&&<span>{f.right}</span>}</div>})()}
   {valid&&<div className="floatline" title={tr('Float {0}',formatItemFloat(item.float))}><i style={{left:`${Math.min(100,Math.max(0,float!*100))}%`}}/></div>}
@@ -155,7 +161,9 @@ export function MarketCard({listing,listMode,onDetail,onOffer}:{listing:Listing;
   </div>
  </article>
 }
-type MarketProps={api:Api;reloadKey?:number;onMakeOffer:(prefill:OfferPrefill)=>void;onProfile:(id:string)=>void;onNewRequest:()=>void;onInventory:()=>void};
+type MarketProps={api:Api;reloadKey?:number;onMakeOffer:(prefill:OfferPrefill)=>void;onProfile:(id:string)=>void;onNewRequest:()=>void;onInventory:()=>void;memory:{current:MarketMemory|null}};
+/** S06-M: what the Market looked like when it was left. */
+export type MarketMemory={at:number;category:string;query:string;ownOnly:boolean;accepted:string;conditions:string[];sort:Sort;view:'skins'|'inventories';layout:'grid'|'list';weapon:string|null;skin:string|null;special:string[];advanced:AdvancedFilters;page:MarketPage|null};
 type Sort='value-low'|'value-high'|'float'|'name'|'newest'|'best-deal';
 /** S10-Q: one card of the category strip: a skin, its lowest price overall and per wear. */
 export type SkinGroup={name:string;weapon:string;count:number;minPrice:number|null;icon:string|null;color:string|null;wears:Record<string,number>};
@@ -186,9 +194,12 @@ export function marketQuery(f:{category:string;query:string;ownOnly:boolean;acce
  const q=p.toString();return '/market'+(q?'?'+q:'');
 }
 /** S10-Q: one row of categories (text and chevron); the open one shows its panel underneath. */
-function CategoryBar({categories,active,openId,onPick}:{categories:{id:string;name:string}[];active:string;openId:string|null;onPick:(id:string)=>void}){
- return <nav className="cat-bar" aria-label={tr('Categories')}>{categories.map(c=><button type="button" key={c.id} aria-pressed={active===c.id} aria-expanded={c.id!=='all'?openId===c.id:undefined}
-  className={'cat-tab'+(active===c.id?' active':'')+(openId===c.id?' open':'')} onClick={()=>onPick(c.id)}>{c.name}{c.id!=='all'&&<svg className={'cat-caret'+(openId===c.id?' up':'')} aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>}</button>)}</nav>;
+function CategoryBar({categories,active,openId,onPick,empty}:{empty?:(id:string)=>boolean;categories:{id:string;name:string}[];active:string;openId:string|null;onPick:(id:string)=>void}){
+ // S06-M: the bar fades at the edge while there are more categories to scroll to.
+ const bar=useRef<HTMLElement|null>(null),[more,setMore]=useState(false);
+ useEffect(()=>{const el=bar.current;if(!el)return;const update=()=>setMore(el.scrollLeft+el.clientWidth<el.scrollWidth-4);update();el.addEventListener('scroll',update,{passive:true});window.addEventListener('resize',update);return()=>{el.removeEventListener('scroll',update);window.removeEventListener('resize',update)}},[categories.length]);
+ return <nav ref={bar} className={'cat-bar'+(more?' has-more':'')} aria-label={tr('Categories')}>{categories.map(c=><button type="button" key={c.id} aria-pressed={active===c.id} aria-expanded={c.id!=='all'?openId===c.id:undefined}
+  className={'cat-tab'+(empty?.(c.id)?' none':'')+(active===c.id?' active':'')+(openId===c.id?' open':'')} onClick={()=>onPick(c.id)}>{c.name}{c.id!=='all'&&<svg className={'cat-caret'+(openId===c.id?' up':'')} aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>}</button>)}</nav>;
 }
 const STEAM_THUMB=(path:string)=>STEAM_ICON.test(path)?`https://community.cloudflare.steamstatic.com/economy/image/${path}/256fx192f`:null;
 /** S10-Q: weapon tabs and a strip of skin cards ("from €X", lowest price per wear on hover); a card filters to that skin. */
@@ -228,15 +239,17 @@ function CategoryPanel({name,weapons,weapon,onWeapon,skins,skin,onSkin,loading}:
   </div>
  </section>;
 }
-export default function Market({api,reloadKey=0,onMakeOffer,onProfile,onNewRequest,onInventory}:MarketProps){
- const [category,setCategory]=useState('all'),[query,setQuery]=useState(''),[ownOnly,setOwnOnly]=useState(false),[accepted,setAccepted]=useState('all'),[conditions,setConditions]=useState<string[]>([]),[sort,setSort]=useState<Sort>('best-deal'),[view,setView]=useState<'skins'|'inventories'>('skins'),[layout,setLayout]=useState<'grid'|'list'>('grid'),[mobileFilters,setMobileFilters]=useState(false),[detail,setDetail]=useState<Listing|null>(null),[menu,setMenu]=useState(false),[guide,setGuide]=useState(false);
- const [page,setPage]=useState<MarketPage|null>(null),[loading,setLoading]=useState(false),[loadError,setLoadError]=useState(''),[search,setSearch]=useState('');
+export default function Market({api,reloadKey=0,onMakeOffer,onProfile,onNewRequest,onInventory,memory}:MarketProps){
+ // S06-M: coming back to the Market finds it as it was left: search, filters, order and the listings already loaded.
+ const [was]=useState(()=>memory.current);
+ const [category,setCategory]=useState(was?.category??'all'),[query,setQuery]=useState(was?.query??''),[ownOnly,setOwnOnly]=useState(was?.ownOnly??false),[accepted,setAccepted]=useState(was?.accepted??'all'),[conditions,setConditions]=useState<string[]>(was?.conditions??[]),[sort,setSort]=useState<Sort>(was?.sort??'best-deal'),[view,setView]=useState<'skins'|'inventories'>(was?.view??'skins'),[layout,setLayout]=useState<'grid'|'list'>(was?.layout??'grid'),[mobileFilters,setMobileFilters]=useState(false),[detail,showDetail]=useState<Listing|null>(null),[menu,setMenu]=useState(false),[guide,setGuide]=useState(false);
+ const [page,setPage]=useState<MarketPage|null>(was?.page??null),[loading,setLoading]=useState(false),[loadError,setLoadError]=useState(''),[search,setSearch]=useState(was?.query??'');
  useEffect(()=>{const t=setTimeout(()=>setSearch(query),250);return()=>clearTimeout(t)},[query]);
  // S10-N: weapon tab, special and the typed filters (debounced like the search).
- const [weapon,setWeapon]=useState<string|null>(null),[special,setSpecial]=useState<string[]>([]),[advanced,setAdvanced]=useState<AdvancedFilters>(NO_ADVANCED),[advancedSent,setAdvancedSent]=useState<AdvancedFilters>(NO_ADVANCED);
+ const [weapon,setWeapon]=useState<string|null>(was?.weapon??null),[special,setSpecial]=useState<string[]>(was?.special??[]),[advanced,setAdvanced]=useState<AdvancedFilters>(was?.advanced??NO_ADVANCED),[advancedSent,setAdvancedSent]=useState<AdvancedFilters>(was?.advanced??NO_ADVANCED);
  useEffect(()=>{const t=setTimeout(()=>setAdvancedSent(advanced),400);return()=>clearTimeout(t)},[advanced]);
  // S10-Q: picking a skin card filters to that skin; the panel under the category bar can be folded.
- const [skin,setSkin]=useState<string|null>(null),[panelOpen,setPanelOpen]=useState(false);
+ const [skin,setSkin]=useState<string|null>(was?.skin??null),[panelOpen,setPanelOpen]=useState(false);
  // S10-R (Marc): the bar only opens a category's panel; the filter applies when a weapon tab, a card or View all is picked.
  const [openCat,setOpenCat]=useState<string|null>(null),[panelWeapon,setPanelWeapon]=useState<string|null>(null),[panelPage,setPanelPage]=useState<MarketPage|null>(null);
  const applyCat=(c:string,w:string|null=null,sk:string|null=null)=>{setCategory(c);setWeapon(w);setSkin(sk)};
@@ -249,8 +262,24 @@ export default function Market({api,reloadKey=0,onMakeOffer,onProfile,onNewReque
  useEffect(()=>{if(!panelOpen||!openCat)return;let live=true;
   api<MarketPage>(marketQuery({category:openCat,weapon:panelWeapon,skin:null,query:'',ownOnly:false,accepted:'all',conditions:[],sort:'value-low',limit:1})).then(p=>{if(live)setPanelPage(p)},()=>{if(live)setPanelPage({items:[],total:0,counts:{},icons:{},nextCursor:null})});
   return()=>{live=false}},[api,panelOpen,openCat,panelWeapon,reloadKey]);
- const generation=useRef(0);
+ useEffect(()=>{memory.current={at:was&&page===was.page?was.at:Date.now(),category,query,ownOnly,accepted,conditions,sort,view,layout,weapon,skin,special,advanced,page}});
+ // S06-M: an open listing has its own address: it can be shared, and Back closes it instead of leaving the Market.
+ const [gone,setGone]=useState(''),pageItems=useRef<Listing[]>([]);pageItems.current=page?.items??[];
+ const setDetail=useCallback((l:Listing|null)=>{
+  const h=window.history,state=h.state as {depth?:number;listing?:boolean}|null;
+  if(l){const url='/market?listing='+encodeURIComponent(l.listing_id);setGone('');showDetail(l);if(state?.listing)h.replaceState(state,'',url);else h.pushState({app:true,depth:(state?.depth??0)+1,listing:true},'',url)}
+  else if(state?.listing)h.back();
+  else{showDetail(null);h.replaceState(state,'','/market')}
+ },[]);
+ useEffect(()=>{let live=true;
+  const follow=()=>{const id=window.location.pathname==='/market'?new URLSearchParams(window.location.search).get('listing'):null;
+   if(!id){showDetail(null);return}
+   const known=pageItems.current.find(x=>x.listing_id===id);if(known){showDetail(known);return}
+   api<Listing>('/listings/'+encodeURIComponent(id)).then(x=>{if(live)showDetail(x)},()=>{if(!live)return;setGone(tr('This listing is no longer available. The skin was traded or taken off the Market.'));window.history.replaceState({...window.history.state,listing:false},'','/market')})};
+  follow();window.addEventListener('popstate',follow);return()=>{live=false;window.removeEventListener('popstate',follow)}},[api]);
+ const generation=useRef(0),keep=useRef(!!was?.page&&Date.now()-was.at<180_000);
  useEffect(()=>{
+  if(keep.current){keep.current=false;return}
   const g=++generation.current;setLoading(true);setLoadError('');
   api<MarketPage>(marketQuery(filters)).then(p=>{if(g===generation.current)setPage(p)},e=>{if(g===generation.current)setLoadError(e instanceof Error?e.message:tr('Could not load the Market'))}).finally(()=>{if(g===generation.current)setLoading(false)});
  },[api,filters,reloadKey]);
@@ -263,15 +292,16 @@ export default function Market({api,reloadKey=0,onMakeOffer,onProfile,onNewReque
  useEffect(()=>{const el=sentinel.current;if(!el||typeof IntersectionObserver==='undefined')return;const o=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting))loadMore()},{rootMargin:tr('600px 0px')});o.observe(el);return()=>o.disconnect()},[loadMore,view]);
  const filtered=page?.items??[],total=page?.total??0,counts=page?.counts??{},icons=page?.icons??{};
  const allCount=Object.values(counts).reduce((a,n)=>a+n,0);
- const groups=useMemo(()=>{const map=new Map<string,Listing[]>();for(const item of filtered){const existing=map.get(item.owner_id);if(existing)existing.push(item);else map.set(item.owner_id,[item])}return [...map.values()]},[filtered]);
+ const groups=useMemo(()=>{const map=new Map<string,Listing[]>();for(const item of filtered){if(item.mine)continue;const existing=map.get(item.owner_id);if(existing)existing.push(item);else map.set(item.owner_id,[item])}return [...map.values()]},[filtered]);
  function reset(){setCategory('all');setQuery('');setOwnOnly(false);setAccepted('all');setConditions([]);setWeapon(null);setSkin(null);setSpecial([]);setAdvanced(NO_ADVANCED)}
- function makeOffer(l:Listing){setDetail(null);onMakeOffer({recipientId:l.owner_id,recipientName:l.owner_name,offeredAssetIds:[],requestedAssetIds:[l.id]})}
+ function makeOffer(l:Listing){showDetail(null);onMakeOffer({recipientId:l.owner_id,recipientName:l.owner_name,offeredAssetIds:[],requestedAssetIds:[l.id]})}
  const advancedOn=Object.values(advanced).some(v=>v.trim());
  const active=category!=='all'||query.trim()||ownOnly||accepted!=='all'||conditions.length>0||!!weapon||!!skin||special.length>0||advancedOn;
  return <section className="market-page">
-  <div className="pagehead market-pagehead"><div><h1>{tr('Market')}</h1><button className="how-link" onClick={()=>setGuide(true)}>{tr('How trading works')}{' '}{icon('arrow')}</button></div><div className="actions market-actions"><button className="btn primary" onClick={onNewRequest}>{tr('Create request')}</button></div><button className="iconbtn mobile-market-menu" aria-label={tr('Market actions')} onClick={()=>setMenu(true)}>{icon('more')}</button></div>
+  {gone&&<div className="market-gone" role="status"><span>{gone}</span><button className="btn sm" onClick={()=>setGone('')}>{tr('OK')}</button></div>}
+  <div className="pagehead market-pagehead"><div><h1>{tr('Market')}</h1><button className="how-link" onClick={()=>setGuide(true)}>{tr('How trading works')}{' '}{icon('arrow')}</button></div><div className="actions market-actions"><button className="btn outline" onClick={onInventory}>{tr('List my skins')}</button><button className="btn primary" onClick={onNewRequest}>{tr('New request')}</button></div><button className="iconbtn mobile-market-menu" aria-label={tr('Market actions')} onClick={()=>setMenu(true)}>{icon('more')}</button></div>
   <div className="cat-wrap" ref={catWrap}>
-  <CategoryBar categories={[categories[0]!,...topBarCategories()]} active={category} openId={panelOpen?openCat:null} onPick={id=>{if(id==='all'){applyCat('all');setPanelOpen(false);return}
+  <CategoryBar empty={!active&&page?id=>id!=='all'&&!counts[id]:undefined} categories={[categories[0]!,...topBarCategories()]} active={category} openId={panelOpen?openCat:null} onPick={id=>{if(id==='all'){applyCat('all');setPanelOpen(false);return}
    if(panelOpen&&openCat===id){setPanelOpen(false);return}
    setOpenCat(id);setPanelWeapon(category===id?weapon:null);setPanelPage(null);setPanelOpen(true)}}/>
   {panelOpen&&openCat&&<CategoryPanel name={categories.find(c=>c.id===openCat)?.name??''} weapons={isSkinCategory(openCat)?panelPage?.weapons?.[openCat]:undefined} weapon={panelWeapon}
@@ -299,12 +329,12 @@ export default function Market({api,reloadKey=0,onMakeOffer,onProfile,onNewReque
     <div className="resultbar"><span>{page||loadError?<><span className="count">{view==='skins'?total:groups.length}</span> {view==='skins'?(total===1?tr('listing'):tr('listings')):(groups.length===1?tr('trader'):tr('traders'))+(page?.nextCursor?tr(' so far'):'')}</>:<i className="sk sk-count" aria-hidden="true"/>}</span><div className="right"><label className="quick-available"><input type="checkbox" checked={ownOnly} onChange={e=>setOwnOnly(e.target.checked)}/> {' '}{tr('Accepts items I own')}</label>{view==='skins'&&<div className="viewgroup"><button type="button" className={layout==='grid'?'active':''} aria-label={tr('Grid view')} aria-pressed={layout==='grid'} onClick={()=>setLayout('grid')}>{icon('grid')}</button><button type="button" className={layout==='list'?'active':''} aria-label={tr('List view')} aria-pressed={layout==='list'} onClick={()=>setLayout('list')}>{icon('list')}</button></div>}</div></div>
     {active&&<div className="filtertags">{query.trim()&&<button className="filtertag" onClick={()=>setQuery('')}>{query} {icon('close')}</button>}{category!=='all'&&<button className="filtertag" onClick={()=>applyCat('all')}>{categories.find(c=>c.id===category)?.name} {icon('close')}</button>}{ownOnly&&<button className="filtertag" onClick={()=>setOwnOnly(false)}>{tr('Accepts my items')}{' '}{icon('close')}</button>}{accepted!=='all'&&<button className="filtertag" onClick={()=>setAccepted('all')}>{tr('Accepts')}{' '}{categories.find(c=>c.id===accepted)?.name.toLowerCase()} {icon('close')}</button>}{conditions.map(code=><button className="filtertag" key={code} onClick={()=>setConditions(old=>old.filter(c=>c!==code))}>{wearNames[code]} {icon('close')}</button>)}{weapon&&<button className="filtertag" onClick={()=>setWeapon(null)}>{weapon} {icon('close')}</button>}{skin&&<button className="filtertag" onClick={()=>setSkin(null)}>{skin} {icon('close')}</button>}{special.map(x=><button className="filtertag" key={x} onClick={()=>setSpecial(o=>o.filter(y=>y!==x))}>{x==='stattrak'?tr('StatTrak™'):x==='souvenir'?tr('Souvenir'):tr('Normal')} {icon('close')}</button>)}{(advanced.minPrice||advanced.maxPrice)&&<button className="filtertag" onClick={()=>setAdvanced(a=>({...a,minPrice:'',maxPrice:''}))}>€{advanced.minPrice||'0'}–{advanced.maxPrice||'∞'} {icon('close')}</button>}{(advanced.minFloat||advanced.maxFloat)&&<button className="filtertag" onClick={()=>setAdvanced(a=>({...a,minFloat:'',maxFloat:''}))}>{tr('Float')}{' '}{advanced.minFloat||'0'}–{advanced.maxFloat||'1'} {icon('close')}</button>}{advanced.sticker&&<button className="filtertag" onClick={()=>setAdv('sticker','')}>{tr('Sticker:')}{' '}{advanced.sticker} {icon('close')}</button>}{advanced.charm&&<button className="filtertag" onClick={()=>setAdv('charm','')}>{tr('Charm:')}{' '}{advanced.charm} {icon('close')}</button>}</div>}
     {loadError&&<div className="mi-feedback red" role="alert">{loadError}</div>}
-    {!filtered.length&&(loading||!page)?<CardSkeleton label={tr('Loading listings…')}/>:!filtered.length&&!active?<div className="empty"><h3>{tr('No skins listed yet')}</h3><p>{tr('Be the first: list yours, or say what you are looking for and traders who have it can write to you.')}</p><div className="empty-actions"><button className="btn primary" onClick={onInventory}>{tr('List my skins')}</button><button className="btn outline" onClick={onNewRequest}>{tr('Create request')}</button></div></div>:!filtered.length?<div className="empty"><h3>{tr('No matching listings')}</h3><p>{tr('Try changing your filters or create a request for the skin you want.')}</p><button className="btn" onClick={reset}>{tr('Clear filters')}</button></div>:view==='skins'?<div className={`marketgrid${layout==='list'?' listmode':''}`}>{filtered.map(l=><MarketCard key={l.listing_id} listing={l} listMode={layout==='list'} onOffer={()=>makeOffer(l)} onProfile={()=>onProfile(l.owner_id)} onDetail={()=>setDetail(l)}/>)}</div>:<div className="market-inventories">{groups.map(group=>{const first=group[0]!;return <article className="panel" key={first.owner_id}><div className="panelhead"><button className="owner" onClick={()=>onProfile(first.owner_id)}><Avatar name={first.owner_name} hash={first.owner_avatar}/><div className="ownerinfo"><span className="ownername">{first.owner_name}</span><small>{group.length} {group.length===1?tr('matching listing'):tr('matching listings')}</small></div></button><button className="btn sm" onClick={()=>onProfile(first.owner_id)}>{tr('View inventory')}</button></div><div className="panelbody">{(()=>{const best=[...group].sort((x,y)=>y.price_minor-x.price_minor).slice(0,TRADER_PREVIEW);return <><div className="trader-thumbs">{best.map(l=><button className="trader-tile" style={rarityStyle(l)} title={l.title} key={l.id} onClick={()=>setDetail(l)}><span className="trader-tile-img"><SkinImage item={l}/></span><span className="trader-tile-price" title={estimateTitle(l)}>{hasPrice(l)?moneyRound(l.price_minor):'—'}</span></button>)}</div>{group.length>best.length&&<button type="button" className="trader-more" onClick={()=>onProfile(first.owner_id)}>+{group.length-best.length} {' '}{tr('more · view all')}</button>}</>})()}<div className="mi-trader-total"><small>{tr('Matching listed estimate')}</small><strong>{money(group.reduce((sum,l)=>sum+l.price_minor,0))}</strong></div></div></article>})}</div>}
+    {!filtered.length&&(loading||!page)?<CardSkeleton label={tr('Loading listings…')}/>:!filtered.length&&!active?<div className="empty"><h3>{tr('No skins listed yet')}</h3><p>{tr('Be the first: list yours, or say what you are looking for and traders who have it can write to you.')}</p><div className="empty-actions"><button className="btn primary" onClick={onInventory}>{tr('List my skins')}</button><button className="btn outline" onClick={onNewRequest}>{tr('New request')}</button></div></div>:!filtered.length?<div className="empty"><h3>{tr('No matching listings')}</h3><p>{tr('Try changing your filters or create a request for the skin you want.')}</p><button className="btn" onClick={reset}>{tr('Clear filters')}</button></div>:view==='skins'?<div className={`marketgrid${layout==='list'?' listmode':''}`}>{filtered.map(l=><MarketCard key={l.listing_id} listing={l} listMode={layout==='list'} onOffer={()=>makeOffer(l)} onProfile={()=>onProfile(l.owner_id)} onDetail={()=>setDetail(l)}/>)}</div>:<div className="market-inventories">{groups.map(group=>{const first=group[0]!;return <article className="panel" key={first.owner_id}><div className="panelhead"><button className="owner" onClick={()=>onProfile(first.owner_id)}><Avatar name={first.owner_name} hash={first.owner_avatar}/><div className="ownerinfo"><span className="ownername">{first.owner_name}</span><small>{group.length} {active?(group.length===1?tr('matching listing'):tr('matching listings')):(group.length===1?tr('listing'):tr('listings'))}</small></div></button><button className="btn sm" onClick={()=>onProfile(first.owner_id)}>{tr('View inventory')}</button></div><div className="panelbody">{(()=>{const best=[...group].sort((x,y)=>y.price_minor-x.price_minor).slice(0,TRADER_PREVIEW);return <><div className="trader-thumbs">{best.map(l=><button className="trader-tile" style={rarityStyle(l)} title={l.title} key={l.id} onClick={()=>setDetail(l)}><span className="trader-tile-img"><SkinImage item={l}/></span><span className="trader-tile-price" title={estimateTitle(l)}>{hasPrice(l)?moneyRound(l.price_minor):'—'}</span></button>)}</div>{group.length>best.length&&<button type="button" className="trader-more" onClick={()=>onProfile(first.owner_id)}>+{group.length-best.length} {' '}{tr('more · view all')}</button>}</>})()}<div className="mi-trader-total"><small>{active?tr('Matching listed estimate'):tr('Estimated total')}</small><strong>{money(group.reduce((sum,l)=>sum+l.price_minor,0))}</strong></div></div></article>})}</div>}
     <div ref={sentinel} className="market-more" aria-live="polite">{filtered.length>0&&(loading?tr('Loading more…'):page?.nextCursor?<button type="button" className="btn" onClick={loadMore}>{tr('Load more')}</button>:total>filtered.length?null:null)}</div>
    </div>
   </div>
-  {detail&&<ListingDetail listing={detail} api={api} onClose={()=>setDetail(null)} onOffer={makeOffer} onProfile={owner=>{setDetail(null);onProfile(owner)}} onSelect={setDetail}/>}
-  {menu&&<LocalModal title={tr('Market actions')} onClose={()=>setMenu(false)}><div className="menu-actions"><button className="btn primary" onClick={()=>{setMenu(false);onNewRequest()}}>{tr('Create request')}</button><button className="btn" onClick={()=>{setMenu(false);setGuide(true)}}>{tr('How trading works')}</button></div></LocalModal>}
+  {detail&&<ListingDetail listing={detail} api={api} onClose={()=>setDetail(null)} onOffer={makeOffer} onProfile={owner=>{showDetail(null);onProfile(owner)}} onSelect={setDetail}/>}
+  {menu&&<LocalModal title={tr('Market actions')} onClose={()=>setMenu(false)}><div className="menu-actions"><button className="btn primary" onClick={()=>{setMenu(false);onInventory()}}>{tr('List my skins')}</button><button className="btn" onClick={()=>{setMenu(false);onNewRequest()}}>{tr('New request')}</button><button className="btn" onClick={()=>{setMenu(false);setGuide(true)}}>{tr('How trading works')}</button></div></LocalModal>}
   {guide&&<LocalModal title={tr('How trading works')} onClose={()=>setGuide(false)}><div className="guide-steps"><div className="guide-step"><div><h3>{tr('Find a match')}</h3><p>{tr('Browse listed skins or post a request for an item you want.')}</p></div></div><div className="guide-step"><div><h3>{tr('Agree on a revision')}</h3><p>{tr('Propose items from both inventories. Both traders must accept the same revision. Competing offers close once an agreement is made.')}</p></div></div><div className="guide-step"><div><h3>{tr('Complete on Steam')}</h3><p>{tr('SkinTandem never holds items or money. Check the recipient and every item on Steam before you confirm.')}</p></div></div></div></LocalModal>}
  </section>
 }

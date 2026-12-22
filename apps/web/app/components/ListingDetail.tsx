@@ -6,7 +6,7 @@ import {tr} from '../i18n';
 import Avatar from './Avatar';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {type Listing,type MarketPage,PriceTag,Availability,AppliedStickers,SkinImage,steamImage,imageFor,wantsText,wearNames,rarityStyle,cardSubtitle,money} from './Market';
+import {type Listing,type MarketPage,PriceTag,Availability,AppliedStickers,SkinImage,steamImage,imageFor,wantsText,wearNames,rarityStyle,cardSubtitle,money,Deal} from './Market';
 import {Artwork,InspectViewer} from './ItemPreview';
 import {askingPrice,minimumOffer} from '../listing-terms';
 import {formatItemFloat,metadataTooltip,safeInspectLink,estimateTooltip,type Api} from '../api-types';
@@ -18,6 +18,13 @@ import './listing-detail.css';
 
 function useEscape(handler:()=>void){useEffect(()=>{const k=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();handler()}};window.addEventListener('keydown',k,true);return()=>window.removeEventListener('keydown',k,true)},[handler])}
 
+/** S06-M: a listing can be sent to a friend. Phones open their own share sheet. */
+function CopyLink({id,title}:{id:string;title:string}){
+ const [done,setDone]=useState(false);
+ async function share(){const url=window.location.origin+'/market?listing='+encodeURIComponent(id);
+  try{if(navigator.share&&matchMedia('(pointer:coarse)').matches)await navigator.share({title,url});else{await navigator.clipboard.writeText(url);setDone(true);setTimeout(()=>setDone(false),2000)}}catch{/* Closing the share sheet is not an error. */}}
+ return <button type="button" className="btn outline" onClick={()=>void share()} aria-live="polite">{done?tr('Link copied'):tr('Share')}</button>;
+}
 export default function ListingDetail({listing,api,onClose,onOffer,onProfile,onSelect}:{listing:Listing;api:Api;onClose:()=>void;onOffer:(l:Listing)=>void;onProfile:(ownerId:string)=>void;onSelect:(l:Listing)=>void}){
  const [viewer,setViewer]=useState(false),[similar,setSimilar]=useState<Listing[]|null>(null),[similarTotal,setSimilarTotal]=useState(0),[fromTrader,setFromTrader]=useState(false);
  const box=useRef<HTMLDivElement>(null);
@@ -74,13 +81,13 @@ export default function ListingDetail({listing,api,onClose,onOffer,onProfile,onS
      </div>
     </div>
     <div className="ld-buy">
-     <div className="ld-price"><strong title={estimateTooltip(listing)}><PriceTag item={listing}/></strong>{ask!==null&&<span className="ld-ask">{tr('Asking')}{' '}{money(ask)}{min!==null&&<> {' '}{tr('· min')}{' '}{money(min)}</>}</span>}<Availability item={listing}/></div>
+     <div className="ld-price"><strong title={estimateTooltip(listing)}><PriceTag item={listing}/></strong>{ask!==null&&<span className="ld-ask">{tr('Asking')}{' '}{money(ask)}<Deal item={listing}/>{min!==null&&<> {' '}{tr('· min')}{' '}{money(min)}</>}</span>}<Availability item={listing}/></div>
      {fpos!==null&&<div className="ld-float" title={tr('Float ')+formatItemFloat(listing.float)}><div className="ld-floatbar"><i style={{left:fpos+'%'}}/></div><div className="ld-floatnums"><span>{formatItemFloat(listing.float)}</span>{listing.paint_seed!=null&&<span>{tr('Pattern')}{' '}{listing.paint_seed}</span>}</div></div>}
-     <div className="ld-actions">{listing.mine?<span className="listing-state listed">{tr('Your listing')}</span>:<button type="button" className="btn primary" onClick={()=>onOffer(listing)}>{tr('Make offer')}</button>}<button type="button" className="btn outline" onClick={()=>setViewer(true)}>{tr('Inspect')}</button></div>
+     <div className="ld-actions">{listing.mine?<span className="listing-state listed">{tr('Your listing')}</span>:<button type="button" className="btn primary" onClick={()=>onOffer(listing)}>{tr('Make offer')}</button>}<button type="button" className="btn outline" onClick={()=>setViewer(true)}>{tr('Inspect')}</button><CopyLink id={listing.listing_id} title={listing.title}/></div>
     </div>
    </section>
    {!(similar&&!similar.length)&&<aside className="ld-similar" aria-label={fromTrader?tr('More from this trader'):tr('Similar listings')}>
-    <h3>{fromTrader?tr('More from ')+listing.owner_name:tr('Same skin')} <small>{similar?similarTotal+' '+(fromTrader?'':tr('other '))+(similarTotal===1?tr('listing'):tr('listings')):''}</small></h3>
+    <h3>{fromTrader?tr('More from ')+listing.owner_name:tr('Same skin')} <small>{similar?(similarTotal===1?tr('1 more'):tr('{0} more',similarTotal)):''}</small></h3>
     {!similar?<div role="status" className="ld-sk"><span className="sr-only">{tr('Loading other listings…')}</span><i className="sk"/><i className="sk"/><i className="sk"/></div>:
      <ul>{similar.map(s=>{const p=floatPercent(s.float);return <li key={s.listing_id}><button type="button" style={rarityStyle(s)} onClick={()=>onSelect(s)}>
       <span className="ld-sim-img"><SkinImage item={s}/></span>

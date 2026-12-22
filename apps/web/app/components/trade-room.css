@@ -19,3 +19,12 @@
 @media(max-width:900px){.room-draft .tradecols{grid-template-columns:minmax(0,1fr)}.room-draft .tradecol:last-child{order:-1}.room-draft .tradecol .trade-items{min-height:0}}
 @media(max-width:700px){.pick-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));max-height:52dvh}.room-draft .pick-grid{max-height:none}.trade-skin .swap-pic{--w:62px}.room-draft .trade-actions{display:none}}
 .trade-name{font:inherit;letter-spacing:inherit;color:inherit;padding:0;text-decoration:underline;text-decoration-color:var(--border-light);text-underline-offset:4px;text-decoration-thickness:1px}.trade-name:hover{text-decoration-color:var(--accent)}
+/* S06-M: a new offer keeps balance and Send beside what you pick. */
+@media(min-width:901px){.room-draft .tradework{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(320px,1fr);gap:0 14px;align-items:start;grid-auto-flow:dense}
+.room-draft .tradecols{display:contents}.room-draft .tradework>*,.room-draft .tradecol:last-child{grid-column:2}.room-draft .tradecol:first-child{grid-column:1;grid-row:1/span 12}
+.room-draft .trade-actions{display:grid;grid-template-columns:auto 1fr;gap:8px}.room-draft .desktop-primary .btn{width:100%}.room-draft .pick-grid{max-height:calc(100dvh - 330px);min-height:330px}}
+/* Once agreed: Steam first. */
+.room-handed .steam-panel{margin-top:12px}.steam-checklist h3{display:flex;justify-content:space-between;gap:10px}.steam-checklist h3 span{font-variant-numeric:tabular-nums}
+.closure-more{border-top:1px solid var(--hairline);padding-top:14px}.closure-more summary{cursor:pointer;font-size:14px;color:var(--muted);width:fit-content}.closure-more .closure-panel{border:0;padding-top:10px;margin:0}
+.room-handed .trade-actions{margin-top:12px}
+.room-notice{margin:0;font-size:15px}

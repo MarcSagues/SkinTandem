@@ -64,5 +64,6 @@ export function SteamHandoffAction({api,tradeId,otherName,version,onExtension}:{
    :ext?<p className="small ext-note" role="note">{tr('SkinTandem Helper can\'t pre-select this trade because not every item is synced from Steam. Add them by hand.')}</p>
    :canHaveExtension()&&<p className="small ext-note" role="note">{tr('Optional: the')}{' '}<button type="button" className="textbtn" onClick={onExtension}>{tr('SkinTandem Helper')}</button> {' '}{tr('browser extension selects the agreed items for you in Steam\'s window.')}</p>}</>;
  }
- return <><button className="btn primary full" disabled>{tr('Open trade offer on Steam')}</button>{h&&h.reason&&<p className="small handoff-reason">{REASONS[h.reason]?.(otherName)}</p>}</>;
+ // S06-M: whoever receives the offer has nothing to press here, so no dead button.
+ return <>{h?.reason!=='OTHER_SENDS'&&<button className="btn primary full" disabled>{tr('Open trade offer on Steam')}</button>}{h&&h.reason&&<p className="small handoff-reason">{REASONS[h.reason]?.(otherName)}</p>}</>;
 }

@@ -16,6 +16,7 @@ Base `http://127.0.0.1:4000/api/v1`. For authenticated calls use the HttpOnly ap
 | GET /traders/:id/inventory?tradeId=... | Demo offer picker: publicly listed and unlisted tradable assets; excludes reserved except same authorized room |
 | GET /catalog?q=dopler | Seed-catalog search; title, category, catalog_key, phases and observed wears |
 | GET /listings?category=knife&q=Doppler&acceptsOwn=true | Market filters |
+| GET /listings/:id | One active listing, by its link. `404` once it is gone or the trader is blocked |
 | POST /listings, DELETE /listings/:id | List item / hide listing |
 | GET, POST /requests | Get and create own requests |
 | GET /requests/community | Requests others can fulfill |

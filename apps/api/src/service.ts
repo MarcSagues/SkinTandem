@@ -133,7 +133,14 @@ export class MarketplaceService {
   }
   return this.shop.data;
  }
-/** S10-J: one page of the Market. Filters, search and sort cover every active listing (up to MARKET_SCAN), then one
+ /** S06-M: one listing by its link, with the same rules as the Market. */
+ async listing(actor:string,id:string){
+  const [row]=await this.db.query<Listing>(MARKET_SELECT+' AND l.id=$1',[id]);
+  if(!row||(await this.hiddenFrom(actor)).has(String(row.owner_id)))fail(404,'NOT_FOUND','This listing is no longer available');
+  const mine=await this.db.query<Asset>(`SELECT i.* FROM valued_inventory_items i WHERE owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id)`,[actor]),own=row!.owner_id===actor;
+  return {...row!,mine:own,accepts_items_i_own:!own&&includeWants(row!,mine)};
+ }
+ /** S10-J: one page of the Market. Filters, search and sort cover every active listing (up to MARKET_SCAN), then one
   * page goes to the browser. Category counts ignore the category filter, so the rail shows what each tab holds. */
  async marketPage(actor:string|undefined,f:MarketQueryDto){
   const order={'value-low':'i.price_known DESC,i.price_minor ASC','value-high':'i.price_known DESC,i.price_minor DESC','float':'i.float ASC NULLS LAST,i.price_minor DESC',
@@ -310,9 +317,11 @@ export class MarketplaceService {
   await q.query('INSERT INTO trade_revisions(trade_id,revision,proposer_id) VALUES($1,$2,$3)',[t.id,t.revision.number,t.revision.proposerId]);
   for(const a of assets)await q.query('INSERT INTO revision_assets(trade_id,revision,asset_id,side,snapshot_owner_id,snapshot_title,snapshot_price_minor,snapshot_price_source,snapshot_price_observed_at,snapshot_wear,snapshot_float,snapshot_phase,snapshot_paint_seed,snapshot_paint_index,snapshot_float_source,snapshot_seed_source,snapshot_finish_source,snapshot_stickers,snapshot_attachments) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb,$19::jsonb)',[t.id,t.revision.number,a.id,t.revision.offeredAssetIds.includes(a.id)?'offered':'requested',a.owner_id,a.title,a.price_minor,a.price_source??null,a.price_observed_at??null,a.wear,a.float,a.phase,a.paint_seed??null,a.paint_index??null,a.float_source??null,a.seed_source??null,a.finish_source??null,a.stickers?JSON.stringify(a.stickers):null,a.attachments?JSON.stringify(a.attachments):null]);
  }
+ /** S06-M: a notification says who did what, and nobody is notified of what they just did themselves. {0} is the actor's name. */
  private async event(q:SQL,t:Trade,actor:string|null,kind:string,message:string,extra:Record<string,unknown>={}){
+  if(actor&&message.includes('{0}')){const [u]=await q.query<{display_name:string}>('SELECT display_name FROM users WHERE id=$1',[actor]);message=message.replace('{0}',()=>u?.display_name??'The other trader')}
   const eid=uuid();await q.query('INSERT INTO trade_events(id,trade_id,actor_id,status,kind,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)',[eid,t.id,actor,t.status,kind,JSON.stringify({...extra,version:t.version,revision:t.revision.number})]);
-  for(const uid of [t.initiatorId,t.recipientId])await q.query('INSERT INTO notifications(id,user_id,trade_id,event_id,kind,message) VALUES($1,$2,$3,$4,$5,$6)',[uuid(),uid,t.id,eid,kind,message]);
+  for(const uid of [t.initiatorId,t.recipientId])if(uid!==actor)await q.query('INSERT INTO notifications(id,user_id,trade_id,event_id,kind,message) VALUES($1,$2,$3,$4,$5,$6)',[uuid(),uid,t.id,eid,kind,message]);
  }
  // Serialize lifecycle writes before any individual trade or asset row locks.
  // PostgreSQL reservation uniqueness is still the final invariant. A short global
@@ -334,7 +343,7 @@ export class MarketplaceService {
   if(!(await q.query('SELECT id FROM users WHERE id=$1',[dto.recipientId])).length)fail(404,'NOT_FOUND','Trader not found');
   await assertNotBlocked(q,actor,dto.recipientId);await assertCanTrade(q,actor,dto.recipientId);await assertTradeReady(q,actor,dto.recipientId);
   const t=createTrade({id:uuid(),initiatorId:actor,...dto}),assets=await this.validateTradeAssets(q,t);
-  await q.query('INSERT INTO trades(id,initiator_id,recipient_id,status,version,current_revision) VALUES($1,$2,$3,$4,$5,$6)',[t.id,t.initiatorId,t.recipientId,t.status,t.version,t.revision.number]);await this.appendRevision(q,t,assets);await this.event(q,t,actor,'OFFER_SENT','New offer sent');return t;
+  await q.query('INSERT INTO trades(id,initiator_id,recipient_id,status,version,current_revision) VALUES($1,$2,$3,$4,$5,$6)',[t.id,t.initiatorId,t.recipientId,t.status,t.version,t.revision.number]);await this.appendRevision(q,t,assets);await this.event(q,t,actor,'OFFER_SENT','{0} sent you an offer');return t;
  })}
  async listTrades(actor:string){
  // S06-F: the four most valuable skins of each side, so the list can show pictures instead of only a count.
@@ -347,7 +356,7 @@ export class MarketplaceService {
  (SELECT count(*)::int FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='requested') AS requested_count,
  (SELECT CASE WHEN bool_or(a.snapshot_price_minor<=0) THEN NULL ELSE COALESCE(sum(a.snapshot_price_minor),0)::text END FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='offered') AS offered_minor,
  (SELECT CASE WHEN bool_or(a.snapshot_price_minor<=0) THEN NULL ELSE COALESCE(sum(a.snapshot_price_minor),0)::text END FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='requested') AS requested_minor,
- CASE WHEN t.status IN ('SENT','COUNTERED') THEN CASE WHEN rev.proposer_id=$1 THEN 'Waiting' ELSE 'Action needed' END WHEN t.closure_requested_by IS NOT NULL THEN CASE WHEN t.closure_requested_by<>$1 OR now()>=t.closure_requested_at+interval '48 hours' THEN 'Action needed' ELSE 'Waiting' END WHEN t.status IN ('AGREED','PENDING_ON_STEAM','TRADE_PROTECTION','MISMATCH') THEN 'On Steam' ELSE 'Completed' END AS tab FROM trades t JOIN trade_revisions rev ON rev.trade_id=t.id AND rev.revision=t.current_revision JOIN users u ON u.id=CASE WHEN t.initiator_id=$1 THEN t.recipient_id ELSE t.initiator_id END WHERE t.initiator_id=$1 OR t.recipient_id=$1 ORDER BY t.updated_at DESC LIMIT 100`,[actor])}
+ CASE WHEN t.status IN ('SENT','COUNTERED') THEN CASE WHEN rev.proposer_id=$1 THEN 'Waiting' ELSE 'Action needed' END WHEN t.closure_requested_by IS NOT NULL THEN CASE WHEN t.closure_requested_by<>$1 OR now()>=t.closure_requested_at+interval '48 hours' THEN 'Action needed' ELSE 'Waiting' END WHEN t.status='AGREED' AND t.initiator_id=$1 AND t.steam_offer_id IS NULL AND NOT EXISTS(SELECT 1 FROM steam_offer_observations o WHERE o.trade_id=t.id) THEN 'Action needed' WHEN t.status IN ('AGREED','PENDING_ON_STEAM','TRADE_PROTECTION','MISMATCH') THEN 'On Steam' ELSE 'Completed' END AS tab FROM trades t JOIN trade_revisions rev ON rev.trade_id=t.id AND rev.revision=t.current_revision JOIN users u ON u.id=CASE WHEN t.initiator_id=$1 THEN t.recipient_id ELSE t.initiator_id END WHERE t.initiator_id=$1 OR t.recipient_id=$1 ORDER BY t.updated_at DESC LIMIT 100`,[actor])}
  async detail(actor:string,id:string){const t=await this.load(this.db,id,actor),history=await this.db.query('SELECT r.revision,r.proposer_id,a.side,a.asset_id,a.snapshot_title,a.snapshot_owner_id,a.snapshot_price_minor,a.snapshot_price_source,a.snapshot_price_observed_at,a.snapshot_wear,a.snapshot_float,a.snapshot_phase,a.snapshot_paint_seed,a.snapshot_paint_index,a.snapshot_float_source,a.snapshot_seed_source,a.snapshot_finish_source,a.snapshot_stickers,a.snapshot_attachments,i.icon_path,i.rarity_color,i.catalog_key FROM trade_revisions r JOIN revision_assets a ON a.trade_id=r.trade_id AND a.revision=r.revision LEFT JOIN inventory_items i ON i.id=a.asset_id WHERE r.trade_id=$1 ORDER BY r.revision,a.side,a.asset_id',[id]),events=await this.db.query('SELECT id,actor_id,status,kind,created_at,payload FROM trade_events WHERE trade_id=$1 ORDER BY created_at,id',[id]);const steamObservations=(await this.db.query('SELECT observer_id,steam_offer_id,state,seen_at FROM steam_offer_observations WHERE trade_id=$1 ORDER BY seen_at DESC,observer_id',[id])).map(o=>({observerId:String(o.observer_id),offerId:String(o.steam_offer_id),state:String(o.state),seenAt:timestamp(o.seen_at)!}));return {...t,history,events,steamObservations,verificationAvailable:false,closureCanFinishNow:Boolean(t.closureRequest&&(t.closureRequest.requestedBy!==actor||(await this.db.query<{ready:boolean}>("SELECT now() >= $1::timestamptz AS ready",[t.closureRequest.canFinishAt]))[0]?.ready))}}
  /**
   * S16-B (ADR-014 phase 3): sightings of a trade's Steam offer on the user's own Steam trade offers page, relayed by
@@ -419,7 +428,7 @@ export class MarketplaceService {
   const changed=await q.query(`UPDATE trades SET status=$1,version=$2,current_revision=$3,accepted_revision=$4,steam_offer_id=$5,protected_until=$6,steam_verification=$7,last_steam_observation_at=$8,steam_outcome=$9,updated_at=now() WHERE id=$10 AND version=$11 RETURNING id`,[t.status,t.version,t.revision.number,t.acceptedRevision,t.steamOfferId??null,t.protectedUntil??null,t.steamVerification??null,t.lastSteamObservationAt??null,t.steamOutcome??null,id,old.version]);if(!changed.length)fail(409,'VERSION_CONFLICT','Trade changed; reload');
   const eventKinds={revise:'REVISION_SENT',accept:'AGREEMENT_REACHED',decline:'DECLINED_WEB',withdraw:'WITHDRAWN_WEB',link:'STEAM_OFFER_REPORTED'};
   if(kind==='accept')await this.closeCompetingOffers(q,t);
-  await this.event(q,t,actor,eventKinds[kind],kind==='link'?'Steam offer reported by participant — not verified':kind==='accept'?'Both players accepted the same revision':kind==='revise'?'New revision requires acceptance':kind==='decline'?'Offer declined in SkinTandem':'Offer withdrawn in SkinTandem');return t;
+  await this.event(q,t,actor,eventKinds[kind],kind==='link'?(actor===t.initiatorId?'{0} says the offer is on Steam. Check it there before accepting.':'{0} added the Steam offer number'):kind==='accept'?(actor===t.initiatorId?'{0} accepted. Now they send you the offer on Steam.':'{0} accepted. Your turn: send the offer on Steam.'):kind==='revise'?'{0} changed the offer. Review it.':kind==='decline'?'{0} declined the offer':'{0} withdrew the offer');return t;
  })}
  /** Invalidate current inventory and fence responses that began before the trade outcome.
   * Called only under the trade write gate. Never infer ownership or Steam outcome.
@@ -507,7 +516,7 @@ export class MarketplaceService {
   // The trade row lock serializes chat sends. Keep at most one unread message
   // alert per recipient/trade; never include private chat text in the inbox.
   const unread=await q.query("UPDATE notifications SET created_at=GREATEST(created_at,now()) WHERE user_id=$1 AND trade_id=$2 AND kind='MESSAGE_RECEIVED' AND read_at IS NULL RETURNING id",[recipient,id]);
-  if(!unread.length)await q.query('INSERT INTO notifications(id,user_id,trade_id,kind,message) VALUES($1,$2,$3,$4,$5)',[uuid(),recipient,id,'MESSAGE_RECEIVED','New message in your negotiation']);
+  if(!unread.length)await q.query('INSERT INTO notifications(id,user_id,trade_id,kind,message) VALUES($1,$2,$3,$4,$5)',[uuid(),recipient,id,'MESSAGE_RECEIVED',`New message from ${(await q.query<{display_name:string}>('SELECT display_name FROM users WHERE id=$1',[actor]))[0]?.display_name??'the other trader'}`]);
   return row;
  })}
  async notifications(actor:string){return this.db.query('SELECT id,trade_id,kind,message,created_at,read_at FROM notifications WHERE user_id=$1 ORDER BY created_at DESC,id LIMIT 100',[actor])}

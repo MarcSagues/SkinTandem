@@ -73,10 +73,17 @@ body>.main{flex:1 0 auto;width:100%}
 .landing-now li{display:grid;gap:2px;padding:10px;border-radius:10px;background:var(--surface);border:1px solid var(--hairline);min-width:0}.landing-now .swap-pic{width:100%;--w:100%;margin-bottom:6px}
 .landing-now li strong{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.landing-now li small{color:var(--muted);font-size:12.5px}.landing-now li b{font-size:15px;font-variant-numeric:tabular-nums;margin-top:3px}
 @media(max-width:620px){.landing-now ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
-.navcount.on-icon{position:absolute;top:4px;left:calc(50% + 6px)}.mobile-nav button{position:relative}
+.navcount.on-icon{position:absolute;top:3px;left:calc(50% + 7px);min-width:16px;height:16px;padding:0 4px;border-radius:999px;display:grid;place-items:center;font-size:10px;font-weight:800;line-height:1;color:var(--accent-text);background:var(--accent)}.mobile-nav button{position:relative}
 /* The magnifier covered part of the skin on every card. */
 @media(hover:hover){.item .st-preview{opacity:0;transition:opacity .12s}.item:hover .st-preview,.item:focus-within .st-preview,.st-preview:focus-visible{opacity:1}}
 .empty-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 /* S06-L: phones. The four inventory tabs get their own row; the request form opens below the fixed header. */
 @media(max-width:700px){.inventory-page .inventory-toolbar{flex-wrap:wrap}.inventory-page .inventory-toolbar .segment{flex:1 1 100%;order:3;overflow-x:auto}.inventory-page .inventory-toolbar .segment button{flex:1 0 auto;padding-inline:6px}.inventory-page .inventory-toolbar .sort{flex:1;max-width:none}}
 .lf-composer{scroll-margin-top:76px}
+/* S06-M: moving around as a trader. */
+.notification-trigger .note-count{top:0;right:-2px}
+.deal{margin-left:7px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}.deal-good{color:var(--green);font-weight:650}
+.cat-bar.has-more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 64px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 64px),transparent)}.cat-tab.none:not(.active){color:var(--muted);font-weight:500}
+.market-more{text-align:center;padding-top:16px}
+.market-gone{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px;padding:10px 12px 10px 14px;border:1px solid var(--hairline);border-left:3px solid var(--accent);border-radius:8px;background:var(--surface)}
+@media(max-width:700px){.market-page .market-toolbar .sort{font-size:14px;max-width:none;width:100%}}

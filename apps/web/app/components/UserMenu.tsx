@@ -7,10 +7,10 @@ import Avatar from './Avatar';
 import {useEffect,useRef,useState,type KeyboardEvent} from 'react';
 import './user-menu.css';
 
-export type UserMenuAction='profile'|'inventory'|'trades'|'requests'|'settings'|'extension'|'refresh'|'signout';
+export type UserMenuAction='profile'|'settings'|'extension'|'signout';
 export const USER_MENU:{id:UserMenuAction;label:string;separated?:boolean}[]=[
- {id:'profile',label:tr('My profile')},{id:'inventory',label:tr('Inventory')},{id:'trades',label:tr('My trades')},{id:'requests',label:tr('My requests')},
- {id:'settings',label:tr('Settings')},...(canHaveExtension()?[{id:'extension' as const,label:tr('Browser extension')}]:[]),{id:'refresh',label:tr('Refresh data'),separated:true},{id:'signout',label:tr('Sign out')}];
+ {id:'profile',label:tr('My profile')},
+ {id:'settings',label:tr('Settings')},...(canHaveExtension()?[{id:'extension' as const,label:tr('Browser extension')}]:[]),{id:'signout',label:tr('Sign out'),separated:true}];
 
 export default function UserMenu({name,avatar,signedInWith,busy,onAction}:{name:string;avatar?:string|null;signedInWith:string;busy?:boolean;onAction:(a:UserMenuAction)=>void}){
  const [open,setOpen]=useState(false);

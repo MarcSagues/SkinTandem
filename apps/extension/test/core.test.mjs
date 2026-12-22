@@ -115,5 +115,7 @@ test('S15-C: the store build keeps only the production origin', async () => {
   assert.deepEqual(m.content_scripts.at(-1).matches, ['https://skintandem.example/*']);
   assert.doesNotMatch(Object.values(files).filter(x => typeof x === 'string').join('\n'), /localhost|127\.0\.0\.1|lvh\.me/);
   assert.ok(!Object.keys(files).some(f => f.startsWith('test')));
+  // The store refuses the upload above 132 characters (found by Marc on 2026-12-22 with 190).
+  assert.ok(JSON.parse(files['manifest.json']).description.length <= 132);
   for (const bad of ['http://skintandem.example', 'https://skintandem.example/path', 'https://localhost', 'x']) assert.throws(() => buildExtension(bad));
 });

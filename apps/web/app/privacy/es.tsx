@@ -13,7 +13,7 @@ export default function Spanish(){return <>
  </tbody></table></div>
  <p>Tu dirección IP se usa en memoria para limitar abusos y no se escribe en los registros de la aplicación. Nunca vemos tu contraseña de Steam, tu clave de API ni tus códigos de Steam Guard, y no usamos rastreadores de publicidad ni de analítica.</p>
  <h2>Qué ven los demás</h2>
- <p>Los traders que han entrado pueden ver tu nombre y avatar de Steam, un enlace a tu perfil de Steam, tus anuncios y búsquedas, y las skins intercambiables de tu inventario público cuando lo has sincronizado. Tu Trade URL solo se enseña a quien debe enviarte una oferta acordada. El chat lo ven los dos traders y, si se denuncia, los moderadores.</p>
+ <p>Los traders que han entrado pueden ver tu nombre y avatar de Steam, un enlace a tu perfil de Steam, tus anuncios y búsquedas, y las skins intercambiables de tu inventario público cuando lo has sincronizado. La página Traders enseña además el valor total estimado de tu inventario público; puedes salir de ella en <strong>Ajustes › Cuenta</strong>. Tu Trade URL solo se enseña a quien debe enviarte una oferta acordada. El chat lo ven los dos traders y, si se denuncia, los moderadores.</p>
  <h2>Cookies y datos en tu navegador</h2>
  <p>Una cookie de sesión imprescindible (30 días) y, mientras entras, otra que protege el acceso (10 minutos). Tu tema de color y tu idioma se guardan en tu navegador. Nada más, por eso no hay aviso de cookies.</p>
  <h2>Servicios que intervienen</h2>

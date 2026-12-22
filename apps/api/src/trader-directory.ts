@@ -1,0 +1,75 @@
+import { Body, Controller, Get, Inject, Patch, Query } from '@nestjs/common';
+import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
+import type { Database } from './db.ts';
+import { Actor } from './auth.ts';
+import { fail } from './errors.ts';
+import { RESTRICTED_NOW } from './restrictions.ts';
+import { fuzzyMatches } from './market-search.ts';
+
+/**
+ * S20-C (Marc, 2026-12-22): every trader, ordered by the estimated value of their skins, with a search.
+ * Values are estimates of the last synced public inventory: not proof of ownership and not a measure of trust.
+ */
+export const DIRECTORY_SERVICE = 'DIRECTORY_SERVICE';
+const PAGE = 30, FRESH_MS = 30_000;
+type Trader = { id: string; display_name: string; avatar_hash: string | null; steam_id: string | null; value_minor: number; skins: number; listed: number; items: unknown[]; rank: number };
+const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
+const matches = (t: Trader, q: string) => t.steam_id === q || plain(t.display_name).includes(plain(q)) || (/[a-z0-9]{3}/i.test(q) && /[a-z0-9]/i.test(t.display_name) && fuzzyMatches(t.display_name, q));
+
+export class TraderDirectory {
+  constructor(private readonly db: Database) {}
+  private cache: { at: number; rows: Promise<Trader[]> } | null = null;
+
+  /** One query every 30 s for everybody, so typing in the search never recounts every inventory. */
+  private ranking() {
+    if (!this.cache || Date.now() - this.cache.at > FRESH_MS) {
+      const rows = this.read(); rows.catch(() => { this.cache = null; });
+      this.cache = { at: Date.now(), rows };
+    }
+    return this.cache.rows;
+  }
+  private async read(): Promise<Trader[]> {
+    const rows = await this.db.query(`WITH worth AS (
+        SELECT x.owner_id,COALESCE(sum(x.price_minor) FILTER (WHERE x.price_known),0)::text AS value_minor,count(*)::int AS skins,count(*) FILTER (WHERE x.listed)::int AS listed,
+          jsonb_agg(jsonb_build_object('title',x.title,'phase',x.phase,'icon_path',x.icon_path,'rarity_color',x.rarity_color,'category',x.category,'catalog_key',x.catalog_key) ORDER BY x.n) FILTER (WHERE x.n<=4) AS items
+        FROM (SELECT i.*,row_number() OVER (PARTITION BY i.owner_id ORDER BY i.price_known DESC,i.price_minor DESC,i.id) AS n FROM valued_inventory_items i
+          WHERE i.removed_at IS NULL AND (i.source<>'steam' OR EXISTS(SELECT 1 FROM steam_trading_setup ss WHERE ss.user_id=i.owner_id AND ss.inventory_visibility='PUBLIC'))) x
+        GROUP BY x.owner_id)
+      SELECT u.id,u.display_name,u.avatar_hash,u.steam_id,COALESCE(w.value_minor,'0') AS value_minor,COALESCE(w.skins,0) AS skins,COALESCE(w.listed,0) AS listed,COALESCE(w.items,'[]'::jsonb) AS items
+      FROM users u LEFT JOIN worth w ON w.owner_id=u.id
+      WHERE u.deleted_at IS NULL AND NOT ${RESTRICTED_NOW('u.id')} AND NOT EXISTS(SELECT 1 FROM user_settings s WHERE s.user_id=u.id AND NOT s.show_in_traders)
+      ORDER BY COALESCE(w.value_minor,'0')::numeric DESC,COALESCE(w.skins,0) DESC,u.created_at,u.id`);
+    return rows.map((r, i) => ({ ...r, value_minor: Number(r.value_minor), rank: i + 1 }) as Trader);
+  }
+
+  async list(actor: string, q = '', offset = 0) {
+    const [all, blocks] = await Promise.all([this.ranking(), this.db.query<{ id: string }>('SELECT blocked_id AS id FROM user_blocks WHERE blocker_id=$1 UNION SELECT blocker_id FROM user_blocks WHERE blocked_id=$1', [actor])]);
+    const hidden = new Set(blocks.map(b => b.id)), found = all.filter(t => !hidden.has(t.id) && (!q || matches(t, q)));
+    return {
+      total: found.length, nextOffset: offset + PAGE < found.length ? offset + PAGE : null,
+      items: found.slice(offset, offset + PAGE).map(({ steam_id: _, ...t }) => ({ ...t, mine: t.id === actor })),
+    };
+  }
+  async visible(actor: string) {
+    const [row] = await this.db.query<{ v: boolean }>('SELECT show_in_traders AS v FROM user_settings WHERE user_id=$1', [actor]);
+    return { visible: row?.v ?? true };
+  }
+  async setVisible(actor: string, visible: boolean) {
+    await this.db.query('INSERT INTO user_settings(user_id,show_in_traders) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET show_in_traders=EXCLUDED.show_in_traders,updated_at=now()', [actor, visible]);
+    this.cache = null;
+    return { visible };
+  }
+}
+
+const parse = <T>(schema: z.ZodType<T>, input: unknown): T => { const r = schema.safeParse(input); if (!r.success) fail(422, 'INVALID_INPUT', r.error.issues[0]?.message ?? 'Invalid input'); return r.data; };
+const ListQuery = z.object({ q: z.string().trim().max(64).default(''), offset: z.coerce.number().int().min(0).max(100_000).default(0) }).strict();
+@ApiTags('Traders')
+@ApiCookieAuth('session')
+@Controller('api/v1')
+export class TraderDirectoryController {
+  constructor(@Inject(DIRECTORY_SERVICE) private readonly directory: TraderDirectory) {}
+  @Get('traders') list(@Actor() actor: string, @Query() query: unknown) { const { q, offset } = parse<{ q: string; offset: number }>(ListQuery as never, query); return this.directory.list(actor, q, offset); }
+  @Get('me/directory') visible(@Actor() actor: string) { return this.directory.visible(actor); }
+  @Patch('me/directory') setVisible(@Actor() actor: string, @Body() body: unknown) { return this.directory.setVisible(actor, parse(z.object({ visible: z.boolean() }).strict(), body).visible); }
+}

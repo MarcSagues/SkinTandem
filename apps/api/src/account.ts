@@ -28,7 +28,7 @@ export class AccountService {
       exportedAt: new Date().toISOString(), account: account ?? null,
       // Never the Trade URL token: the user already has it on Steam, and an export is a file that travels.
       tradingSetup: (await q('SELECT partner_account_id,inventory_visibility,updated_at FROM steam_trading_setup WHERE user_id=$1'))[0] ?? null,
-      settings: (await q('SELECT default_margin_pct,default_max_discount_pct FROM user_settings WHERE user_id=$1'))[0] ?? null,
+      settings: (await q('SELECT default_margin_pct,default_max_discount_pct,show_in_traders FROM user_settings WHERE user_id=$1'))[0] ?? null,
       inventory: await q('SELECT title,wear,float,phase,steam_asset_id,listed,sampled_at,removed_at FROM inventory_items WHERE owner_id=$1 ORDER BY title,id'),
       listings: await q('SELECT id,asset_id,status,created_at FROM listings WHERE owner_id=$1 ORDER BY created_at'),
       requests: await q('SELECT id,target_kind,target_category,target_title,active,created_at FROM requests WHERE owner_id=$1 ORDER BY created_at'),

@@ -16,6 +16,8 @@ Base `http://127.0.0.1:4000/api/v1`. For authenticated calls use the HttpOnly ap
 | GET /traders/:id/inventory?tradeId=... | Demo offer picker: publicly listed and unlisted tradable assets; excludes reserved except same authorized room |
 | GET /catalog?q=dopler | Searches every tradable CS2 item, also those no trader has (`apps/api/data`), up to 80: title, category, catalog_key, icons, phases and wears. Without `q`, items traders have had |
 | GET /listings?category=knife&q=Doppler&acceptsOwn=true | Market filters |
+| GET /traders?q=&offset= | Signed-in: every trader by the estimated value of their last synced public inventory, 30 a page; `q` is a name or a SteamID64. Recounted every 30 s |
+| GET, PATCH /me/directory | `{visible}`: whether you appear in `/traders` |
 | GET /listings/:id | One active listing, by its link. `404` once it is gone or the trader is blocked |
 | POST /listings, DELETE /listings/:id | List item / hide listing |
 | GET, POST /requests | Get and create own requests |

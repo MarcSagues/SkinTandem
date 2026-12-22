@@ -13,7 +13,7 @@ import {EmptySwap} from './Swap';
 import {type Item,categories,fuzzyMatches,money,wantsText,SkinVisual,SkinInfo,CardHead,AppliedStickers,LocalModal,Availability,PriceTag,rarityStyle} from './Market';
 
 type Api=<T>(path:string,method?:string,body?:unknown)=>Promise<T>;
-type InventoryProps={inventory:Item[];api:Api;refresh:()=>Promise<void>;onOpenSetup?:()=>void};
+type InventoryProps={inventory:Item[];api:Api;refresh:()=>Promise<void>;onOpenSetup?:()=>void;toList?:{current:boolean}};
 import {priceNotice,priceCoverage,coverageNotice,type PricingStatus,type PriceNotice} from '../pricing-status';
 type SyncStatus={pricing?:PricingStatus|null;available:boolean;detailsProviderAvailable?:boolean;reason:string|null;message:string|null;inventoryVisibility:string;lastAttemptAt:string|null;lastResult:string|null;lastSuccessAt:string|null;itemCount:number|null;nextSyncAt:string|null;inProgress:boolean;fresh:boolean};
 type SyncResult={inspectionResult?:'OK'|'UNAVAILABLE'|'RATE_LIMITED'|'COOLDOWN';result:'OK'|'PRIVATE'|'RATE_LIMITED'|'UNAVAILABLE';itemCount:number|null;removedCount:number;notTradableCount:number;notVisibleCount?:number};
@@ -106,14 +106,16 @@ function MissingItemCheck({title,api,refresh}:{title:string;api:Api;refresh:()=>
 }
 function fieldCents(input:string){const value=Number(input);return input.trim()&&Number.isFinite(value)?Math.round(value*100):NaN}
 
-export default function Inventory({inventory,api,refresh,onOpenSetup}:InventoryProps){
+export default function Inventory({inventory,api,refresh,onOpenSetup,toList}:InventoryProps){
+ // S06-N: "List my skins" lands on the ones that are not listed yet.
+ useEffect(()=>{if(toList)toList.current=false},[toList]);
  const [syncAvailable,setSyncAvailable]=useState<boolean|null>(null);
  // S10-E: bulk listing — selection mode, selected ids and the confirmation dialog.
  const [selecting,setSelecting]=useState(false),[selected,setSelected]=useState<string[]>([]),[bulk,setBulk]=useState(false);
  const [defaults,setDefaults]=useState<ListingDefaults>({defaultMarginPct:DEFAULT_MARGIN_PCT,defaultMaxDiscountPct:null});
  useEffect(()=>{let live=true;api<ListingDefaults>('/me/settings').then(d=>{if(live)setDefaults(d)}).catch(()=>{});return()=>{live=false}},[api]);
  const mode=useMode();
- const [query,setQuery]=useState(''),[status,setStatus]=useState<'all'|'listed'|'hidden'|'locked'>('all'),[order,setOrder]=useState<'value-high'|'value-low'|'name'>('value-high');
+ const [query,setQuery]=useState(''),[status,setStatus]=useState<'all'|'listed'|'hidden'|'locked'>(()=>toList?.current&&inventory.some(i=>!i.listed)?'hidden':'all'),[order,setOrder]=useState<'value-high'|'value-low'|'name'>('value-high');
  const [editing,setEditing]=useState<Item|null>(null),[form,setForm]=useState<ListingForm|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[feedback,setFeedback]=useState(''),[catalog,setCatalog]=useState<string[]>([]);
  const listed=inventory.filter(x=>x.listed),tradable=inventory.filter(x=>x.tradable&&!x.reserved),locked=inventory.filter(x=>!x.tradable||x.reserved);
  const filtered=useMemo(()=>inventory.filter(i=>fuzzyMatches(`${i.title} ${i.category} ${i.wear} ${i.phase??''} ${(i.stickers??[]).concat(i.attachments?.charms.map(c=>c.name)??[]).join(' ')}`,query)&&(status==='all'||(status==='listed'?i.listed:status==='hidden'?!i.listed:!i.tradable||i.reserved))).sort((a,b)=>order==='name'?a.title.localeCompare(b.title):order==='value-low'?compareEstimate(a,b):compareEstimate(a,b,true)),[inventory,query,status,order]);

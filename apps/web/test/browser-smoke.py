@@ -74,7 +74,7 @@ with sync_playwright() as p:
     page.get_by_role("button",name="Make offer",exact=True).first.click()
     expect(page.get_by_role("button",name="Send offer",exact=True).first).to_be_enabled()
     page.get_by_role("button",name="Send offer",exact=True).first.click()
-    expect(page.get_by_text("Waiting for Bob",exact=True)).to_be_visible()
+    expect(page.get_by_text("Waiting for Bob to accept, counter or decline",exact=True).first).to_be_visible()
     # User's own sent revision cannot be accepted by them.
     expect(page.get_by_role("button",name="Accept revision")).to_have_count(0)
     # Draft a second offer using the same skin, this time to Charlie.
@@ -82,7 +82,7 @@ with sync_playwright() as p:
     page.locator(".marketgrid article").filter(has_text="Butterfly Knife").get_by_role("button",name="Offer",exact=True).click()  # S10-G: the card action is "Offer"
     page.locator(".pick-item").filter(has_text="Karambit | Tiger Tooth").locator("input").check()
     page.get_by_role("button",name="Send offer",exact=True).first.click()
-    expect(page.get_by_text("Waiting for Charlie",exact=True)).to_be_visible()
+    expect(page.get_by_text("Waiting for Charlie to accept, counter or decline",exact=True).first).to_be_visible()
     # Bob counters adding his unlisted Redline to received side, Alice accepts.
     page.get_by_label("Test account").select_option("bob")
     nav.get_by_role("button",name="Trades").click()

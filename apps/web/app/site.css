@@ -87,3 +87,5 @@ body>.main{flex:1 0 auto;width:100%}
 .market-more{text-align:center;padding-top:16px}
 .market-gone{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px;padding:10px 12px 10px 14px;border:1px solid var(--hairline);border-left:3px solid var(--accent);border-radius:8px;background:var(--surface)}
 @media(max-width:700px){.market-page .market-toolbar .sort{font-size:14px;max-width:none;width:100%}}
+/* S06-N: the four inventory tabs fit a phone. */
+@media(max-width:480px){.inventory-page .inventory-toolbar .segment button{padding-inline:2px;font-size:12.5px}.inventory-page .inventory-toolbar .segment small{font-size:11px}}

@@ -92,6 +92,8 @@ services:
     pids_limit: 200
     tmpfs: ['/tmp:mode=1777,size=64m', '/app/apps/web/.next/cache:mode=1777,size=64m']
     mem_limit: 512m
+    # Link previews of a listing are made on the server, which reaches the API inside the deployment.
+    environment: {API_INTERNAL_URL: 'http://api:4000/api/v1'}
     depends_on: {api: {condition: service_healthy}}
   # Daily compressed dump, 14 days kept, each one checked for readability. Copy them off this server
   # (docs/qa/production.md): a backup on the same disk does not survive losing the disk.

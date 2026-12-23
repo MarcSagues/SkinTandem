@@ -7,6 +7,8 @@ import {useExtensionSync,type SteamSightingItem} from './extension';
 import UserMenu from './components/UserMenu';
 import SiteFooter from './components/SiteFooter';
 import SignIn,{type LoginCapabilities} from './components/SignIn';
+import GuestMarket from './components/GuestMarket';
+import './components/guest-market.css';
 import {CardSkeleton,RowSkeleton} from './components/Skeleton';
 import {requestJson,NETWORK_ERROR} from './http';
 import {applyAppearance,loadAppearance} from './themes';
@@ -124,6 +126,9 @@ export default function Page(){
  if(checking)return <main className="splash" role="status"><span className="brandmark" aria-hidden="true"><i/><i/></span><span className="sr-only" suppressHydrationWarning>{tr('Checking session…')}</span></main>;
  if(session)return <>{error&&<div className="safety-notice" role="alert">{error}</div>}<Workspace key={session.csrfToken} session={session} onActor={id=>void signIn(id)} onLogout={()=>void signOut()} authBusy={busy} onInvalid={invalid}/></>;
  const steam=capabilities?.steamSignIn;
- return <SignIn capabilities={capabilities} error={error||loginError} busy={busy} demoAccounts={DEMO_ACCOUNTS} onDemo={a=>void signIn(a)} onRetry={connect} onSteam={keepReturnPath} listingsUrl={apiBase()+'/public/listings'}
-  steamHref={steam?.available&&steam.startPath?apiBase().replace(/\/api\/v1$/,'')+steam.startPath:null}/>;
+ const options={capabilities,error:error||loginError,busy,demoAccounts:DEMO_ACCOUNTS,onDemo:(a:string)=>void signIn(a),onRetry:connect,onSteam:keepReturnPath,
+  steamHref:steam?.available&&steam.startPath?apiBase().replace(/\/api\/v1$/,'')+steam.startPath:null};
+ // S20-E: the Market is open to visitors; every other screen is about the person's own account.
+ if(/^\/market\/?$/.test(window.location.pathname))return <GuestMarket {...options} base={apiBase()}/>;
+ return <SignIn {...options} listingsUrl={apiBase()+'/public/listings'}/>;
 }

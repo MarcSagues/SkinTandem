@@ -1,0 +1,13 @@
+/* A clear red, not the soft pink of the rest: here it means "this leaves your inventory". */
+:root{--give:#ff6b61}
+.trade-history{list-style:none;margin:0;padding:18px 16px;display:grid}
+.trade-history>li{position:relative;padding:0 0 20px 24px}.trade-history>li:last-child{padding-bottom:0}
+.trade-history>li::before{content:"";position:absolute;left:0;top:5px;width:10px;height:10px;border-radius:50%;background:var(--border-light)}
+.trade-history>li:not(:last-child)::after{content:"";position:absolute;left:4.5px;top:19px;bottom:-1px;width:1px;background:var(--border-light)}
+.trade-history>li.good::before{background:var(--green)}.trade-history>li.bad::before{background:var(--give)}
+.trade-history strong{display:block;font-size:15px;line-height:1.35;font-weight:650}.trade-history time{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.version-items{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;font-size:14px}
+.version-items li{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:8px;align-items:baseline;line-height:1.35}
+.version-items .vi-title{color:var(--text);overflow-wrap:anywhere}.version-items .vi-title small{color:var(--muted);margin-left:6px;font-size:12px}.version-items .vi-price{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.version-items .give b,.version-items .give .vi-price{color:var(--give)}.version-items .get b,.version-items .get .vi-price{color:var(--green)}
+.version-items .gone,.version-items .gone .vi-title{color:var(--muted)}.version-items .gone .vi-title{text-decoration:line-through}.version-items .gone .vi-title small{display:inline-block}

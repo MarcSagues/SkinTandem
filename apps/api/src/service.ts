@@ -55,6 +55,11 @@ const currentInventory=`(i.source<>'steam' OR EXISTS(
  WHERE sis.user_id=i.owner_id AND sis.last_result='OK' AND sis.last_success_at>=now()-interval '24 hours'
  AND ss.inventory_visibility='PUBLIC' AND iu.identity_verified AND iu.steam_id=ss.bound_steam_id))`;
 const MARKET_SCAN=5000;
+/** S20-E: the only fields of a listing a visitor gets. An allowlist: owner, SteamID, asset id and the inspect link (it
+ * carries the SteamID) never leave, and a field added later stays private until someone adds it here. */
+const PUBLIC_FIELDS=['listing_id','title','category','wear','phase','float','paint_seed','paint_index','float_source','seed_source','finish_source','price_minor','currency','price_known','price_source','price_observed_at','price_state','quote_listings','accessory_prices',
+ 'stickers','attachments','catalog_key','source','icon_path','rarity','rarity_color','collection','tradable','listed','wanted_kind','wanted_category','wanted_title','wanted_min_minor','wanted_max_minor','ask_margin_pct','max_discount_pct'] as const;
+const publicListing=(x:Record<string,unknown>):Row=>({...Object.fromEntries(PUBLIC_FIELDS.filter(k=>x[k]!==undefined).map(k=>[k,x[k]])),id:x.listing_id,mine:false,accepts_items_i_own:false});
 const eligible=`(i.tradable AND i.removed_at IS NULL AND ${currentInventory})`;
 const inventoryColumns='i.id,i.owner_id,i.catalog_key,i.title,i.category,i.wear,i.float,i.phase,i.price_minor,i.currency,i.listed,i.source,i.sampled_at,i.price_known,i.price_source,i.price_observed_at,i.paint_seed,i.paint_index,i.inspect_link,i.float_source,i.seed_source,i.finish_source,i.float_observed_at,i.seed_observed_at,i.finish_observed_at,i.stickers,i.attachments,i.steam_asset_id,i.icon_path,i.removed_at,i.price_state,i.quote_listings,i.accessory_prices';
 const MARKET_SELECT=`SELECT i.*, l.id AS listing_id,l.wanted_kind,l.wanted_category,l.wanted_title,l.wanted_min_minor,l.wanted_max_minor,l.ask_margin_pct::float8 AS ask_margin_pct,l.max_discount_pct::float8 AS max_discount_pct,u.display_name AS owner_name,u.avatar_hash AS owner_avatar FROM listings l JOIN valued_inventory_items i ON i.id=l.asset_id JOIN users u ON u.id=l.owner_id WHERE l.status='active' AND i.listed=TRUE AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id) AND NOT ${RESTRICTED_NOW('l.owner_id')}`;
@@ -126,15 +131,33 @@ export class MarketplaceService {
   return rows.filter(x=>!hidden.has(String(x.owner_id))).map(x=>{const own=x.owner_id===actor;return {...x,mine:own,accepts_items_i_own:!own&&includeWants(x,mine)}}).filter(x=>!onlyOwn||x.accepts_items_i_own);
  }
  private shop:{at:number;data:Promise<{total:number;items:Row[]}>}|null=null;
- /** Same rules as the Market. One query a minute for everybody, so visitors cannot load the database. */
+ /** Landing: the most valuable skins on the Market, varied. One query a minute for everybody. */
  publicListings(){
   if(!this.shop||Date.now()-this.shop.at>60_000){
-   const read=async()=>{const rows=await this.db.query<Listing>(MARKET_SELECT+' AND i.price_known AND i.price_minor>0 ORDER BY l.created_at DESC,l.id LIMIT 200');const seen=new Set<string>();
-    const one=rows.filter(x=>!seen.has(x.title)&&!!seen.add(x.title)).slice(0,12) as Row[];
-    return {total:rows.length,items:one.map(x=>({title:x.title,category:x.category,wear:x.wear,phase:x.phase,price_minor:x.price_minor,icon_path:x.icon_path??null,rarity_color:x.rarity_color??null,catalog_key:x.catalog_key}))}};
+   const read=async()=>{const rows=await this.db.query<Listing>(MARKET_SELECT+` ORDER BY i.price_known DESC,i.price_minor DESC,l.id LIMIT ${MARKET_SCAN}`);
+    const seen=new Set<string>(),per:Record<string,number>={};
+    const one=rows.filter(x=>(x as {price_known?:boolean}).price_known!==false&&x.price_minor>0&&!seen.has(x.title)&&(per[x.category]??0)<4&&!!seen.add(x.title)&&!!(per[x.category]=(per[x.category]??0)+1)).slice(0,12) as Row[];
+    return {total:rows.length,items:one.map(x=>({listing_id:x.listing_id,title:x.title,category:x.category,wear:x.wear,phase:x.phase,price_minor:x.price_minor,icon_path:x.icon_path??null,rarity_color:x.rarity_color??null,catalog_key:x.catalog_key}))}};
    const data=read();data.catch(()=>{this.shop=null});this.shop={at:Date.now(),data};
   }
   return this.shop.data;
+ }
+ private readonly visitorPages=new Map<string,{at:number;data:Promise<Row>}>();
+ /** S20-E (Marc): the whole Market without signing in, never who has each skin. The same question is answered from
+  * memory for 30 s, so visitors and link previews do not reach the database every time. */
+ publicMarket(f:MarketQueryDto){
+  if(f.owner!==undefined||f.acceptsOwn)fail(401,'AUTH_REQUIRED','Sign in to see traders');
+  const key=JSON.stringify(f),now=Date.now(),hit=this.visitorPages.get(key);
+  if(hit&&now-hit.at<30_000)return hit.data;
+  for(const [k,v] of this.visitorPages)if(now-v.at>=30_000||this.visitorPages.size>=200)this.visitorPages.delete(k);
+  const data=this.marketPage(undefined,f).then(p=>({...p,items:p.items.map(x=>publicListing(x as unknown as Record<string,unknown>))} as Row));
+  this.visitorPages.set(key,{at:now,data});data.catch(()=>this.visitorPages.delete(key));
+  return data;
+ }
+ async publicListing(id:string){
+  const [row]=await this.db.query<Listing>(MARKET_SELECT+' AND l.id=$1',[id]);
+  if(!row)fail(404,'NOT_FOUND','This listing is no longer available');
+  return publicListing(row as unknown as Record<string,unknown>);
  }
  /** S06-M: one listing by its link, with the same rules as the Market. */
  async listing(actor:string,id:string){
@@ -157,7 +180,7 @@ export class MarketplaceService {
   const names=(list:unknown)=>Array.isArray(list)?list.map(v=>typeof v==='string'?v:(v as {name?:string})?.name??'').filter(Boolean):[];
   const hidden=await this.hiddenFrom(actor);
   const matched=rows.filter(x=>!hidden.has(String(x.owner_id))).map(x=>{const own=x.owner_id===actor;return {...x,mine:own,accepts_items_i_own:!own&&includeWants(x,mine)}})
-   .filter(x=>(!f.acceptsOwn||x.accepts_items_i_own)&&(!q||fuzzyMatches(marketHaystack(x),q))
+   .filter(x=>(!f.acceptsOwn||x.accepts_items_i_own)&&(!q||fuzzyMatches(marketHaystack(actor?x:{...x,owner_name:''}),q))
     // S10-N: price and float filters leave out items without that value; special, sticker and charm match the item itself.
     &&(f.minPrice===undefined||(priced(x)&&x.price_minor>=f.minPrice))&&(f.maxPrice===undefined||(priced(x)&&x.price_minor<=f.maxPrice))
     &&(f.minFloat===undefined||(x.float!=null&&Number(x.float)>=f.minFloat))&&(f.maxFloat===undefined||(x.float!=null&&Number(x.float)<=f.maxFloat))

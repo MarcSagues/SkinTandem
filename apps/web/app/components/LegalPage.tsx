@@ -15,5 +15,5 @@ export function Operator({lang}:{lang:Locale}){
 }
 export default function LegalPage({title,lang,path,children}:{title:string;lang:Locale;path:string;children:ReactNode}){
  return <><header className="topbar"><a className="brand" href="/" aria-label="SkinTandem"><span className="brandmark"><i/><i/></span><span className="wordmark">SKIN<em>TANDEM</em></span></a></header>
-  <main className="main legal" lang={lang}><p className="legal-lang">{lang==='es'?<a href={path+'?lang=en'} lang="en">English</a>:<a href={path+'?lang=es'} lang="es">Español</a>}</p><h1>{title}</h1><p className="muted">{lang==='es'?'Última actualización: 21 de diciembre de 2026':'Last updated: '+LEGAL_UPDATED}</p>{children}</main><SiteFooter lang={lang}/></>;
+  <main className="main legal" lang={lang}><p className="legal-lang">{lang==='es'?<a href={path+'?lang=en'} lang="en">English</a>:<a href={path+'?lang=es'} lang="es">Español</a>}</p><h1>{title}</h1><p className="muted">{lang==='es'?'Última actualización: 23 de diciembre de 2026':'Last updated: '+LEGAL_UPDATED}</p>{children}</main><SiteFooter lang={lang}/></>;
 }

@@ -8,12 +8,13 @@ import { fail } from './errors.ts';
 // process enforces its own limits. Keys are a session actor or the socket address. Behind a
 // reverse proxy, Express `trust proxy` must be configured for that proxy only, never blindly.
 
-export type Bucket = 'ip' | 'login' | 'read' | 'write' | 'tradeCreate' | 'message' | 'report';
+export type Bucket = 'ip' | 'login' | 'public' | 'read' | 'write' | 'tradeCreate' | 'message' | 'report';
 export type Policy = Record<Bucket, { limit: number; windowMs: number }>;
 
 export const DEFAULT_RATE_POLICY: Policy = {
   ip: { limit: 600, windowMs: 60_000 },          // every request from one address, before authentication
   login: { limit: 20, windowMs: 60_000 },        // session creation per address
+  public: { limit: 120, windowMs: 60_000 },      // the Market without signing in, per address
   read: { limit: 300, windowMs: 60_000 },        // authenticated GET per actor
   write: { limit: 60, windowMs: 60_000 },        // authenticated POST/PATCH/DELETE per actor
   tradeCreate: { limit: 20, windowMs: 600_000 }, // new offers per actor
@@ -81,7 +82,7 @@ export class AddressRateGuard implements CanActivate {
     const req = ctx.switchToHttp().getRequest<Request>(), res = ctx.switchToHttp().getResponse<Response>();
     const address = clientAddress(req);
     let wait = this.limiter.hit('ip', address);
-    if (!wait && bucket === 'login') wait = this.limiter.hit('login', address);
+    if (!wait && (bucket === 'login' || bucket === 'public')) wait = this.limiter.hit(bucket, address);
     if (wait) reject(res, wait);
     return true;
   }

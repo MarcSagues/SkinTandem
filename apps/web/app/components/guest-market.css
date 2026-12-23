@@ -1,0 +1,11 @@
+/* S20-E: the sign-in dialog sits above the listing sheet it was opened from. */
+.guest-signin{z-index:1200}
+.guest-signin .modal{max-width:460px}
+.guest-signin .landing-card{border-radius:0;background:none;border:0}
+.landing-browse{margin:-10px 0 28px}
+.landing-now li{position:relative}
+.landing-now li strong a{color:inherit;text-decoration:none}.landing-now li strong a::after{content:"";position:absolute;inset:0;border-radius:10px}
+.landing-now li:hover{border-color:var(--accent)}.landing-now li:focus-within{outline:2px solid var(--accent);outline-offset:2px}.landing-now li strong a:focus{outline:none}
+.landing-now>p a{color:var(--text);text-underline-offset:3px}
+.ld-guest p{margin:0 0 10px}
+@media(max-width:700px){.market-toolbar .mobile-filter+.sort{flex:1 1 100%;max-width:none;width:100%}}

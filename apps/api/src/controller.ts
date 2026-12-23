@@ -40,6 +40,9 @@ export class ApiController {
  @Get('traders/:id/inventory') async traderInventory(@Actor() actor:string,@Param('id')id:string,@Query('tradeId')tradeId?:string){return this.svc.traderInventory(await this.svc.actor(actor),parse(Id,id),tradeId===undefined?undefined:parse(Id,tradeId))}
  /** S06-J: what a visitor sees before signing in: a few listed skins, never who has them. */
  @Anonymous() @Get('public/listings') publicListings(@Res({passthrough:true})res:Response){res.setHeader('Cache-Control','public, max-age=60');return this.svc.publicListings()}
+ /** S20-E: the Market and one listing for visitors, without traders. */
+ @Anonymous() @RateLimit('public') @Get('public/market') publicMarket(@Query()query:Record<string,unknown>,@Res({passthrough:true})res:Response){res.setHeader('Cache-Control','public, max-age=30');return this.svc.publicMarket(parse(MarketQuery,query))}
+ @Anonymous() @RateLimit('public') @Get('public/listings/:id') publicListing(@Param('id')id:string,@Res({passthrough:true})res:Response){res.setHeader('Cache-Control','no-store');return this.svc.publicListing(parse(Id,id))}
  @Get('catalog') async catalog(@Actor()actor:string,@Query('q')q?:string){await this.svc.actor(actor);return this.svc.catalog(q?parse(z.string().max(100),q):'')}
  @Get('listings/:id') async listing(@Actor()actor:string,@Param('id')id:string){return this.svc.listing(await this.svc.actor(actor),parse(Id,id))}
  @Get('market') async marketPage(@Actor() actor:string,@Query()query:Record<string,unknown>){return this.svc.marketPage(await this.svc.actor(actor),parse(MarketQuery,query))}

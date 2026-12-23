@@ -25,19 +25,21 @@ function CopyLink({id,title}:{id:string;title:string}){
   try{if(navigator.share&&matchMedia('(pointer:coarse)').matches)await navigator.share({title,url});else{await navigator.clipboard.writeText(url);setDone(true);setTimeout(()=>setDone(false),2000)}}catch{/* Closing the share sheet is not an error. */}}
  return <button type="button" className="btn outline" onClick={()=>void share()} aria-live="polite">{done?tr('Link copied'):tr('Share')}</button>;
 }
-export default function ListingDetail({listing,api,onClose,onOffer,onProfile,onSelect}:{listing:Listing;api:Api;onClose:()=>void;onOffer:(l:Listing)=>void;onProfile:(ownerId:string)=>void;onSelect:(l:Listing)=>void}){
+export default function ListingDetail({onSignIn,listing,api,onClose,onOffer,onProfile,onSelect}:{onSignIn?:()=>void;listing:Listing;api:Api;onClose:()=>void;onOffer:(l:Listing)=>void;onProfile:(ownerId:string)=>void;onSelect:(l:Listing)=>void}){
  const [viewer,setViewer]=useState(false),[similar,setSimilar]=useState<Listing[]|null>(null),[similarTotal,setSimilarTotal]=useState(0),[fromTrader,setFromTrader]=useState(false);
  const box=useRef<HTMLDivElement>(null);
  const closeViewer=useCallback(()=>setViewer(false),[]);
+ // S20-E: over the sign-in dialog this sheet gives up the keyboard.
+ const under=()=>!!document.querySelector('[data-top-dialog]');
  useFocusTrap(box,!viewer);
- useEscape(()=>{if(!viewer)onClose()});
+ useEscape(()=>{if(!viewer&&!under())onClose()});
  useEffect(()=>{const old=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=old}},[]);
  useEffect(()=>{box.current?.focus({preventScroll:true});box.current?.scrollTo?.({top:0})},[listing.listing_id]);
  // S06-F: with no other listing of the same skin, the column shows what else this trader has; with neither, it goes away.
  useEffect(()=>{let live=true;setSimilar(null);setFromTrader(false);void (async()=>{
   const others=async(path:string)=>{const p=await api<MarketPage>(path),rest=p.items.filter(x=>x.listing_id!==listing.listing_id);return {rest:rest.slice(0,12),total:p.total-(p.items.length-rest.length)}};
   try{let r=await others(similarQuery(listing.title,listing.phase)),trader=false;
-   if(!r.rest.length&&!listing.mine){r=await others('/market?owner='+encodeURIComponent(listing.owner_id)+'&limit=13');trader=true}
+   if(!r.rest.length&&!listing.mine&&listing.owner_id){r=await others('/market?owner='+encodeURIComponent(listing.owner_id)+'&limit=13');trader=true}
    if(live){setFromTrader(trader);setSimilarTotal(r.total);setSimilar(r.rest)}}
   catch{if(live)setSimilar([])}})();return()=>{live=false}},[api,listing.listing_id,listing.title,listing.phase,listing.owner_id,listing.mine]);
  const steam=steamImage(listing),demo=steam?null:imageFor(listing);
@@ -62,11 +64,11 @@ export default function ListingDetail({listing,api,onClose,onOffer,onProfile,onS
      <p>{wantsText(listing)}</p>
      {listing.accepts_items_i_own&&<p className="ld-good">{tr('✓ Accepts items you own')}</p>}
     </section>
-    <section className="ld-card ld-owner">
+    {onSignIn?<section className="ld-card ld-guest"><h3>{tr('Trader')}</h3><p>{tr('Sign in to see who has it and make an offer.')}</p><button type="button" className="btn sm" onClick={onSignIn}>{tr('Sign in')}</button></section>:<section className="ld-card ld-owner">
      <Avatar name={listing.owner_name} hash={listing.owner_avatar}/>
      <div><strong>{listing.owner_name}</strong><small>{listing.mine?tr('Your listing'):tr('Trader')}</small></div>
      <button type="button" className="btn sm" onClick={()=>onProfile(listing.owner_id)}>{tr('View profile')}</button>
-    </section>
+    </section>}
    </aside>
    <section className="ld-main">
     <header className="ld-title"><h2>{parts.length>1?<><span>{parts[0]} |</span> {parts.slice(1).join(' | ')}</>:listing.title}</h2><p>{cardSubtitle(listing)}</p></header>
@@ -91,7 +93,7 @@ export default function ListingDetail({listing,api,onClose,onOffer,onProfile,onS
     {!similar?<div role="status" className="ld-sk"><span className="sr-only">{tr('Loading other listings…')}</span><i className="sk"/><i className="sk"/><i className="sk"/></div>:
      <ul>{similar.map(s=>{const p=floatPercent(s.float);return <li key={s.listing_id}><button type="button" style={rarityStyle(s)} onClick={()=>onSelect(s)}>
       <span className="ld-sim-img"><SkinImage item={s}/></span>
-      <span className="ld-sim-body">{fromTrader&&<small className="ld-sim-name" title={s.title}>{s.title}</small>}<strong><PriceTag item={s}/></strong><small>{wearNames[s.wear]??s.wear}{s.float!=null?' · '+formatItemFloat(s.float):''}</small>{p!==null&&<span className="ld-sim-float"><i style={{left:p+'%'}}/></span>}{!fromTrader&&<small className="ld-sim-owner">{s.mine?tr('You'):s.owner_name}</small>}</span>
+      <span className="ld-sim-body">{fromTrader&&<small className="ld-sim-name" title={s.title}>{s.title}</small>}<strong><PriceTag item={s}/></strong><small>{wearNames[s.wear]??s.wear}{s.float!=null?' · '+formatItemFloat(s.float):''}</small>{p!==null&&<span className="ld-sim-float"><i style={{left:p+'%'}}/></span>}{!fromTrader&&!onSignIn&&<small className="ld-sim-owner">{s.mine?tr('You'):s.owner_name}</small>}</span>
      </button></li>})}</ul>}
    </aside>}
   </div>

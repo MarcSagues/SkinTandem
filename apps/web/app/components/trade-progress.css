@@ -15,8 +15,16 @@
 /* S06-J: on a phone the five steps fit in one row; what to do now is the sentence above them. */
 @media(max-width:900px){.tp-steps{gap:5px}.tp-step{flex-direction:column;gap:5px}.tp-step small{display:none}.tp-step strong{font-size:11.5px;line-height:1.25;hyphens:auto}}
 
-/* S16-D: how the exchange finishes. */
-.received-panel{display:flex;align-items:center;justify-content:space-between;gap:14px;border:1px solid var(--hairline,var(--border));border-radius:10px;background:var(--surface);padding:12px 14px;margin:0 0 12px}
-.received-panel p{margin:3px 0 0;color:var(--muted);font-size:13px;line-height:1.45}.received-panel .btn{flex:none}
-.received-panel.ask{border-color:var(--accent)}
-@media(max-width:600px){.received-panel{flex-direction:column;align-items:stretch}}
+/* S06-O: after the agreement, one panel. Steps as a thin line, then what happens now, then the skins. */
+.trade-progress.compact{border:0;border-radius:0;background:none;padding:0;margin:0}
+.compact .tp-step{padding-top:7px;gap:0}.compact .tp-mark{display:none}.compact .tp-step strong{font-size:12.5px;font-weight:600;color:var(--muted)}
+.compact .tp-step.current strong{color:var(--text)}.compact .tp-step.failed strong{color:var(--red,#e06c5c)}
+.steam-panel.handed{margin-top:0;padding:18px 20px;display:grid;gap:20px}
+.handed-now{display:grid;justify-items:center;text-align:center;gap:6px;padding:10px 0 2px}.handed-now h2{margin:0;font-size:24px;line-height:1.2}
+.handed-now p{margin:0;color:var(--muted);font-size:15px;line-height:1.45;max-width:52ch}.handed-now .btn{min-width:min(320px,100%);width:auto;margin-top:10px}.handed-now .textbtn{font-size:14px}
+.handed .steam-checklist{margin:0}.handed.done .handed-now h2{color:var(--green,#5fb35f)}
+.handed-more{border-top:1px solid var(--hairline,var(--border));padding-top:12px}.handed-more>summary{cursor:pointer;color:var(--muted);font-size:14px;width:fit-content}
+.handed-more>div{display:grid;gap:16px;justify-items:start;padding-top:14px}.handed-more>div>*{max-width:100%}.handed-more .closure-more,.handed-more .trade-disputes,.handed-more form{width:100%}
+.handed-steps{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:13.5px}.handed-steps li{display:flex;gap:10px}.handed-steps strong{flex:0 0 130px;font-weight:600}.handed-steps span{color:var(--muted)}
+@media(max-width:600px){.steam-panel.handed{padding:14px;gap:16px}.handed-now h2{font-size:21px}.compact .tp-step strong{font-size:11px}.handed-steps li{display:grid;gap:1px}.handed-now .btn{width:100%}}
+.handed .check-item strong{font-size:14.5px}.handed .check-item small{font-size:12.5px;line-height:1.4}

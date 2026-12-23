@@ -1,5 +1,5 @@
 'use client';
-import {isCompleted} from './ReceivedPanel';
+import {isCompleted} from '../handed-phase';
 import {tr,intl} from '../i18n';
 import {useState} from 'react';
 import {type TradeDetail} from '../api-types';

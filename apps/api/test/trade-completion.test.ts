@@ -162,8 +162,8 @@ test('S16-E: after other endings SkinTandem reads both inventories again by itse
     // Almost a day old and with listings: renewed before the Market hides them; without a recent visit, left alone.
     await s.db.query("UPDATE steam_inventory_sync SET last_success_at=now()-interval '19 hours'");
     await s.db.query("UPDATE listings SET status='closed' WHERE owner_id='bob'");
-    const own = await s.db.query("SELECT 1 FROM listings WHERE owner_id='alice' AND status='active'");
-    assert.equal(await s.done.refresh(), own.length ? 1 : 0); assert.ok(own.length);
+    await s.db.query("INSERT INTO listings(id,owner_id,asset_id,wanted_kind,status) SELECT 'l-s16e','alice',id,'open','active' FROM inventory_items WHERE owner_id='alice' AND id<>'a-knife' ORDER BY id LIMIT 1 ON CONFLICT(asset_id) DO UPDATE SET status='active'");
+    assert.equal(await s.done.refresh(), 1, 'only the one with something on the Market');
     await s.db.query("UPDATE steam_inventory_sync SET last_success_at=now()-interval '19 hours'"); await s.db.query('DELETE FROM app_sessions');
     assert.equal(await s.done.refresh(), 0);
   } finally { await s.db.close(); }

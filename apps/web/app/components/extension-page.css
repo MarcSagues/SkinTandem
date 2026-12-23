@@ -16,3 +16,5 @@
 .ext-note .textbtn{padding:0;color:var(--accent);font:inherit;text-decoration:underline}
 @media(max-width:900px){.ext-flow{grid-template-columns:repeat(2,minmax(0,1fr))}.ext-cols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.ext-flow{grid-template-columns:minmax(0,1fr)}.ext-flow li{grid-template-columns:104px minmax(0,1fr);gap:4px 14px}.ext-art{height:78px;grid-row:span 2}.ext-flow strong{align-self:end}}
+
+.ext-background{display:flex;align-items:center;justify-content:space-between;gap:16px}.ext-background .btn{flex:none}

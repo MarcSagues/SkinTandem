@@ -1,0 +1,120 @@
+import { Body, Controller, Get, Headers, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { createHash, randomBytes } from 'node:crypto';
+import type { Database } from './db.ts';
+import { Id, SteamObservationsInput } from '../../../packages/contracts/src/index.ts';
+import { Actor, Anonymous } from './auth.ts';
+import { fail } from './errors.ts';
+import { RateLimit } from './rate-limit.ts';
+import type { MarketplaceService } from './service.ts';
+import type { LogFn } from './observability.ts';
+
+export const TRADE_COMPLETION = 'TRADE_COMPLETION';
+type Holdings = { verifyHolding(owner: string, assetIds: readonly string[]): Promise<{ verified: boolean; missing: string[] }> };
+type Sighting = { code: string; offerId: string; state: string; seenAt: string };
+const TOKEN_DAYS = 180, MAX_TOKENS = 5, RECHECK_MS = 8 * 60_000, GIVE_UP_HOURS = 48;
+const hash = (token: string) => createHash('sha256').update('skintandem-extension-v1\n' + token).digest('hex');
+
+/**
+ * S16-D (ADR-016). How SkinTandem learns that an exchange is done, without asking both people to do anything:
+ *  - one trader's word (their extension saw the offer accepted, or they pressed "I have my skins"), and
+ *  - the other trader's word, or both public Steam inventories no longer holding the agreed skins.
+ * One word alone never completes a trade, and neither does an inventory change alone (ADR-007). The trade is closed as
+ * unverified: no reputation, no claim about what Steam did.
+ */
+export class TradeCompletion {
+  private readonly checked = new Map<string, number>();
+  constructor(private readonly db: Database, private readonly market: MarketplaceService, private readonly holdings: Holdings, private readonly now: () => number = Date.now) {}
+
+  async received(actor: string, id: string) {
+    const trade = await this.market.confirmReceived(actor, id);
+    if (trade.status !== 'CLOSED_UNVERIFIED') void this.check(id).catch(() => {});
+    return trade;
+  }
+  async observe(actor: string, items: Sighting[]) {
+    const result = await this.market.observeSteam(actor, items);
+    for (const x of result.accepted) if (x.state === 'ACCEPTED') void this.check(await this.market.tradeByCode(actor, x.code)).catch(() => {});
+    return result;
+  }
+  /** Reads both public inventories again (each at most once a minute) and completes the trade when the skins left both. */
+  async check(id: string | null): Promise<boolean> {
+    if (!id) return false;
+    this.checked.set(id, this.now());
+    const sides = await this.db.query<{ owner: string; id: string }>(`SELECT a.snapshot_owner_id AS owner,a.asset_id AS id FROM trades t JOIN revision_assets a ON a.trade_id=t.id AND a.revision=t.current_revision
+      WHERE t.id=$1 AND t.status IN ('AGREED','PENDING_ON_STEAM')`, [id]);
+    const owners = [...new Set(sides.map(s => s.owner))];
+    if (owners.length !== 2) return false;
+    for (const owner of owners) await this.holdings.verifyHolding(owner, sides.filter(s => s.owner === owner).map(s => s.id));
+    return this.market.completeByInventories(id);
+  }
+  /** Steam's public inventory can lag, so trades with one word are looked at again for two days. */
+  async sweep() {
+    for (const [id, at] of this.checked) if (this.now() - at > GIVE_UP_HOURS * 3_600_000) this.checked.delete(id);
+    const open = await this.db.query<{ id: string }>(`SELECT t.id FROM trades t WHERE t.status IN ('AGREED','PENDING_ON_STEAM') AND (
+        EXISTS(SELECT 1 FROM steam_offer_observations o WHERE o.trade_id=t.id AND o.state='ACCEPTED' AND o.seen_at>now()-make_interval(hours=>$1::int))
+        OR EXISTS(SELECT 1 FROM trade_events e WHERE e.trade_id=t.id AND e.kind='EXCHANGE_CONFIRMED' AND e.created_at>now()-make_interval(hours=>$1::int)))
+      ORDER BY t.updated_at DESC LIMIT 50`, [GIVE_UP_HOURS]);
+    let completed = 0;
+    for (const { id } of open.filter(t => this.now() - (this.checked.get(t.id) ?? 0) >= RECHECK_MS).slice(0, 5)) if (await this.check(id)) completed++;
+    return completed;
+  }
+
+  // ── The extension's own token ──
+  async issueToken(actor: string) {
+    const token = randomBytes(32).toString('base64url');
+    const [row] = await this.db.query<{ expires_at: Date | string }>(`INSERT INTO extension_tokens(token_hash,user_id,expires_at) VALUES($1,$2,now()+make_interval(days=>$3::int)) RETURNING expires_at`, [hash(token), actor, TOKEN_DAYS]);
+    await this.db.query('DELETE FROM extension_tokens WHERE user_id=$1 AND token_hash NOT IN (SELECT token_hash FROM extension_tokens WHERE user_id=$1 ORDER BY created_at DESC,token_hash LIMIT $2)', [actor, MAX_TOKENS]);
+    return { token, expiresAt: new Date(row!.expires_at).toISOString() };
+  }
+  async ownerOf(authorization: string | undefined): Promise<string> {
+    const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(authorization ?? '')?.[1];
+    const [row] = token ? await this.db.query<{ user_id: string }>('SELECT t.user_id FROM extension_tokens t JOIN users u ON u.id=t.user_id WHERE t.token_hash=$1 AND t.expires_at>now() AND u.deleted_at IS NULL', [hash(token)]) : [];
+    if (!row) fail(401, 'AUTH_REQUIRED', 'Connect the extension again');
+    return row!.user_id;
+  }
+  async revoke(authorization: string | undefined) {
+    const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(authorization ?? '')?.[1];
+    if (token) await this.db.query('DELETE FROM extension_tokens WHERE token_hash=$1', [hash(token)]);
+    return { revoked: true };
+  }
+  /**
+   * Agreed trades whose Steam offer this person's browser has not seen accepted yet, how soon to look again, and the
+   * trades completed in the last day (so the extension can say it even with no SkinTandem page open).
+   */
+  async watch(actor: string) {
+    const code = "'ST-'||left(upper(regexp_replace(t.id,'[^A-Za-z0-9]','','g'))||'00000000',8)";
+    const rows = await this.db.query<{ code: string; sent: boolean; seen: boolean; age: number }>(`SELECT ${code} AS code,t.initiator_id=$1 AS sent,extract(epoch FROM now()-t.updated_at)::int AS age,
+        EXISTS(SELECT 1 FROM steam_offer_observations o WHERE o.trade_id=t.id AND o.observer_id=$1 AND o.state='ACCEPTED') AS seen
+      FROM trades t WHERE (t.initiator_id=$1 OR t.recipient_id=$1) AND t.status IN ('AGREED','PENDING_ON_STEAM') AND t.updated_at>now()-interval '15 days' ORDER BY t.updated_at DESC LIMIT 20`, [actor]);
+    const completed = await this.db.query<{ id: string; code: string; at: Date | string }>(`SELECT t.id,${code} AS code,max(e.created_at) AS at FROM trades t JOIN trade_events e ON e.trade_id=t.id AND e.kind IN ('STEAM_ACCEPTED_BY_BOTH','EXCHANGE_COMPLETED')
+      WHERE (t.initiator_id=$1 OR t.recipient_id=$1) AND e.created_at>now()-interval '1 day' GROUP BY t.id ORDER BY max(e.created_at) DESC LIMIT 20`, [actor]);
+    const youngest = Math.min(...rows.map(r => Number(r.age)));
+    return { items: rows.filter(r => !r.seen).map(r => ({ code: r.code, side: r.sent ? 'sent' : 'received' })), completed: completed.map(c => ({ id: c.id, code: c.code, at: new Date(c.at).toISOString() })), nextMinutes: !rows.length ? 15 : youngest < 3600 ? 2 : youngest < 86_400 ? 10 : 30 };
+  }
+}
+
+const parse = <T>(schema: { safeParse(v: unknown): { success: true; data: T } | { success: false } }, v: unknown): T => { const r = schema.safeParse(v); if (!r.success) fail(422, 'INVALID_INPUT', 'Invalid input'); return (r as { data: T }).data; };
+@ApiTags('Trade completion')
+@Controller('api/v1')
+export class TradeCompletionController {
+  constructor(@Inject(TRADE_COMPLETION) private readonly svc: TradeCompletion) {}
+  @RateLimit('tradeCreate') @HttpCode(200) @Post('trades/:id/received') received(@Actor() actor: string, @Param('id') id: string) { return this.svc.received(actor, parse(Id, id)); }
+  @RateLimit('message') @HttpCode(200) @Post('me/steam-observations') observe(@Actor() actor: string, @Body() body: unknown) { return this.svc.observe(actor, parse(SteamObservationsInput, body).items); }
+  @RateLimit('tradeCreate') @HttpCode(200) @Post('me/extension-token') token(@Actor() actor: string) { return this.svc.issueToken(actor); }
+  // Called by the extension in the background: its own token, no cookies.
+  @Anonymous() @RateLimit('public') @Get('extension/watch') async watch(@Headers('authorization') auth?: string) { return this.svc.watch(await this.svc.ownerOf(auth)); }
+  @Anonymous() @RateLimit('public') @HttpCode(200) @Post('extension/observations') async report(@Headers('authorization') auth: string | undefined, @Body() body: unknown) { return this.svc.observe(await this.svc.ownerOf(auth), parse(SteamObservationsInput, body).items); }
+  @Anonymous() @RateLimit('public') @HttpCode(200) @Post('extension/disconnect') disconnect(@Headers('authorization') auth?: string) { return this.svc.revoke(auth); }
+}
+
+/** Every three minutes. A failure is logged by name only. */
+export function startCompletionSweep(svc: TradeCompletion, log?: LogFn, everyMs = 180_000): () => void {
+  let running = false;
+  const timer = setInterval(() => {
+    if (running) return;
+    running = true;
+    svc.sweep().then(n => { if (n) log?.({ level: 'info', msg: 'trades_completed', count: n }); }, e => log?.({ level: 'warn', msg: 'completion_sweep_failed', error: e instanceof Error ? e.name : typeof e })).finally(() => { running = false; });
+  }, everyMs);
+  timer.unref();
+  return () => clearInterval(timer);
+}

@@ -66,6 +66,7 @@ export class AccountService {
         'DELETE FROM requests WHERE owner_id=$1',
         'DELETE FROM notifications WHERE user_id=$1',
         'DELETE FROM steam_offer_observations WHERE observer_id=$1',
+        'DELETE FROM extension_tokens WHERE user_id=$1',
         'DELETE FROM user_settings WHERE user_id=$1',
         'DELETE FROM steam_inventory_sync WHERE user_id=$1',
         'DELETE FROM steam_trading_setup WHERE user_id=$1',

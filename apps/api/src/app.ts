@@ -21,6 +21,7 @@ import { ModerationService } from './moderation.ts';
 import { TradingSetupService, TradeTokenCipher, seedDemoTradingSetup } from './trading-setup.ts';
 import { TradingSetupController, TRADING_SETUP_SERVICE } from './trading-setup-controller.ts';
 import { ModerationController, MODERATION_SERVICE } from './moderation-controller.ts';
+import { TradeCompletion, TradeCompletionController, TRADE_COMPLETION, startCompletionSweep } from './trade-completion.ts';
 import { InventorySyncController, InventorySyncService, INVENTORY_SYNC_SERVICE, DEFAULT_SYNC_OPTIONS } from './inventory-sync.ts';
 import { Cs2SpaceInspectionClient } from '../../../packages/steam-adapter/src/inspection.ts';
 import { InspectionEnrichment } from './inspection-enrichment.ts';
@@ -64,9 +65,10 @@ export async function makeApp(config:Config):Promise<{app:INestApplication;metri
  if(config.demo&&config.seed!==false&&!(await db.query('SELECT 1 FROM steam_trading_setup LIMIT 1')).length)await seedDemoTradingSetup(db,cipher);
  const inspection=!config.demo&&config.inspection?new InspectionEnrichment(db,new Cs2SpaceInspectionClient(config.inspection.apiKey,config.inspectionFetch)):undefined;
  const service=new MarketplaceService(db,!config.demo&&config.profileFetch?new SteamProfileSync(db,new SteamProfileClient(config.profileFetch)):undefined);const sessions=new SessionService(db,config.demo?'DEMO':'STEAM');
+ const inventorySync=new InventorySyncService(db,new SteamInventoryClient(config.inventoryFetch),{...DEFAULT_SYNC_OPTIONS,...config.inventorySync},inspection),completion=new TradeCompletion(db,service,inventorySync);
  const settings:AuthSettings=config.demo?{mode:'demo'}:{mode:'steam',webOrigin:config.steam!.webOrigin,callbackUrl:config.steam!.callbackUrl,
   flow:new SteamLoginFlow(new SteamOnboardingService(db,{mode:'approved',demo:false,openId:{realm:config.steam!.realm,callbackUrl:config.steam!.callbackUrl}},new SteamDirectVerifier(config.steamFetch)),sessions)};
- @Module({controllers:[BlockController,TraderDirectoryController,AccountController,ApiController,AuthController,ModerationController,TradingSetupController,InventorySyncController],providers:[{provide:SERVICE,useValue:service},{provide:SESSION_SERVICE,useValue:sessions},{provide:BLOCK_SERVICE,useValue:new BlockService(db)},{provide:DIRECTORY_SERVICE,useValue:new TraderDirectory(db)},{provide:ACCOUNT_SERVICE,useValue:new AccountService(db)},{provide:AUTH_SETTINGS,useValue:settings},{provide:MODERATION_SERVICE,useValue:new ModerationService(db)},{provide:TRADING_SETUP_SERVICE,useValue:new TradingSetupService(db,cipher)},{provide:INVENTORY_SYNC_SERVICE,useValue:new InventorySyncService(db,new SteamInventoryClient(config.inventoryFetch),{...DEFAULT_SYNC_OPTIONS,...config.inventorySync},inspection)}]}) class AppModule{}
+ @Module({controllers:[TradeCompletionController,BlockController,TraderDirectoryController,AccountController,ApiController,AuthController,ModerationController,TradingSetupController,InventorySyncController],providers:[{provide:SERVICE,useValue:service},{provide:SESSION_SERVICE,useValue:sessions},{provide:BLOCK_SERVICE,useValue:new BlockService(db)},{provide:DIRECTORY_SERVICE,useValue:new TraderDirectory(db)},{provide:ACCOUNT_SERVICE,useValue:new AccountService(db)},{provide:AUTH_SETTINGS,useValue:settings},{provide:MODERATION_SERVICE,useValue:new ModerationService(db)},{provide:TRADING_SETUP_SERVICE,useValue:new TradingSetupService(db,cipher)},{provide:INVENTORY_SYNC_SERVICE,useValue:inventorySync},{provide:TRADE_COMPLETION,useValue:completion}]}) class AppModule{}
  const app=await NestFactory.create<NestExpressApplication>(AppModule,{logger:['error','warn'],bodyParser:true});// Request IDs, access logs and HTTP metrics wrap everything, including body-parser and auth failures.
  if(config.trustProxy)app.set('trust proxy',/^\d+$/.test(config.trustProxy)?Number(config.trustProxy):config.trustProxy.split(',').map(x=>x.trim()));
  app.disable('x-powered-by');
@@ -79,7 +81,7 @@ export async function makeApp(config:Config):Promise<{app:INestApplication;metri
  app.useGlobalGuards(new AddressRateGuard(reflector,limiter),new SessionGuard(reflector,sessions,settings),new ActorRateGuard(reflector,limiter));
  app.enableCors({origin:allowedOrigins(settings),methods:['GET','POST','PATCH','PUT','DELETE'],allowedHeaders:['content-type','x-csrf-token'],exposedHeaders:['retry-after','x-request-id'],credentials:true});
  if(config.demo){const swagger=SwaggerModule.createDocument(app,new DocumentBuilder().setTitle('SkinTandem API').setDescription('P2P CS2 skin negotiation. Demo mode or approved Steam sign-in. No Steam trading automation; offer linkage stays unverified without authorized evidence.').setVersion('0.14.0').addCookieAuth(SESSION_COOKIE,{type:'apiKey',in:'cookie'},'session').build());SwaggerModule.setup('docs',app,swagger)}
- await app.init();const stopMaintenance=config.demo?()=>{}:startMaintenance(db,log);
- return {app,metrics,close:async()=>{stopMaintenance();await app.close();await db.close()}}
+ await app.init();const stopMaintenance=config.demo?()=>{}:startMaintenance(db,log),stopSweep=config.demo?()=>{}:startCompletionSweep(completion,log);
+ return {app,metrics,close:async()=>{stopMaintenance();stopSweep();await app.close();await db.close()}}
  }catch(e){await db.close();throw e}
 }

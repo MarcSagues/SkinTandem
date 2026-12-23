@@ -28,7 +28,7 @@ ADR-013 is reserved for the pre-offer holding check (S14-C).
 
 ## Never
 - Send Steam cookies, session data, login, API keys or Steam Guard codes to SkinTandem or anywhere else.
-- Act without a click by the user. No background trading, no auto-accept, no auto-confirm. Since S15-E (Marc, 2026-12-23) that click is **Open trade offer on Steam** on SkinTandem, checked by its digest: the agreed items are then added without a second click. Sending is always the user's.
+- Act on Steam without a click by the user (since S16-D it reads the user's trade offers page in the background, ADR-016). No background trading, no auto-accept, no auto-confirm. Since S15-E (Marc, 2026-12-23) that click is **Open trade offer on Steam** on SkinTandem, checked by its digest: the agreed items are then added without a second click. Sending is always the user's.
 - Read anything except `steamcommunity.com/tradeoffer/*`, the user's trade offers pages and SkinTandem's own origin. Minimal host permissions, Manifest V3, no remote code, no analytics.
 - Become required. Every flow keeps today's manual path, and the site says when the extension is not installed.
 
@@ -104,6 +104,8 @@ ADR-013 is reserved for the pre-offer holding check (S14-C).
   - Event `STEAM_ACCEPTED_BY_BOTH`, notified to both traders.
 - **One browser alone.** A single sighting only informs. Its notification tells the other trader how to confirm.
 - **Unchanged.** It is still not Steam evidence (`steamVerification` stays unverified) and it does not affect reputation.
+
+**Superseded by ADR-016 (S16-D):** one trader's word plus both public inventories is enough, and the extension reports in the background.
 
 ## Security review (S15-C, 2026-12-21)
 - **Problem.** The panel trusted the `#skintandem=` fragment. Anyone could write a Steam link carrying it, so a scammer could send a link that showed the SkinTandem panel and selected the victim's skins for the scammer's account.

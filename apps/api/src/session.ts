@@ -88,6 +88,8 @@ export class SessionService {
  /** S06-J: every open session of the account, this one included. */
  async revokeAll(actor:string):Promise<void>{
   await this.db.query('UPDATE app_sessions SET revoked_at=$2 WHERE actor_id=$1 AND revoked_at IS NULL AND auth_mode=$3',[actor,this.clock().toISOString(),this.mode]);
+  // S16-D: "sign out everywhere" also disconnects the browser extension.
+  await this.db.query('DELETE FROM extension_tokens WHERE user_id=$1',[actor]);
  }
 
  async revoke(sessionToken:string|undefined):Promise<void>{

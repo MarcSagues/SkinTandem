@@ -103,6 +103,43 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     left = site.evaluate('''() => new Promise(res => { addEventListener('message', e => { if (e.data && e.data.type === 'OBSERVATIONS') res(e.data.items) });
       postMessage({source:'skintandem-web',type:'GET_OBSERVATIONS'}, location.origin) })''')
     check(left == [], 'acknowledged sightings are dropped')
+    # 8. S16-D: the background check. Network calls of the service worker are replaced by a synthetic SkinTandem and Steam.
+    sw = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event('serviceworker')
+    sw.evaluate('''html => { globalThis.calls = []; globalThis.watching = [{code:'ST-FIXTURE1',side:'sent'}]; globalThis.done = []; globalThis.steam = 'ok'; globalThis.gone = false;
+      const json = (o, status = 200) => new Response(JSON.stringify(o), {status});
+      globalThis.fetch = async (url, o) => { calls.push({url: String(url), method: o.method || 'GET', credentials: o.credentials, auth: o.headers && o.headers.authorization, body: o.body ? JSON.parse(o.body) : null});
+        if (String(url).startsWith('https://steamcommunity.com/')) { const r = new Response(html); Object.defineProperty(r, 'url', {value: steam === 'ok' ? 'https://steamcommunity.com/id/fixture/tradeoffers/' : 'https://steamcommunity.com/login/home/?goto=x'}); return r; }
+        if (gone) return json({}, 401);
+        if (String(url).endsWith('/extension/watch')) return json({items: watching, completed: done, nextMinutes: 2});
+        return json({accepted: [], ignored: []}); } }''', OFFERS)
+    ask = '''m => new Promise(res => { const on = e => { if (e.data && e.data.type === 'LINK') { removeEventListener('message', on); res(e.data) } }; addEventListener('message', on); postMessage({source:'skintandem-web', ...m}, location.origin) })'''
+    first = site.evaluate(ask, {'type': 'LINK_STATUS'})
+    check(first['on'] and first['account'] is None, 'not connected until the signed-in site connects it')
+    link = site.evaluate(ask, {'type': 'LINK_CONNECT', 'token': 'T' * 43, 'account': 'user-1'})
+    check(link['account'] == 'user-1' and 'T' * 43 not in json.dumps(link), 'connected; the key is never handed back to a page')
+    for pg_ in list(ctx.pages)[1:]: pg_.close()
+    ctx.pages[0].goto('about:blank'); ctx.pages[0].wait_for_timeout(1200)
+    calls = sw.evaluate('calls')
+    posts = [c for c in calls if c['method'] == 'POST']
+    check(len(posts) == 1 and [(i['code'], i['offerId'], i['state']) for i in posts[0]['body']['items']] == [('ST-FIXTURE1', '5550001', 'ACCEPTED')], 'with no page open it reports only the watched offer: ' + str(posts[0]['body'] if posts else None))
+    steam = [c for c in calls if 'steamcommunity.com' in c['url']]
+    check([c['url'] for c in steam] == ['https://steamcommunity.com/my/tradeoffers/sent/?history=1'] and all(c['method'] == 'GET' and not c['auth'] for c in steam), 'one Steam page read; our key never goes to Steam')
+    check(all(c['credentials'] == 'omit' and c['auth'] == 'Bearer ' + 'T' * 43 for c in calls if 'steamcommunity.com' not in c['url']), 'SkinTandem gets only the limited key, no cookies')
+    alarm = sw.evaluate("chrome.alarms.get('watch')")
+    check(alarm['periodInMinutes'] == 2, 'looks again when SkinTandem says')
+    sw.evaluate("calls.length = 0; run()"); ctx.pages[0].wait_for_timeout(300)
+    check(not [c for c in sw.evaluate('calls') if c['method'] == 'POST'], 'the same state is not reported twice')
+    sw.evaluate("globalThis.notices = []; chrome.notifications.create = (id, o) => { notices.push([id, o.message]) }; calls.length = 0; watching = []; done = [{id:'t-fixture',code:'ST-FIXTURE1',at:new Date(Date.now()+1000).toISOString()}, {id:'t-old',code:'ST-FIXTURE9',at:'2020-01-01T00:00:00.000Z'}]; run()"); ctx.pages[0].wait_for_timeout(500)
+    check(not [c for c in sw.evaluate('calls') if 'steamcommunity.com' in c['url']], 'nothing pending: Steam is not touched')
+    check(sw.evaluate('notices') == [['trade:t-fixture', 'Your trade ST-FIXTURE1 is done.']], 'desktop notice for the finished trade, not for old ones')
+    sw.evaluate("watching = [{code:'ST-FIXTURE2',side:'received'}]; steam = 'out'; run()"); ctx.pages[0].wait_for_timeout(300)
+    check(sw.evaluate("chrome.storage.local.get('lastCheck').then(x => x.lastCheck.result)") == 'STEAM_SIGNED_OUT', 'signed out of Steam: says so')
+    site = ctx.new_page(); site.goto(ORIGIN + '/trades'); site.wait_for_timeout(400)
+    off = site.evaluate(ask, {'type': 'LINK_OFF'})
+    check(off['on'] is False and off['account'] is None and sw.evaluate("chrome.alarms.get('watch').then(a => a || null)") is None and sw.evaluate('calls').pop()['url'].endswith('/extension/disconnect'), 'turned off: forgets the key, revokes it and stops')
+    site.evaluate(ask, {'type': 'LINK_ON'}); site.evaluate(ask, {'type': 'LINK_CONNECT', 'token': 'U' * 43, 'account': 'user-1'}); site.wait_for_timeout(300)
+    sw.evaluate("gone = true; run()"); site.wait_for_timeout(400)
+    check(site.evaluate(ask, {'type': 'LINK_STATUS'})['account'] is None, 'a revoked key is forgotten')
     ctx.close()
 print('E2E fixture: ' + ('all passed' if ok else 'FAILED'))
 sys.exit(0 if ok else 1)

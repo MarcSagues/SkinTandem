@@ -42,11 +42,13 @@ test('reads only the offer number from Steam\'s send response', () => {
   assert.equal(core.offerIdFrom('<html>'), null);
 });
 
-test('manifest: MV3, no permissions, only Steam\'s new-offer page and SkinTandem origins', () => {
+test('manifest: MV3, only the permissions of the background check, only Steam and SkinTandem', () => {
   const m = JSON.parse(read('manifest.json'));
   assert.equal(m.manifest_version, 3);
-  assert.deepEqual(m.permissions, ['storage'], 'only local storage (phase 3 keeps sightings in this browser)');
-  for (const k of ['host_permissions', 'optional_permissions', 'optional_host_permissions', 'background', 'externally_connectable', 'web_accessible_resources', 'content_security_policy'])
+  assert.deepEqual(m.permissions, ['storage', 'alarms', 'notifications'], 'never cookies, scripting, tabs or webRequest');
+  assert.deepEqual(m.host_permissions.map(x => x.replace(/\/\*$/, '')).sort(), ['https://steamcommunity.com', ...core.ALLOWED_ORIGINS.map(o => new URL(core.apiFor(o)).origin)].sort());
+  assert.deepEqual(m.background, { service_worker: 'background.js' });
+  for (const k of ['optional_permissions', 'optional_host_permissions', 'externally_connectable', 'web_accessible_resources', 'content_security_policy'])
     assert.equal(m[k], undefined, k);
   const matches = m.content_scripts.flatMap(c => c.matches);
   const web = m.content_scripts.find(c => c.js.includes('web.js')).matches.map(x => x.replace(/\/\*$/, ''));
@@ -54,15 +56,20 @@ test('manifest: MV3, no permissions, only Steam\'s new-offer page and SkinTandem
   assert.deepEqual(web.sort(), [...core.ALLOWED_ORIGINS].sort(), 'manifest origins and core.js allowlist must match');
 });
 
-test('scripts never send data anywhere or touch cookies, and never press Steam\'s send or confirm buttons', () => {
+test('only the background check uses the network; nothing touches cookies, and never press Steam\'s send or confirm buttons', () => {
   const files = readdirSync(dir).filter(f => f.endsWith('.js'));
-  assert.deepEqual(files.sort(), ['core.js', 'offers.js', 'steam-page.js', 'steam.js', 'web.js']);
+  assert.deepEqual(files.sort(), ['background.js', 'core.js', 'offers.js', 'steam-page.js', 'steam.js', 'web.js']);
   for (const f of files) {
     const s = read(f);
-    for (const banned of [/\bfetch\s*\(/, /sendBeacon/, /WebSocket/, /document\.cookie/, /chrome\.cookies/, /localStorage/, /\beval\s*\(/, /new Function/, /importScripts/, /ToggleReady|ConfirmTradeOffer|SendTradeOffer|AcceptTradeOffer/, /#you_notready|#trade_confirmbtn|\.click\s*\(\s*\)/])
+    if (f !== 'background.js') for (const banned of [/\bfetch\s*\(/, /importScripts/]) assert.doesNotMatch(s, banned, `${f} must not use ${banned}`);
+    for (const banned of [/sendBeacon/, /WebSocket/, /document\.cookie/, /chrome\.cookies/, /localStorage/, /\beval\s*\(/, /new Function/, /ToggleReady|ConfirmTradeOffer|SendTradeOffer|AcceptTradeOffer/, /#you_notready|#trade_confirmbtn|\.click\s*\(\s*\)/])
       assert.doesNotMatch(s, banned, `${f} must not use ${banned}`);
     assert.doesNotMatch(s, /https?:\/\/(?!steamcommunity\.com|localhost:3000|127\.0\.0\.1:3000|skintandem-staging\.lvh\.me|skintandem\.com\b)[a-z0-9.-]+/i, `${f} must not reference other hosts`);
   }
+  // The background check only reads Steam's trade offers pages; it writes only to SkinTandem.
+  const bg = read('background.js');
+  assert.deepEqual(bg.match(/fetch\((.*?),/g), ['fetch(base + path,', "fetch('https://steamcommunity.com/my/tradeoffers/' + path,"]);
+  assert.match(bg, /tradeoffers\/' \+ path, \{ credentials: 'include', cache: 'no-store' \}/, 'a plain GET');
   // The only XHR the helper looks at is the user's own send; it reads the response, never opens a request itself.
   assert.doesNotMatch(read('steam-page.js'), /new XMLHttpRequest/);
 });
@@ -78,6 +85,17 @@ test('phase 3: classifies Steam offer cards conservatively, in English and Spani
     assert.equal(c({ active: false, bannerText: t }), s, t);
   assert.equal(core.codeIn('hey\nSkinTandem trade ST-ABCD1234 thanks'), 'ST-ABCD1234');
   assert.equal(core.codeIn('SkinTandem trade ST-abcd1234'), null);
+});
+
+test('S16-D: reads the offers page from its HTML exactly like the page script, and talks only to known sites', () => {
+  const html = read('test/fixture/tradeoffers.html');
+  const o = core.parseOffers(html, { 5550004: 'ST-KNOWN123' }).map(x => [x.offerId, x.code, x.state]);
+  assert.deepEqual(JSON.parse(JSON.stringify(o)), [['5550001', 'ST-FIXTURE1', 'ACCEPTED'], ['5550002', 'ST-FIXTURE2', 'ACTIVE'], ['5550004', 'ST-KNOWN123', 'DECLINED']]);
+  assert.equal(core.parseOffers('<p>changed page</p>', {}).length, 0);
+  assert.equal(core.parseOffers('<div class="tradeoffer" id="tradeofferid_1"><div class="tradeoffer_message">SkinTandem trade ST-ABCD1234</div><div class="tradeoffer_items_ctn"></div></div>', {}).length, 0, 'unknown state: not reported');
+  assert.equal(core.apiFor('https://skintandem.com'), 'https://skintandem.com/api/v1');
+  assert.equal(core.apiFor('http://localhost:3000'), 'http://localhost:4000/api/v1');
+  for (const bad of ['https://evil.example', 'https://skintandem.com.evil.example', '', null]) assert.equal(core.apiFor(bad), null);
 });
 
 test('phase 3: pending sightings keep one entry per offer, newest wins, capped', () => {
@@ -115,6 +133,8 @@ test('S15-C: the store build keeps only the production origin', async () => {
   assert.deepEqual(m.content_scripts.at(-1).matches, ['https://skintandem.example/*']);
   assert.doesNotMatch(Object.values(files).filter(x => typeof x === 'string').join('\n'), /localhost|127\.0\.0\.1|lvh\.me/);
   assert.ok(!Object.keys(files).some(f => f.startsWith('test')));
+  assert.ok(files['background.js']);
+  assert.deepEqual(m.host_permissions, ['https://steamcommunity.com/*', 'https://skintandem.example/*']);
   // The store refuses the upload above 132 characters (found by Marc on 2026-12-22 with 190).
   assert.ok(JSON.parse(files['manifest.json']).description.length <= 132);
   for (const bad of ['http://skintandem.example', 'https://skintandem.example/path', 'https://localhost', 'x']) assert.throws(() => buildExtension(bad));

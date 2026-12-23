@@ -1,6 +1,6 @@
 // SkinTandem Helper · runs only on SkinTandem's own pages. It tells the site that the helper is installed and, when
 // the signed-in site asks, hands over the Steam offer states noted on your Steam trade offers pages (phase 3).
-// It never calls SkinTandem's API itself: the site records them with your own session.
+// This script never calls SkinTandem's API: the site records them with your own session. background.js does (S16-D).
 (function () {
   'use strict';
   var version = chrome.runtime.getManifest().version;
@@ -31,6 +31,12 @@
       chrome.storage.local.get({ pending: [] }, function (s) {
         var left = (s.pending || []).filter(function (p) { return !d.items.some(function (a) { return a && core.sameItem(a, p); }); });
         chrome.storage.local.set({ pending: left });
+      });
+    } else if (['LINK_STATUS', 'LINK_CONNECT', 'LINK_ON', 'LINK_OFF', 'LINK_SIGN_OUT'].indexOf(d.type) >= 0) {
+      // S16-D: the signed-in site connects the background check (background.js), or the user turns it off.
+      chrome.runtime.sendMessage({ type: d.type, token: d.token, account: d.account }, function (r) {
+        if (chrome.runtime.lastError || !r) return;
+        window.postMessage({ source: 'skintandem-ext', type: 'LINK', on: r.on, account: r.account, lastCheck: r.lastCheck }, location.origin);
       });
     }
   });

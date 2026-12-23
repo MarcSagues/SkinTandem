@@ -3,7 +3,7 @@ import {tr,trServer,locale,intl} from './i18n';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import Settings from './components/Settings';
 import ExtensionPage from './components/ExtensionPage';
-import {useExtensionSync,type SteamSightingItem} from './extension';
+import {useExtensionSync,useExtensionLink,disconnectExtension,type SteamSightingItem} from './extension';
 import UserMenu from './components/UserMenu';
 import SiteFooter from './components/SiteFooter';
 import SignIn,{type LoginCapabilities} from './components/SignIn';
@@ -57,6 +57,9 @@ function Workspace({session,onActor,onLogout,authBusy,onInvalid}:{session:Sessio
  // S16-B: Steam offer states noted by the optional extension, recorded with this session.
  const postSightings=useCallback((items:SteamSightingItem[])=>api<{accepted:unknown[]}>('/me/steam-observations','POST',{items}),[api]);
  useExtensionSync(postSightings,!!me,refresh);
+ // S16-D: connects the extension's background check, so trades finish with no SkinTandem page open.
+ const extensionToken=useCallback(()=>api<{token:string}>('/me/extension-token','POST',{}),[api]);
+ useExtensionLink(actor,extensionToken,!!me);
  useEffect(()=>{void refresh();const t=setInterval(()=>{if(!document.hidden)void poll()},10_000),back=()=>{if(!document.hidden)void poll()};document.addEventListener('visibilitychange',back);return()=>{clearInterval(t);document.removeEventListener('visibilitychange',back)}},[refresh,poll]);
  // S10-O: the screen follows the URL. go() pushes a history entry; Back/Forward (popstate) re-apply the URL.
  const applyRoute=useCallback((r:Route)=>{setTab(r.tab);setProfile(r.profile??null);setRoom(r.trade?{kind:'trade',id:r.trade}:null);setNewRequest(false);setShowNotes(false)},[]);
@@ -122,7 +125,7 @@ export default function Page(){
  useEffect(()=>{connect()},[connect]);
  const invalid=useCallback((csrf:string)=>{if(current.current?.csrfToken!==csrf||action.current)return;setActive(null);setChecking(true);void restore()},[restore,setActive]);
  async function signIn(actor:string){if(action.current)return;action.current=true;setBusy(true);setError('');try{const r=await fetch(apiBase()+'/auth/demo',{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify({actor}),cache:'no-store'});const data=await r.json();if(!r.ok)throw Error(data.message||tr('Unable to sign in'));setActive(data as SessionInfo)}catch(e){setError(e instanceof Error?e.message:NETWORK_ERROR)}finally{action.current=false;setBusy(false)}}
- async function signOut(){const active=current.current;if(!active||action.current)return;action.current=true;setBusy(true);setError('');try{const r=await fetch(apiBase()+'/auth/logout',{method:'POST',credentials:'include',headers:{'content-type':'application/json','x-csrf-token':active.csrfToken}});if(!r.ok&&r.status!==401)throw Error(tr('Could not sign out. Try again.'));setActive(null)}catch(e){setError(e instanceof Error?e.message:NETWORK_ERROR)}finally{action.current=false;setBusy(false)}}
+ async function signOut(){const active=current.current;if(!active||action.current)return;action.current=true;setBusy(true);setError('');try{const r=await fetch(apiBase()+'/auth/logout',{method:'POST',credentials:'include',headers:{'content-type':'application/json','x-csrf-token':active.csrfToken}});if(!r.ok&&r.status!==401)throw Error(tr('Could not sign out. Try again.'));disconnectExtension();setActive(null)}catch(e){setError(e instanceof Error?e.message:NETWORK_ERROR)}finally{action.current=false;setBusy(false)}}
  if(checking)return <main className="splash" role="status"><span className="brandmark" aria-hidden="true"><i/><i/></span><span className="sr-only" suppressHydrationWarning>{tr('Checking session…')}</span></main>;
  if(session)return <>{error&&<div className="safety-notice" role="alert">{error}</div>}<Workspace key={session.csrfToken} session={session} onActor={id=>void signIn(id)} onLogout={()=>void signOut()} authBusy={busy} onInvalid={invalid}/></>;
  const steam=capabilities?.steamSignIn;

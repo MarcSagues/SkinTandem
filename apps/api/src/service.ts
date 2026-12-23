@@ -55,6 +55,8 @@ const currentInventory=`(i.source<>'steam' OR EXISTS(
  WHERE sis.user_id=i.owner_id AND sis.last_result='OK' AND sis.last_success_at>=now()-interval '24 hours'
  AND ss.inventory_visibility='PUBLIC' AND iu.identity_verified AND iu.steam_id=ss.bound_steam_id))`;
 const MARKET_SCAN=5000;
+/** S16-D: who says the exchange is done (button for the current revision, or their browser saw the offer accepted). */
+const SAID_DONE=`ARRAY(SELECT e.actor_id FROM trade_events e WHERE e.trade_id=t.id AND e.kind='EXCHANGE_CONFIRMED' AND e.payload->>'revision'=t.current_revision::text UNION SELECT o.observer_id FROM steam_offer_observations o WHERE o.trade_id=t.id AND o.state='ACCEPTED')`;
 /** S20-E: the only fields of a listing a visitor gets. An allowlist: owner, SteamID, asset id and the inspect link (it
  * carries the SteamID) never leave, and a field added later stays private until someone adds it here. */
 const PUBLIC_FIELDS=['listing_id','title','category','wear','phase','float','paint_seed','paint_index','float_source','seed_source','finish_source','price_minor','currency','price_known','price_source','price_observed_at','price_state','quote_listings','accessory_prices',
@@ -379,11 +381,12 @@ export class MarketplaceService {
  ${preview('offered')},${preview('requested')},
  (SELECT count(*)::int FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='offered') AS offered_count,
  (SELECT jsonb_build_object('state',o.state,'observerId',o.observer_id,'offerId',o.steam_offer_id,'seenAt',o.seen_at) FROM steam_offer_observations o WHERE o.trade_id=t.id ORDER BY o.seen_at DESC,o.observer_id LIMIT 1) AS steam_seen,
- (SELECT count(DISTINCT o.observer_id)::int FROM steam_offer_observations o WHERE o.trade_id=t.id AND o.state='ACCEPTED' AND o.steam_offer_id=t.steam_offer_id)=2 AS steam_accepted_both,
+ EXISTS(SELECT 1 FROM trade_events e WHERE e.trade_id=t.id AND e.kind IN ('STEAM_ACCEPTED_BY_BOTH','EXCHANGE_COMPLETED')) AS steam_accepted_both,
+ ${SAID_DONE} AS said_done,
  (SELECT count(*)::int FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='requested') AS requested_count,
  (SELECT CASE WHEN bool_or(a.snapshot_price_minor<=0) THEN NULL ELSE COALESCE(sum(a.snapshot_price_minor),0)::text END FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='offered') AS offered_minor,
  (SELECT CASE WHEN bool_or(a.snapshot_price_minor<=0) THEN NULL ELSE COALESCE(sum(a.snapshot_price_minor),0)::text END FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='requested') AS requested_minor,
- CASE WHEN t.status IN ('SENT','COUNTERED') THEN CASE WHEN rev.proposer_id=$1 THEN 'Waiting' ELSE 'Action needed' END WHEN t.closure_requested_by IS NOT NULL THEN CASE WHEN t.closure_requested_by<>$1 OR now()>=t.closure_requested_at+interval '48 hours' THEN 'Action needed' ELSE 'Waiting' END WHEN t.status='AGREED' AND t.initiator_id=$1 AND t.steam_offer_id IS NULL AND NOT EXISTS(SELECT 1 FROM steam_offer_observations o WHERE o.trade_id=t.id) THEN 'Action needed' WHEN t.status IN ('AGREED','PENDING_ON_STEAM','TRADE_PROTECTION','MISMATCH') THEN 'On Steam' ELSE 'Completed' END AS tab FROM trades t JOIN trade_revisions rev ON rev.trade_id=t.id AND rev.revision=t.current_revision JOIN users u ON u.id=CASE WHEN t.initiator_id=$1 THEN t.recipient_id ELSE t.initiator_id END WHERE t.initiator_id=$1 OR t.recipient_id=$1 ORDER BY t.updated_at DESC LIMIT 100`,[actor])}
+ CASE WHEN t.status IN ('SENT','COUNTERED') THEN CASE WHEN rev.proposer_id=$1 THEN 'Waiting' ELSE 'Action needed' END WHEN t.closure_requested_by IS NOT NULL THEN CASE WHEN t.closure_requested_by<>$1 OR now()>=t.closure_requested_at+interval '48 hours' THEN 'Action needed' ELSE 'Waiting' END WHEN t.status='AGREED' AND t.initiator_id=$1 AND t.steam_offer_id IS NULL AND NOT EXISTS(SELECT 1 FROM steam_offer_observations o WHERE o.trade_id=t.id) AND NOT $1=ANY(${SAID_DONE}) THEN 'Action needed' WHEN t.status IN ('AGREED','PENDING_ON_STEAM') AND cardinality(${SAID_DONE})=1 AND NOT $1=ANY(${SAID_DONE}) THEN 'Action needed' WHEN t.status IN ('AGREED','PENDING_ON_STEAM','TRADE_PROTECTION','MISMATCH') THEN 'On Steam' ELSE 'Completed' END AS tab FROM trades t JOIN trade_revisions rev ON rev.trade_id=t.id AND rev.revision=t.current_revision JOIN users u ON u.id=CASE WHEN t.initiator_id=$1 THEN t.recipient_id ELSE t.initiator_id END WHERE t.initiator_id=$1 OR t.recipient_id=$1 ORDER BY t.updated_at DESC LIMIT 100`,[actor])}
  async detail(actor:string,id:string){const t=await this.load(this.db,id,actor),history=await this.db.query('SELECT r.revision,r.proposer_id,a.side,a.asset_id,a.snapshot_title,a.snapshot_owner_id,a.snapshot_price_minor,a.snapshot_price_source,a.snapshot_price_observed_at,a.snapshot_wear,a.snapshot_float,a.snapshot_phase,a.snapshot_paint_seed,a.snapshot_paint_index,a.snapshot_float_source,a.snapshot_seed_source,a.snapshot_finish_source,a.snapshot_stickers,a.snapshot_attachments,i.icon_path,i.rarity_color,i.catalog_key FROM trade_revisions r JOIN revision_assets a ON a.trade_id=r.trade_id AND a.revision=r.revision LEFT JOIN inventory_items i ON i.id=a.asset_id WHERE r.trade_id=$1 ORDER BY r.revision,a.side,a.asset_id',[id]),events=await this.db.query('SELECT id,actor_id,status,kind,created_at,payload FROM trade_events WHERE trade_id=$1 ORDER BY created_at,id',[id]);const steamObservations=(await this.db.query('SELECT observer_id,steam_offer_id,state,seen_at FROM steam_offer_observations WHERE trade_id=$1 ORDER BY seen_at DESC,observer_id',[id])).map(o=>({observerId:String(o.observer_id),offerId:String(o.steam_offer_id),state:String(o.state),seenAt:timestamp(o.seen_at)!}));return {...t,history,events,steamObservations,verificationAvailable:false,closureCanFinishNow:Boolean(t.closureRequest&&(t.closureRequest.requestedBy!==actor||(await this.db.query<{ready:boolean}>("SELECT now() >= $1::timestamptz AS ready",[t.closureRequest.canFinishAt]))[0]?.ready))}}
  /**
   * S16-B (ADR-014 phase 3): sightings of a trade's Steam offer on the user's own Steam trade offers page, relayed by
@@ -418,22 +421,66 @@ export class MarketplaceService {
     // S16-C (Marc, 2026-12-21): when BOTH traders' browsers saw the same Steam offer accepted, the trade is closed in
     // SkinTandem and both are notified. Still a participant observation: closed as unverified (not a Steam result,
     // no reputation), reservations released and the items resynced, exactly like a closure confirmed by both.
-    if(it.state==='ACCEPTED'&&(t.status==='AGREED'||t.status==='PENDING_ON_STEAM')&&t.steamVerification!=='VERIFIED'){
-     const [both]=await q.query<{n:number}>("SELECT count(DISTINCT observer_id)::int AS n FROM steam_offer_observations WHERE trade_id=$1 AND state='ACCEPTED' AND steam_offer_id=$2 AND observer_id IN ($3,$4)",[t.id,it.offerId,t.initiatorId,t.recipientId]);
-     if(Number(both?.n)===2){
-      const closed=closeUnverifiedTrade(t,t.version);
-      const changed=await q.query('UPDATE trades SET status=$1,version=$2,closure_requested_by=NULL,closure_requested_at=NULL,steam_offer_id=COALESCE(steam_offer_id,$3),updated_at=now() WHERE id=$4 AND version=$5 RETURNING id',[closed.status,closed.version,it.offerId,t.id,t.version]);
-      if(!changed.length)fail(409,'VERSION_CONFLICT','Trade changed; reload');
-      await this.invalidateTradeInventory(q,closed,true);
-      await q.query('DELETE FROM trade_reservations WHERE trade_id=$1',[t.id]);
-      await this.event(q,closed,null,'STEAM_ACCEPTED_BY_BOTH',"Both traders' browsers saw the Steam offer accepted: trade completed and closed in SkinTandem (not verified by Steam)",{steamOfferId:it.offerId,source:'EXTENSION'});
-     }
-    }
+    // S16-D: one trader may have pressed "I have my skins" instead of having the extension.
+    if(it.state==='ACCEPTED')await this.completeIfBoth(q,t);
     return null;
    });
    if(reason)ignored.push({...key,reason});else accepted.push(key);
   }
   return {accepted,ignored};
+ }
+ /** Closes an agreed trade as completed: unverified, no reputation, reservations released, items resynced. */
+ private async completeTrade(q:SQL,t:Trade,kind:'STEAM_ACCEPTED_BY_BOTH'|'EXCHANGE_COMPLETED',message:string,offerId:string|null,extra:Record<string,unknown>):Promise<Trade>{
+  const closed=closeUnverifiedTrade(t,t.version);
+  const changed=await q.query('UPDATE trades SET status=$1,version=$2,closure_requested_by=NULL,closure_requested_at=NULL,steam_offer_id=COALESCE(steam_offer_id,$3),updated_at=now() WHERE id=$4 AND version=$5 RETURNING id',[closed.status,closed.version,offerId,t.id,t.version]);
+  if(!changed.length)fail(409,'VERSION_CONFLICT','Trade changed; reload');
+  await this.invalidateTradeInventory(q,closed,true);
+  await q.query('DELETE FROM trade_reservations WHERE trade_id=$1',[t.id]);
+  await this.event(q,closed,null,kind,message,{...(offerId?{steamOfferId:offerId}:{}),...extra});
+  return closed;
+ }
+ private canComplete(t:Trade){return (t.status==='AGREED'||t.status==='PENDING_ON_STEAM')&&t.steamVerification!=='VERIFIED'}
+ /** Who says the exchange is done: pressed the button for this very agreement, or their browser saw the offer accepted. */
+ private async saidDone(q:SQL,t:Trade){
+  const pressed=(await q.query<{actor_id:string}>("SELECT DISTINCT actor_id FROM trade_events WHERE trade_id=$1 AND kind='EXCHANGE_CONFIRMED' AND payload->>'revision'=$2",[t.id,String(t.revision.number)])).map(r=>r.actor_id);
+  const seen=(await q.query<{observer_id:string;steam_offer_id:string}>("SELECT observer_id,steam_offer_id FROM steam_offer_observations WHERE trade_id=$1 AND state='ACCEPTED'",[t.id])).filter(o=>!t.steamOfferId||String(o.steam_offer_id)===t.steamOfferId);
+  return {pressed,seen};
+ }
+ /** S16-C/S16-D: both traders say so. When both are browser sightings, they must be of the same Steam offer. */
+ private async completeIfBoth(q:SQL,t:Trade):Promise<Trade|null>{
+  if(!this.canComplete(t))return null;
+  const {pressed,seen}=await this.saidDone(q,t),people=[t.initiatorId,t.recipientId],offers=new Set(seen.filter(o=>!pressed.includes(o.observer_id)).map(o=>String(o.steam_offer_id)));
+  if(offers.size>1||!people.every(p=>pressed.includes(p)||seen.some(o=>o.observer_id===p)))return null;
+  const bySight=people.every(p=>seen.some(o=>o.observer_id===p))&&!pressed.length,offerId=seen.length&&new Set(seen.map(o=>String(o.steam_offer_id))).size===1?String(seen[0]!.steam_offer_id):null;
+  return bySight?this.completeTrade(q,t,'STEAM_ACCEPTED_BY_BOTH',"Both traders' browsers saw the Steam offer accepted: trade completed and closed in SkinTandem (not verified by Steam)",offerId,{source:'EXTENSION'})
+   :this.completeTrade(q,t,'EXCHANGE_COMPLETED','Exchange completed: both traders have their skins.',offerId,{source:'BOTH_TRADERS'});
+ }
+ /** S16-D: "I have my skins", for whoever does not use the extension. */
+ async confirmReceived(actor:string,id:string):Promise<Trade>{return this.db.transaction(async q=>{
+  await this.lockTradeWrites(q);
+  const t=await this.load(q,id,actor,true);
+  if(!this.canComplete(t))fail(409,'INVALID_TRADE_STATUS','This trade is not waiting for Steam');
+  if(!(await this.saidDone(q,t)).pressed.includes(actor))await this.event(q,t,actor,'EXCHANGE_CONFIRMED','{0} says the exchange is done. Confirm it when you have your skins.',{source:'USER_REPORTED'});
+  return await this.completeIfBoth(q,t)??t;
+ })}
+ /** S16-D (ADR-016): one trader's word plus both public inventories, read after the agreement, without the agreed skins. */
+ async completeByInventories(id:string):Promise<boolean>{return this.db.transaction(async q=>{
+  await this.lockTradeWrites(q);
+  const [row]=await q.query<{initiator_id:string}>('SELECT initiator_id FROM trades WHERE id=$1',[id]);if(!row)return false;
+  const t=await this.load(q,id,row.initiator_id,true);if(!this.canComplete(t))return false;
+  const {pressed,seen}=await this.saidDone(q,t);if(!pressed.length&&!seen.length)return false;
+  const [n]=await q.query<{total:number;gone:number}>(`SELECT count(*)::int AS total,count(*) FILTER (WHERE i.source='steam' AND i.owner_id=a.snapshot_owner_id AND i.removed_at IS NOT NULL
+     AND i.removed_at>=(SELECT max(e.created_at) FROM trade_events e WHERE e.trade_id=a.trade_id AND e.kind='AGREEMENT_REACHED')
+     AND s.last_result='OK' AND s.last_success_at>=i.removed_at-interval '1 second')::int AS gone
+    FROM revision_assets a LEFT JOIN inventory_items i ON i.id=a.asset_id LEFT JOIN steam_inventory_sync s ON s.user_id=a.snapshot_owner_id WHERE a.trade_id=$1 AND a.revision=$2`,[t.id,t.revision.number]);
+  if(!n||!n.total||n.gone!==n.total)return false;
+  const offers=new Set(seen.map(o=>String(o.steam_offer_id)));
+  await this.completeTrade(q,t,'EXCHANGE_COMPLETED','Exchange completed: the agreed skins have left both Steam inventories.',offers.size===1?[...offers][0]!:null,{source:'PUBLIC_INVENTORIES'});
+  return true;
+ })}
+ async tradeByCode(actor:string,code:string):Promise<string|null>{
+  const rows=await this.db.query<{id:string}>("SELECT id FROM trades WHERE (initiator_id=$1 OR recipient_id=$1) AND status IN ('AGREED','PENDING_ON_STEAM') AND 'ST-'||left(upper(regexp_replace(id,'[^A-Za-z0-9]','','g'))||'00000000',8)=$2",[actor,code]);
+  return rows.length===1?rows[0]!.id:null;
  }
  async change(actor:string,id:string,kind:'revise'|'accept'|'decline'|'withdraw'|'link',expectedVersion:number,extra?:ReviseTradeDto|string){return this.db.transaction(async q=>{
   await this.lockTradeWrites(q);

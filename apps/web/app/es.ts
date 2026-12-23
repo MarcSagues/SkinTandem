@@ -1219,4 +1219,5 @@ export const ES:Record<string,string>={
  "Exchange completed: the agreed skins have left both Steam inventories.":"Intercambio completado: las skins acordadas han salido de los dos inventarios de Steam.",
  "This trade is not waiting for Steam":"Este intercambio no está pendiente de Steam",
  "Connect the extension again":"Vuelve a conectar la extensión",
+ "Exchange completed. SkinTandem cannot verify it on Steam, which may reverse a protected trade for 7 days. Sync your inventory before trading again.":"Intercambio completado. SkinTandem no puede verificarlo en Steam, que puede revertir un intercambio protegido durante 7 días. Sincroniza tu inventario antes de volver a intercambiar.",
 };

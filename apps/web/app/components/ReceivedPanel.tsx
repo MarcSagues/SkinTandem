@@ -7,6 +7,9 @@ import type {TradeDetail} from '../api-types';
 /** Who pressed "I have my skins" for the revision agreed now. */
 export const confirmedBy=(t:Pick<TradeDetail,'events'|'revision'>)=>[...new Set(t.events.filter(e=>e.kind==='EXCHANGE_CONFIRMED'&&Number(e.payload?.revision)===t.revision.number).map(e=>e.actor_id).filter((x):x is string=>!!x))];
 
+/** Closed because the exchange was done, not given up. */
+export const isCompleted=(t:Pick<TradeDetail,'status'|'events'>)=>t.status==='CLOSED_UNVERIFIED'&&t.events.some(e=>e.kind==='EXCHANGE_COMPLETED'||e.kind==='STEAM_ACCEPTED_BY_BOTH');
+
 export default function ReceivedPanel({trade,actor,name,busy,onConfirm}:{trade:TradeDetail;actor:string;name:string;busy:boolean;onConfirm:()=>void}){
  const ext=useExtension();
  if(!['AGREED','PENDING_ON_STEAM'].includes(trade.status)||trade.steamVerification==='VERIFIED')return null;

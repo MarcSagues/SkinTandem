@@ -98,7 +98,7 @@ with sync_playwright() as p:
     page.get_by_label("Test account").select_option("alice")
     nav.get_by_role("button",name="Trades").click()
     page.locator(".trade-list-row").filter(has_text="Bob").click()
-    expect(page.get_by_text("+ AK-47 | Redline",exact=False).first).to_be_visible()
+    expect(page.locator(".version-items .get").filter(has_text="AK-47 | Redline").first).to_be_visible()
     page.get_by_role("button",name="Accept revision",exact=True).first.click()
     expect(page.locator(".room-handed .steam-panel")).to_be_visible()
     expect(page.get_by_text("Only the other participant can accept the current revision.")).to_have_count(0)

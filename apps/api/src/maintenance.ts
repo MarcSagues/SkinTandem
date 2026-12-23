@@ -9,6 +9,7 @@ export async function runMaintenance(db: Database) {
   const count = async (sql: string, days: number) => (await db.query(sql + ' RETURNING 1', [days])).length;
   return {
     sessions: await count("DELETE FROM app_sessions WHERE expires_at<now()-make_interval(days=>$1::int)", RETENTION.sessionDays),
+    extensionTokens: await count("DELETE FROM extension_tokens WHERE expires_at<now()-make_interval(days=>$1::int)", RETENTION.sessionDays),
     readNotifications: await count("DELETE FROM notifications WHERE read_at IS NOT NULL AND created_at<now()-make_interval(days=>$1::int)", RETENTION.readNotificationDays),
     oldNotifications: await count("DELETE FROM notifications WHERE created_at<now()-make_interval(days=>$1::int)", RETENTION.notificationDays),
   };

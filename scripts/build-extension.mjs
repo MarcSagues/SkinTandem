@@ -5,7 +5,7 @@ import { crc32, deflateRawSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 
 const src = new URL('../apps/extension/', import.meta.url);
-const TEXT = ['core.js', 'steam-page.js', 'steam.js', 'offers.js', 'web.js'], BINARY = ['icons/icon-48.png', 'icons/icon-128.png'];
+const TEXT = ['core.js', 'background.js', 'steam-page.js', 'steam.js', 'offers.js', 'web.js'], BINARY = ['icons/icon-48.png', 'icons/icon-128.png'];
 
 export function buildExtension(origin) {
   const url = new URL(origin);
@@ -23,6 +23,8 @@ export function buildExtension(origin) {
   const site = manifest.content_scripts.filter(c => c.js.includes('web.js'));
   if (site.length !== 1) throw new Error('manifest.json: expected one content script for the site');
   site[0].matches = [origin + '/*'];
+  manifest.host_permissions = ['https://steamcommunity.com/*', origin + '/*'];
+  files['core.js'] = files['core.js'].replace(/\(\/\^http.*? : origin\) \+ '\/api\/v1'/, "origin + '/api/v1'"); // the local API is for development only
   files['manifest.json'] = JSON.stringify(manifest, null, 2) + '\n';
   return files;
 }

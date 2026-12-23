@@ -42,7 +42,7 @@ export const validSighting=(x:unknown):x is SteamSightingItem=>{const o=x as Ste
 
 /**
  * While signed in, asks the extension (if installed) for pending sightings, records them with the user's own session
- * and tells the extension which ones were processed. The extension never calls the API itself.
+ * and tells the extension which ones were processed. (Since S16-D the background check does this by itself.)
  */
 /** Fired after new sightings are recorded, so an open trade room reloads. */
 export const SIGHTINGS_EVENT='skintandem-sightings';
@@ -65,4 +65,38 @@ export function useExtensionSync(post:(items:SteamSightingItem[])=>Promise<{acce
   ask();const timer=setInterval(ask,60_000);
   return()=>{window.removeEventListener('message',onMessage);document.removeEventListener('skintandem-extension',ask);clearInterval(timer)};
  },[post,enabled,onRecorded]);
+}
+
+// ── S16-D (ADR-016): the extension's background check, connected with its own limited token ──
+export type ExtensionLink={on:boolean;account:string|null;lastCheck:{at:number;result:string}|null};
+const LINK_EVENT='skintandem-link';
+const tell=(message:Record<string,unknown>)=>window.postMessage({source:'skintandem-web',...message},window.location.origin);
+export const setBackgroundCheck=(on:boolean)=>tell({type:on?'LINK_ON':'LINK_OFF'});
+/** On signing out, the extension forgets this account too. */
+export const disconnectExtension=()=>tell({type:'LINK_SIGN_OUT'});
+export const readLink=(d:unknown):ExtensionLink|null=>{const x=d as {source?:string;type?:string;on?:unknown;account?:unknown;lastCheck?:{at?:unknown;result?:unknown}|null};
+ if(!x||x.source!=='skintandem-ext'||x.type!=='LINK'||typeof x.on!=='boolean')return null;
+ return {on:x.on,account:typeof x.account==='string'?x.account:null,lastCheck:x.lastCheck&&typeof x.lastCheck.at==='number'?{at:x.lastCheck.at,result:String(x.lastCheck.result)}:null}};
+/** While signed in: if the extension is here, its check is on and it is not connected to this account, connects it. */
+export function useExtensionLink(actor:string,token:()=>Promise<{token:string}>,enabled:boolean){
+ useEffect(()=>{
+  if(!enabled)return;
+  let asked=false;
+  const onMessage=async(e:MessageEvent)=>{
+   if(e.source!==window||e.origin!==window.location.origin)return;
+   const link=readLink(e.data);if(!link)return;
+   window.dispatchEvent(new CustomEvent(LINK_EVENT,{detail:link}));
+   if(!link.on||link.account===actor){asked=false;return}
+   if(asked)return;asked=true;
+   try{tell({type:'LINK_CONNECT',account:actor,token:(await token()).token})}catch{/* the next visit tries again */}
+  };
+  const ask=()=>tell({type:'LINK_STATUS'});
+  window.addEventListener('message',onMessage);document.addEventListener('skintandem-extension',ask);ask();const timer=setInterval(ask,120_000);
+  return()=>{window.removeEventListener('message',onMessage);document.removeEventListener('skintandem-extension',ask);clearInterval(timer)};
+ },[actor,token,enabled]);
+}
+export function useLinkState():ExtensionLink|null{
+ const [link,setLink]=useState<ExtensionLink|null>(null);
+ useEffect(()=>{const on=(e:Event)=>setLink((e as CustomEvent<ExtensionLink>).detail);window.addEventListener(LINK_EVENT,on);tell({type:'LINK_STATUS'});return()=>window.removeEventListener(LINK_EVENT,on)},[]);
+ return link;
 }

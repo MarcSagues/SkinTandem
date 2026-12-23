@@ -107,7 +107,31 @@
     out.push({ code: item.code, offerId: item.offerId, state: item.state, seenAt: item.seenAt });
     return out.slice(-MAX_ITEMS);
   }
+  /** S16-D: the API of a SkinTandem site the helper answers to; anything else → null. */
+  function apiFor(origin) {
+    if (ALLOWED_ORIGINS.indexOf(origin) < 0) return null;
+    return (/^http:\/\/(localhost|127\.0\.0\.1):3000$/.test(origin) ? origin.replace(/:3000$/, ':4000') : origin) + '/api/v1';
+  }
+  /**
+   * S16-D: the same reading as offers.js, from the page's HTML text (a service worker has no DOM). One entry per offer that
+   * carries a SkinTandem code or was sent with the helper. Unknown markup → the offer is skipped.
+   */
+  function parseOffers(html, known) {
+    var out = [], text = String(html || ''), re = /<div\b[^>]*\bid=["']tradeofferid_([1-9][0-9]{0,19})["'][^>]*>/g, starts = [], m;
+    while ((m = re.exec(text))) starts.push({ id: m[1], from: re.lastIndex, at: m.index });
+    starts.forEach(function (s, i) {
+      var card = text.slice(s.from, i + 1 < starts.length ? starts[i + 1].at : undefined);
+      var msg = /<div\b[^>]*class=["'][^"']*\btradeoffer_message\b[^"']*["'][^>]*>([\s\S]*?)<div\b[^>]*class=["'][^"']*\btradeoffer_items/.exec(card);
+      var code = codeIn(msg && msg[1].replace(/<[^>]*>/g, ' ')) || (known && known[s.id]) || null;
+      if (!code) return;
+      var ctn = /<div\b[^>]*class=["']([^"']*\btradeoffer_items_ctn\b[^"']*)["']/.exec(card);
+      var banner = /<div\b[^>]*class=["']([^"']*\btradeoffer_items_banner\b[^"']*)["'][^>]*>([\s\S]*?)<\/div>/.exec(card);
+      var state = classifyOffer({ active: !!ctn && / active /.test(' ' + ctn[1] + ' '), bannerClass: banner && banner[1], bannerText: banner && banner[2].replace(/<[^>]*>/g, ' ') });
+      if (state) out.push({ code: code, offerId: s.id, state: state, seenAt: new Date().toISOString() });
+    });
+    return out;
+  }
   function sameItem(a, b) { return a.code === b.code && a.offerId === b.offerId && a.state === b.state && a.seenAt === b.seenAt; }
 
-  root.SkinTandemCore = { VERSION: VERSION, ALLOWED_ORIGINS: ALLOWED_ORIGINS, MAX_ITEMS: MAX_ITEMS, STATES: STATES, parseHandoff: parseHandoff, returnUrl: returnUrl, offerNote: offerNote, offerIdFrom: offerIdFrom, classifyOffer: classifyOffer, codeIn: codeIn, mergePending: mergePending, sameItem: sameItem, linkDigest: linkDigest, rememberHandoff: rememberHandoff, isKnownHandoff: isKnownHandoff, HANDOFF_TTL_MS: HANDOFF_TTL_MS };
+  root.SkinTandemCore = { VERSION: VERSION, ALLOWED_ORIGINS: ALLOWED_ORIGINS, MAX_ITEMS: MAX_ITEMS, STATES: STATES, parseHandoff: parseHandoff, returnUrl: returnUrl, offerNote: offerNote, offerIdFrom: offerIdFrom, classifyOffer: classifyOffer, codeIn: codeIn, mergePending: mergePending, sameItem: sameItem, apiFor: apiFor, parseOffers: parseOffers, linkDigest: linkDigest, rememberHandoff: rememberHandoff, isKnownHandoff: isKnownHandoff, HANDOFF_TTL_MS: HANDOFF_TTL_MS };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

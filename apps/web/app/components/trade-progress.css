@@ -14,3 +14,9 @@
 .trade-list-status .tp-line{display:block;max-width:240px;color:var(--muted);font-size:12px;line-height:1.35}
 /* S06-J: on a phone the five steps fit in one row; what to do now is the sentence above them. */
 @media(max-width:900px){.tp-steps{gap:5px}.tp-step{flex-direction:column;gap:5px}.tp-step small{display:none}.tp-step strong{font-size:11.5px;line-height:1.25;hyphens:auto}}
+
+/* S16-D: how the exchange finishes. */
+.received-panel{display:flex;align-items:center;justify-content:space-between;gap:14px;border:1px solid var(--hairline,var(--border));border-radius:10px;background:var(--surface);padding:12px 14px;margin:0 0 12px}
+.received-panel p{margin:3px 0 0;color:var(--muted);font-size:13px;line-height:1.45}.received-panel .btn{flex:none}
+.received-panel.ask{border-color:var(--accent)}
+@media(max-width:600px){.received-panel{flex-direction:column;align-items:stretch}}

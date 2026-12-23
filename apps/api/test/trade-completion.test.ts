@@ -1,0 +1,134 @@
+// S16-D (ADR-016): a trade completes with one trader's word plus both public inventories, or with both words. Synthetic ids only.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { connectDb, migrate, type Database } from '../src/db.ts';
+import { MarketplaceService } from '../src/service.ts';
+import { TradeCompletion } from '../src/trade-completion.ts';
+import { tradeCode, TradeTokenCipher, seedDemoTradingSetup } from '../src/trading-setup.ts';
+import { testConfig } from './db-target.ts';
+
+async function setup() {
+  const config = await testConfig();
+  const db = await connectDb(config);
+  await migrate(db, config);
+  await seedDemoTradingSetup(db, TradeTokenCipher.fromConfig(true));
+  const market = new MarketplaceService(db);
+  const t = await market.send('alice', { recipientId: 'bob', offeredAssetIds: ['a-knife'], requestedAssetIds: ['b-gloves'] });
+  await market.change('bob', t.id, 'accept', 1);
+  await db.query("UPDATE inventory_items SET source='steam',steam_asset_id=CASE id WHEN 'a-knife' THEN '9000001' ELSE '9000002' END WHERE id IN ('a-knife','b-gloves')");
+  const gone = new Set<string>(), reads: string[] = [];
+  let clock = Date.now();
+  // Stands in for the public Steam inventory read: marks what is gone, as the real sync does.
+  const holdings = { async verifyHolding(owner: string, ids: readonly string[]) {
+    reads.push(owner);
+    await db.query("INSERT INTO steam_inventory_sync(user_id,last_attempt_at,last_success_at,last_result,item_count) VALUES($1,now(),now(),'OK',0) ON CONFLICT(user_id) DO UPDATE SET last_attempt_at=now(),last_success_at=now(),last_result='OK'", [owner]);
+    for (const id of ids) if (gone.has(id)) await db.query('UPDATE inventory_items SET removed_at=COALESCE(removed_at,now()),tradable=false,listed=false WHERE id=$1 AND owner_id=$2', [id, owner]);
+    return { verified: true, missing: ids.filter(i => gone.has(i)) };
+  } };
+  const done = new TradeCompletion(db, market, holdings, () => clock);
+  return { db, market, done, gone, reads, id: t.id, code: tradeCode(t.id), pass: (ms: number) => { clock += ms; } };
+}
+const status = async (db: Database, id: string) => (await db.query<{ status: string }>('SELECT status FROM trades WHERE id=$1', [id]))[0]!.status;
+const now = () => new Date().toISOString();
+
+test('one browser saw it accepted and the skins left both inventories → completed, unverified, both notified', async () => {
+  const s = await setup();
+  try {
+    await s.market.observeSteam('alice', [{ code: s.code, offerId: '5550001', state: 'ACCEPTED', seenAt: now() }]);
+    assert.equal(await s.done.check(s.id), false, 'the skins are still there');
+    s.gone.add('a-knife');
+    assert.equal(await s.done.check(s.id), false, 'only one side left');
+    s.gone.add('b-gloves');
+    assert.equal(await s.done.check(s.id), true);
+    const d = await s.market.detail('bob', s.id) as unknown as { status: string; steamVerification?: string; steamOfferId: string };
+    assert.equal(d.status, 'CLOSED_UNVERIFIED');
+    assert.notEqual(d.steamVerification, 'VERIFIED');
+    assert.equal(d.steamOfferId, '5550001');
+    for (const u of ['alice', 'bob']) assert.equal((await s.db.query("SELECT 1 FROM notifications WHERE user_id=$1 AND trade_id=$2 AND kind='EXCHANGE_COMPLETED'", [u, s.id])).length, 1, u);
+    assert.equal((await s.db.query('SELECT 1 FROM trade_reservations WHERE trade_id=$1', [s.id])).length, 0);
+    const row = (await s.market.listTrades('bob') as { id: string; steam_accepted_both: boolean; tab: string }[]).find(x => x.id === s.id)!;
+    assert.equal(row.steam_accepted_both, true);
+    assert.equal(await s.done.check(s.id), false, 'never twice');
+  } finally { await s.db.close(); }
+});
+
+test('skins leaving the inventories without anyone\'s word never complete a trade (ADR-007)', async () => {
+  const s = await setup();
+  try {
+    s.gone.add('a-knife'); s.gone.add('b-gloves');
+    assert.equal(await s.done.check(s.id), false);
+    await s.market.observeSteam('alice', [{ code: s.code, offerId: '5550001', state: 'ACTIVE', seenAt: now() }]);
+    assert.equal(await s.done.check(s.id), false, 'an offer that is only waiting is not a word');
+    assert.equal(await status(s.db, s.id), 'AGREED');
+  } finally { await s.db.close(); }
+});
+
+test('a skin that had already left before the agreement does not count', async () => {
+  const s = await setup();
+  try {
+    await s.db.query("UPDATE inventory_items SET removed_at=now()-interval '1 day',tradable=false,listed=false WHERE id='a-knife'");
+    s.gone.add('b-gloves');
+    await s.market.confirmReceived('bob', s.id);
+    assert.equal(await s.done.check(s.id), false);
+  } finally { await s.db.close(); }
+});
+
+test('"I have my skins" from both completes it; from one it only asks the other', async () => {
+  const s = await setup();
+  try {
+    const first = await s.market.confirmReceived('alice', s.id);
+    assert.equal(first.status, 'AGREED');
+    await s.market.confirmReceived('alice', s.id);
+    assert.equal((await s.db.query("SELECT 1 FROM trade_events WHERE trade_id=$1 AND kind='EXCHANGE_CONFIRMED'", [s.id])).length, 1, 'pressing twice records one');
+    const tab = async (u: string) => (await s.market.listTrades(u) as { id: string; tab: string; said_done: string[] }[]).find(x => x.id === s.id)!;
+    assert.equal((await tab('bob')).tab, 'Action needed');
+    assert.equal((await tab('alice')).tab, 'On Steam');
+    assert.deepEqual((await tab('bob')).said_done, ['alice']);
+    await assert.rejects(s.market.confirmReceived('charlie', s.id));
+    // Bob's browser saw it accepted: with Alice's word that is both.
+    await s.market.observeSteam('bob', [{ code: s.code, offerId: '5550001', state: 'ACCEPTED', seenAt: now() }]);
+    assert.equal(await status(s.db, s.id), 'CLOSED_UNVERIFIED');
+    await assert.rejects(s.market.confirmReceived('bob', s.id), /not waiting/);
+  } finally { await s.db.close(); }
+});
+
+test('the sweep looks again until the public inventories catch up, without reading Steam on every pass', async () => {
+  const s = await setup();
+  try {
+    await s.done.sweep();
+    assert.equal(s.reads.length, 0, 'nobody said anything: nothing is read');
+    await s.market.confirmReceived('alice', s.id);
+    assert.equal(await s.done.sweep(), 0);
+    assert.equal(s.reads.length, 2);
+    s.gone.add('a-knife'); s.gone.add('b-gloves');
+    assert.equal(await s.done.sweep(), 0, 'too soon');
+    assert.equal(s.reads.length, 2);
+    s.pass(9 * 60_000);
+    assert.equal(await s.done.sweep(), 1);
+    assert.equal(await status(s.db, s.id), 'CLOSED_UNVERIFIED');
+  } finally { await s.db.close(); }
+});
+
+test('the extension token: only a hash is stored, it only watches and reports, and it can be revoked', async () => {
+  const s = await setup();
+  try {
+    const { token } = await s.done.issueToken('alice');
+    const [row] = await s.db.query<{ token_hash: string }>('SELECT token_hash FROM extension_tokens');
+    assert.ok(!row!.token_hash.includes(token));
+    assert.equal(await s.done.ownerOf('Bearer ' + token), 'alice');
+    for (const bad of [undefined, '', 'Bearer x', token, 'Bearer ' + 'A'.repeat(43)]) await assert.rejects(s.done.ownerOf(bad));
+    assert.deepEqual(await s.done.watch('alice'), { items: [{ code: s.code, side: 'sent' }], completed: [], nextMinutes: 2 });
+    assert.deepEqual((await s.done.watch('bob')).items, [{ code: s.code, side: 'received' }]);
+    assert.deepEqual((await s.done.watch('charlie')).items, []);
+    await s.market.observeSteam('alice', [{ code: s.code, offerId: '5550001', state: 'ACCEPTED', seenAt: now() }]);
+    assert.deepEqual((await s.done.watch('alice')).items, [], 'nothing left to look for');
+    await s.market.observeSteam('bob', [{ code: s.code, offerId: '5550001', state: 'ACCEPTED', seenAt: now() }]);
+    assert.deepEqual((await s.done.watch('alice')).completed.map(c => [c.id, c.code]), [[s.id, s.code]]);
+    assert.deepEqual((await s.done.watch('charlie')).completed, []);
+    for (let i = 0; i < 6; i++) await s.done.issueToken('alice');
+    assert.equal((await s.db.query("SELECT 1 FROM extension_tokens WHERE user_id='alice'")).length, 5);
+    const last = await s.done.issueToken('bob');
+    await s.done.revoke('Bearer ' + last.token);
+    await assert.rejects(s.done.ownerOf('Bearer ' + last.token));
+  } finally { await s.db.close(); }
+});

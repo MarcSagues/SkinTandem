@@ -26,9 +26,10 @@ test('on Steam: waiting, then what a browser saw (never verified)', () => {
  assert.equal(tradeProgress(t,'bob',name).next,'Waiting for you to accept on Steam');
  const accepted={...t,sightings:[{observerId:'bob',offerId:'5550001',state:'ACCEPTED',seenAt:'2026-12-21T10:00:00Z'}]};
  const p=tradeProgress(accepted,'alice',name);
- assert.deepEqual(p.steps.map(s=>s.state),['done','done','done','done','todo']);
+ assert.deepEqual(p.steps.map(s=>s.state),['done','done','done','done','current']);
  assert.match(p.steps[3]!.detail,/Seen by Bob's browser.*not verified/);
- assert.match(p.next,/^Accepted on Steam · Seen by Bob's browser/);
+ assert.equal(p.next,'Do you have your skins? Confirm it');
+ assert.equal(tradeProgress(accepted,'bob',name).next,'Accepted · checking both inventories');
  const declined={...t,sightings:[{observerId:'alice',offerId:'5550001',state:'DECLINED',seenAt:'2026-12-21T10:00:00Z'}]};
  assert.equal(tradeProgress(declined,'alice',name).steps[3]!.state,'failed');
  assert.match(tradeProgress(declined,'alice',name).next,/^Declined on Steam · seen by your browser$/);
@@ -47,6 +48,15 @@ test('S16-C: both browsers saw it accepted → completed (not verified by Steam)
  const p=tradeProgress(t,'alice',name);
  assert.deepEqual(p.steps.map(s=>s.state),['done','done','done','done','done']);
  assert.equal(p.steps[4]!.label,'Finished');
- assert.equal(p.next,'Confirmed by both traders · not verified by Steam');
+ assert.equal(p.next,'Exchange completed · not verified by Steam');
  assert.equal(tradeProgress({...t,sightings:[t.sightings[0]!]},'alice',name).steps[4]!.label,'Closed','one browser alone never completes it');
+});
+
+test('S16-D: one trader pressed "I have my skins", then the inventories confirmed it', () => {
+ const t={...base,status:'AGREED' as const,saidDone:['alice']};
+ assert.deepEqual(states(t,'bob'),['done','done','done','done','current']);
+ assert.equal(tradeProgress(t,'bob',name).steps[4]!.detail,'Alice says it is done. Do you have your skins?');
+ const done={...base,status:'CLOSED_UNVERIFIED' as const,events:[{kind:'EXCHANGE_COMPLETED',actor_id:null,created_at:'2026-12-23T10:00:00Z'}]};
+ assert.deepEqual(states(done,'bob'),['done','done','done','done','done']);
+ assert.equal(tradeProgress(done,'bob',name).steps[4]!.label,'Finished');
 });

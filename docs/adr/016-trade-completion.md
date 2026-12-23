@@ -27,3 +27,9 @@ A trade completes when there is **one trader's word plus one independent confirm
 - Someone could lie and also move the agreed skins elsewhere: the trade would show as completed. It moves no items and gives no reputation, so there is little to gain; reports and disputes remain.
 - Steam can reverse a protected trade for seven days. SkinTandem does not see that.
 - Chrome must be open and signed in to Steam. A private inventory leaves only the two words.
+
+## Inventories after an exchange (S16-E, 2026-12-23)
+Completing the first real trade hid every listing of both traders (394): the closure marked both inventories as needing a sync, and nobody presses Sync. Now:
+- When the two public inventories proved the exchange, that reading counts and nothing is hidden.
+- After any other ending, SkinTandem reads both inventories again by itself, and retries a failed reading.
+- The same sweep renews an inventory with active listings 18 hours after its last reading, before the 24-hour limit hides it, while the owner has a session from the last weeks. At most five inventories every three minutes.

@@ -17,16 +17,17 @@ async function setup() {
   await market.change('bob', t.id, 'accept', 1);
   await db.query("UPDATE inventory_items SET source='steam',steam_asset_id=CASE id WHEN 'a-knife' THEN '9000001' ELSE '9000002' END WHERE id IN ('a-knife','b-gloves')");
   const gone = new Set<string>(), reads: string[] = [];
-  let clock = Date.now();
+  let clock = Date.now(), failing = false;
   // Stands in for the public Steam inventory read: marks what is gone, as the real sync does.
   const holdings = { async verifyHolding(owner: string, ids: readonly string[]) {
     reads.push(owner);
+    if (failing) return { verified: false, missing: [] };
     await db.query("INSERT INTO steam_inventory_sync(user_id,last_attempt_at,last_success_at,last_result,item_count) VALUES($1,now(),now(),'OK',0) ON CONFLICT(user_id) DO UPDATE SET last_attempt_at=now(),last_success_at=now(),last_result='OK'", [owner]);
     for (const id of ids) if (gone.has(id)) await db.query('UPDATE inventory_items SET removed_at=COALESCE(removed_at,now()),tradable=false,listed=false WHERE id=$1 AND owner_id=$2', [id, owner]);
     return { verified: true, missing: ids.filter(i => gone.has(i)) };
   } };
   const done = new TradeCompletion(db, market, holdings, () => clock);
-  return { db, market, done, gone, reads, id: t.id, code: tradeCode(t.id), pass: (ms: number) => { clock += ms; } };
+  return { db, market, done, gone, reads, id: t.id, code: tradeCode(t.id), pass: (ms: number) => { clock += ms; }, fail: (on: boolean) => { failing = on; } };
 }
 const status = async (db: Database, id: string) => (await db.query<{ status: string }>('SELECT status FROM trades WHERE id=$1', [id]))[0]!.status;
 const now = () => new Date().toISOString();
@@ -130,5 +131,40 @@ test('the extension token: only a hash is stored, it only watches and reports, a
     const last = await s.done.issueToken('bob');
     await s.done.revoke('Bearer ' + last.token);
     await assert.rejects(s.done.ownerOf('Bearer ' + last.token));
+  } finally { await s.db.close(); }
+});
+
+const sync = async (db: Database, u: string) => (await db.query<{ last_result: string }>('SELECT last_result FROM steam_inventory_sync WHERE user_id=$1', [u]))[0]?.last_result;
+const session = (db: Database, u: string) => db.query("INSERT INTO app_sessions(session_hash,actor_id,csrf_hash,auth_mode,created_at,expires_at) VALUES(md5($1)||md5($1),$1,md5($1)||md5($1),'DEMO',now(),now()+interval '1 day')", [u]);
+
+test('S16-E: completing by the inventories keeps the other listings of both traders on the Market', async () => {
+  const s = await setup();
+  try {
+    await s.market.confirmReceived('alice', s.id);
+    s.gone.add('a-knife'); s.gone.add('b-gloves');
+    assert.equal(await s.done.check(s.id), true);
+    assert.deepEqual([await sync(s.db, 'alice'), await sync(s.db, 'bob')], ['OK', 'OK'], 'both were read just now');
+  } finally { await s.db.close(); }
+});
+
+test('S16-E: after other endings SkinTandem reads both inventories again by itself; a failed read is retried later', async () => {
+  const s = await setup();
+  try {
+    for (const u of ['alice', 'bob']) { await session(s.db, u); await s.db.query("INSERT INTO steam_inventory_sync(user_id,last_attempt_at,last_success_at,last_result,item_count) VALUES($1,now(),now(),'OK',0)", [u]); }
+    await s.market.confirmReceived('alice', s.id); await s.market.confirmReceived('bob', s.id);
+    assert.equal(await status(s.db, s.id), 'CLOSED_UNVERIFIED');
+    assert.deepEqual([await sync(s.db, 'alice'), await sync(s.db, 'bob')], ['REFRESH_REQUIRED', 'REFRESH_REQUIRED']);
+    s.fail(true); assert.equal(await s.done.refresh(), 0); const tried = s.reads.length;
+    s.fail(false); assert.equal(await s.done.refresh(), 0, 'not at once'); assert.equal(s.reads.length, tried);
+    s.pass(9 * 60_000); assert.equal(await s.done.refresh(), 2);
+    assert.deepEqual([await sync(s.db, 'alice'), await sync(s.db, 'bob')], ['OK', 'OK']);
+    assert.equal(await s.done.refresh(), 0, 'nothing left');
+    // Almost a day old and with listings: renewed before the Market hides them; without a recent visit, left alone.
+    await s.db.query("UPDATE steam_inventory_sync SET last_success_at=now()-interval '19 hours'");
+    await s.db.query("UPDATE listings SET status='closed' WHERE owner_id='bob'");
+    const own = await s.db.query("SELECT 1 FROM listings WHERE owner_id='alice' AND status='active'");
+    assert.equal(await s.done.refresh(), own.length ? 1 : 0); assert.ok(own.length);
+    await s.db.query("UPDATE steam_inventory_sync SET last_success_at=now()-interval '19 hours'"); await s.db.query('DELETE FROM app_sessions');
+    assert.equal(await s.done.refresh(), 0);
   } finally { await s.db.close(); }
 });

@@ -1173,7 +1173,6 @@ export const ES:Record<string,string>={
  "Do you have your skins?":"¿Tienes tus skins?",
  "{0} says the exchange is done.":"{0} dice que el intercambio está hecho.",
  "Exchange completed":"Intercambio completado",
- "Steam may still reverse it for 7 days. Sync your inventory before trading again.":"Steam todavía puede revertirlo durante 7 días. Sincroniza tu inventario antes de volver a intercambiar.",
  "See my offers on Steam":"Ver mis ofertas en Steam",
  "I already have my skins":"Ya tengo mis skins",
  "Details and help":"Detalles y ayuda",
@@ -1210,4 +1209,5 @@ export const ES:Record<string,string>={
  "The other trader":"El otro trader",
  "new":"nuevo",
  "removed":"quitado",
+ "Steam may still reverse it for 7 days.":"Steam todavía puede revertirlo durante 7 días.",
 };

@@ -58,11 +58,9 @@ export function SteamHandoffAction({api,tradeId,otherName,version,onExtension}:{
  if(h?.available&&h.url){
   const helped=!!(ext&&h.prefill);
   const href=helped?h.url+handoffFragment(h.prefill!,tradeId,window.location.origin):h.url;
-  return <><a className="btn primary full" href={href} target="_blank" rel="noopener noreferrer">{tr('Open trade offer on Steam')}</a>
-   <p className="small">{tr('Opens {0}\'s trade window on Steam (SteamID',otherName)}{' '}{h.recipientSteamId64}).{helped?'':tr(' Add exactly the agreed items below; Steam does not pre-fill them.')}</p>
-   {helped?<p className="small ext-note ext-on" role="note"><strong>{tr('SkinTandem Helper is on.')}</strong> {' '}{tr('Steam opens with exactly these items already in the offer, and the code')}{' '}<span className="mono">{h.prefill!.code}</span> {' '}{tr('in its message. You check both sides and send it.')}</p>
-   :ext?<p className="small ext-note" role="note">{tr('SkinTandem Helper can\'t pre-select this trade because not every item is synced from Steam. Add them by hand.')}</p>
-   :canHaveExtension()&&<p className="small ext-note" role="note">{tr('Optional: the')}{' '}<button type="button" className="textbtn" onClick={onExtension}>{tr('SkinTandem Helper')}</button> {' '}{tr('browser extension selects the agreed items for you in Steam\'s window.')}</p>}</>;
+  return <><a className="btn primary full" href={href} target="_blank" rel="noopener noreferrer" title={h.recipientSteamId64?'SteamID '+h.recipientSteamId64:undefined}>{tr('Open trade offer on Steam')}</a>
+   <p className="small">{helped?tr('The extension puts exactly these skins in the offer. Check it and press Send.'):tr('Add exactly these skins to the offer and send it.')}
+    {!helped&&(ext?' '+tr('The extension can\'t add them this time because not every skin is synced from Steam.'):canHaveExtension()&&<>{' '}<button type="button" className="textbtn" onClick={onExtension}>{tr('The extension adds them for you')}</button></>)}</p></>;
  }
  // S06-M: whoever receives the offer has nothing to press here, so no dead button.
  return <>{h?.reason!=='OTHER_SENDS'&&<button className="btn primary full" disabled>{tr('Open trade offer on Steam')}</button>}{h&&h.reason&&<p className="small handoff-reason">{REASONS[h.reason]?.(otherName)}</p>}</>;

@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "SkinTandem Helper",
   "short_name": "SkinTandem",
-  "version": "0.3.1",
-  "description": "Selects the items you agreed on SkinTandem in Steam's trade window. You always press Send yourself.",
+  "version": "0.4.0",
+  "description": "Adds the items you agreed on SkinTandem to Steam's trade window. You always check and send the offer yourself.",
   "permissions": ["storage"],
   "minimum_chrome_version": "111",
   "icons": { "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
@@ -25,7 +25,7 @@
       "run_at": "document_idle"
     },
     {
-      "matches": ["http://localhost:3000/*", "http://127.0.0.1:3000/*", "https://skintandem-staging.lvh.me/*"],
+      "matches": ["https://skintandem.com/*", "http://localhost:3000/*", "http://127.0.0.1:3000/*", "https://skintandem-staging.lvh.me/*"],
       "js": ["core.js", "web.js"],
       "run_at": "document_start"
     }

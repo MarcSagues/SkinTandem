@@ -61,7 +61,7 @@ test('scripts never send data anywhere or touch cookies, and never press Steam\'
     const s = read(f);
     for (const banned of [/\bfetch\s*\(/, /sendBeacon/, /WebSocket/, /document\.cookie/, /chrome\.cookies/, /localStorage/, /\beval\s*\(/, /new Function/, /importScripts/, /ToggleReady|ConfirmTradeOffer|SendTradeOffer|AcceptTradeOffer/, /#you_notready|#trade_confirmbtn|\.click\s*\(\s*\)/])
       assert.doesNotMatch(s, banned, `${f} must not use ${banned}`);
-    assert.doesNotMatch(s, /https?:\/\/(?!steamcommunity\.com|localhost:3000|127\.0\.0\.1:3000|skintandem-staging\.lvh\.me)[a-z0-9.-]+/i, `${f} must not reference other hosts`);
+    assert.doesNotMatch(s, /https?:\/\/(?!steamcommunity\.com|localhost:3000|127\.0\.0\.1:3000|skintandem-staging\.lvh\.me|skintandem\.com\b)[a-z0-9.-]+/i, `${f} must not reference other hosts`);
   }
   // The only XHR the helper looks at is the user's own send; it reads the response, never opens a request itself.
   assert.doesNotMatch(read('steam-page.js'), /new XMLHttpRequest/);

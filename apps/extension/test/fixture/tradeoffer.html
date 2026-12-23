@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- SYNTHETIC stand-in for Steam's trade offer window, used only by test/e2e-fixture.py. It mimics the few globals
-     the helper relies on (UserYou, UserThem, TradePageSelectInventory, MoveItemToTrade, item730_2_<assetid> elements).
+     the helper relies on, with the shape of Steam's own scripts: inventories load late, the other trader's items are drawn
+     only through findAssetElement, and the window starts (GTradeStateManager) after the page.
      Passing against it does NOT prove the helper works on the real Steam page. -->
 <html><head><title>Trade offer (fixture)</title></head><body>
 <div id="inventories"></div>
@@ -9,11 +10,28 @@
 <button id="fixture_send">Make offer</button>
 <script>
   var YOU = ['1000001','1000002','1000003'], THEM = ['2000001','2000002'];
-  window.UserYou = {name:'you'}; window.UserThem = {name:'them'};
-  window.g_moves = [];
-  function render(ids, who) { ids.forEach(function (id) { if (!document.getElementById('item730_2_' + id)) { var d = document.createElement('div'); d.id = 'item730_2_' + id; d.dataset.owner = who; document.getElementById('inventories').appendChild(d); } }); }
-  render(YOU, 'you');
-  window.TradePageSelectInventory = function (user) { if (user === window.UserThem) setTimeout(function () { render(window.THEIR_ITEMS || THEM, 'them'); }, 400); };
-  window.MoveItemToTrade = function (el) { g_moves.push(el.id); document.getElementById(el.dataset.owner === 'you' ? 'your_slots' : 'their_slots').appendChild(el); };
+  var GTradeStateManager = null, g_rgCurrentTradeStatus = { me: { assets: [] }, them: { assets: [] } };
+  window.g_moves = []; window.g_loads = 0;
+  function inventory(ids, theirs) {
+    var items = {};
+    ids.forEach(function (id) { items[id] = { id: id, appid: 730, contextid: '2', is_their_item: theirs }; if (!theirs) draw(items[id]); });
+    return { items: items, BIsPendingInventory: function () { return false; }, LocateAsset: function (id) { return items[id] || null; } };
+  }
+  function draw(item) { var e = document.createElement('div'), home = document.createElement('div'); e.id = 'item730_2_' + item.id; e.rgItem = item; item.element = e; item.homeElement = home; home.appendChild(e); document.getElementById('inventories').appendChild(home); }
+  function user(ids, theirs) { return { ids: ids, theirs: theirs, rgContexts: { 730: { 2: { inventory: null } } },
+    findAssetElement: function (a, c, id) { var item = this.rgContexts[730][2].inventory.LocateAsset(id); if (item && !item.element) draw(item); return item && item.element; } }; }
+  window.UserYou = user(YOU, false); window.UserThem = user(THEM, true);
+  window.TradePageSelectInventory = function (u) {
+    if (!GTradeStateManager) throw Error('window not started');
+    var c = u.rgContexts[730][2]; if (c.inventory) return; g_loads++;
+    c.inventory = { BIsPendingInventory: function () { return true; }, LocateAsset: function () { return null; } };
+    setTimeout(function () { c.inventory = inventory(u.ids, u.theirs); }, u.theirs ? 900 : 400);
+  };
+  window.MoveItemToTrade = function (el) {
+    var item = el.rgItem; if (!item.homeElement) throw Error('no home'); g_moves.push(el.id);
+    g_rgCurrentTradeStatus[item.is_their_item ? 'them' : 'me'].assets.push({ appid: 730, contextid: '2', assetid: item.id });
+    document.getElementById(item.is_their_item ? 'their_slots' : 'your_slots').appendChild(el);
+  };
+  setTimeout(function () { GTradeStateManager = {}; }, 700);
   document.getElementById('fixture_send').onclick = function () { var x = new XMLHttpRequest(); x.open('POST', 'https://steamcommunity.com/tradeoffer/new/send'); x.send('x=1'); };
 </script></body></html>

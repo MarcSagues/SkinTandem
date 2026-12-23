@@ -3,8 +3,8 @@
 (function (root) {
   'use strict';
   var VERSION = 1;
-  // SkinTandem sites the helper answers to. Production is added here when it has a domain (and to manifest.json).
-  var ALLOWED_ORIGINS = ['http://localhost:3000', 'http://127.0.0.1:3000', 'https://skintandem-staging.lvh.me'];
+  // SkinTandem sites the helper answers to (same list in manifest.json). The store build keeps only production.
+  var ALLOWED_ORIGINS = ['https://skintandem.com', 'http://localhost:3000', 'http://127.0.0.1:3000', 'https://skintandem-staging.lvh.me'];
   var ASSET = /^[1-9][0-9]{0,19}$/;
   var TRADE = /^[A-Za-z0-9_.:-]{1,80}$/;
   var CODE = /^ST-[A-Z0-9]{8}$/;

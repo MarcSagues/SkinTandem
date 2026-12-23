@@ -28,7 +28,7 @@ ADR-013 is reserved for the pre-offer holding check (S14-C).
 
 ## Never
 - Send Steam cookies, session data, login, API keys or Steam Guard codes to SkinTandem or anywhere else.
-- Act without a click by the user. No background trading, no auto-accept, no auto-confirm.
+- Act without a click by the user. No background trading, no auto-accept, no auto-confirm. Since S15-E (Marc, 2026-12-23) that click is **Open trade offer on Steam** on SkinTandem, checked by its digest: the agreed items are then added without a second click. Sending is always the user's.
 - Read anything except `steamcommunity.com/tradeoffer/*`, the user's trade offers pages and SkinTandem's own origin. Minimal host permissions, Manifest V3, no remote code, no analytics.
 - Become required. Every flow keeps today's manual path, and the site says when the extension is not installed.
 

@@ -20,7 +20,7 @@ export default function HandedPanel({trade,actor,name,nameOf,busy,onConfirm,send
   'your-turn':[tr('Accept the offer on Steam'),tr('Accept it there only if it has exactly these skins.')],
   checking:[tr('Offer accepted'),tr('We are checking both inventories. It finishes by itself in a few minutes.')],
   confirm:[tr('Do you have your skins?'),tr('{0} says the exchange is done.',name)],
-  done:[tr('Exchange completed'),tr('Steam may still reverse it for 7 days. Sync your inventory before trading again.')],
+  done:[tr('Exchange completed'),tr('Steam may still reverse it for 7 days.')],
   other:[next,statusNotice(trade,false)],
  };
  const [title,text]=TEXT[phase],onSteam=['mobile','their-turn','your-turn'].includes(phase);

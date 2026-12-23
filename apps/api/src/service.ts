@@ -434,7 +434,7 @@ export class MarketplaceService {
   const closed=closeUnverifiedTrade(t,t.version);
   const changed=await q.query('UPDATE trades SET status=$1,version=$2,closure_requested_by=NULL,closure_requested_at=NULL,steam_offer_id=COALESCE(steam_offer_id,$3),updated_at=now() WHERE id=$4 AND version=$5 RETURNING id',[closed.status,closed.version,offerId,t.id,t.version]);
   if(!changed.length)fail(409,'VERSION_CONFLICT','Trade changed; reload');
-  await this.invalidateTradeInventory(q,closed,true);
+  await this.invalidateTradeInventory(q,closed,true,extra.source==='PUBLIC_INVENTORIES');
   await q.query('DELETE FROM trade_reservations WHERE trade_id=$1',[t.id]);
   await this.event(q,closed,null,kind,message,{...(offerId?{steamOfferId:offerId}:{}),...extra});
   return closed;
@@ -507,10 +507,12 @@ export class MarketplaceService {
  /** Invalidate current inventory and fence responses that began before the trade outcome.
   * Called only under the trade write gate. Never infer ownership or Steam outcome.
   * RATE_LIMITED is retained so closure cannot evade upstream backoff.
+  * S16-E: `justRead` keeps a good read made after the skins left (completeByInventories). Without it every other
+  * listing of both traders disappears from the Market until they sync again (Marc, 2026-12-23).
   */
- private async invalidateTradeInventory(q:SQL,t:Trade,realOnly:boolean){
+ private async invalidateTradeInventory(q:SQL,t:Trade,realOnly:boolean,justRead=false){
   const ids=[...t.revision.offeredAssetIds,...t.revision.requestedAssetIds];
-  await q.query("UPDATE steam_inventory_sync SET last_result=CASE WHEN last_result='RATE_LIMITED' THEN last_result ELSE 'REFRESH_REQUIRED' END,attempt_id=NULL,lease_until=NULL WHERE user_id=ANY($1::text[])",[[t.initiatorId,t.recipientId]]);
+  await q.query("UPDATE steam_inventory_sync SET last_result=CASE WHEN last_result='RATE_LIMITED' OR ($2::boolean AND last_result='OK') THEN last_result ELSE 'REFRESH_REQUIRED' END,attempt_id=NULL,lease_until=NULL WHERE user_id=ANY($1::text[])",[[t.initiatorId,t.recipientId],justRead]);
   await q.query("UPDATE inventory_items SET tradable=false,listed=false WHERE id=ANY($1::text[])"+(realOnly?" AND source='steam'":""),[ids]);
   await q.query("UPDATE listings SET status='closed' WHERE asset_id IN (SELECT id FROM inventory_items WHERE id=ANY($1::text[])"+(realOnly?" AND source='steam'":"")+")",[ids]);
  }

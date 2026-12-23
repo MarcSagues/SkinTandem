@@ -24,16 +24,17 @@ const hash = (token: string) => createHash('sha256').update('skintandem-extensio
  */
 export class TradeCompletion {
   private readonly checked = new Map<string, number>();
+  private readonly read = new Map<string, number>();
   constructor(private readonly db: Database, private readonly market: MarketplaceService, private readonly holdings: Holdings, private readonly now: () => number = Date.now) {}
 
   async received(actor: string, id: string) {
     const trade = await this.market.confirmReceived(actor, id);
-    if (trade.status !== 'CLOSED_UNVERIFIED') void this.check(id).catch(() => {});
+    void (trade.status === 'CLOSED_UNVERIFIED' ? this.refresh() : this.check(id)).catch(() => {});
     return trade;
   }
   async observe(actor: string, items: Sighting[]) {
     const result = await this.market.observeSteam(actor, items);
-    for (const x of result.accepted) if (x.state === 'ACCEPTED') void this.check(await this.market.tradeByCode(actor, x.code)).catch(() => {});
+    for (const x of result.accepted) if (x.state === 'ACCEPTED') { const open = await this.market.tradeByCode(actor, x.code); void (open ? this.check(open) : this.refresh()).catch(() => {}); }
     return result;
   }
   /** Reads both public inventories again (each at most once a minute) and completes the trade when the skins left both. */
@@ -47,6 +48,24 @@ export class TradeCompletion {
     for (const owner of owners) await this.holdings.verifyHolding(owner, sides.filter(s => s.owner === owner).map(s => s.id));
     return this.market.completeByInventories(id);
   }
+  /**
+   * S16-E: after an agreement ends, both inventories must be read again before their skins count. SkinTandem does it
+   * itself: nobody has to press Sync to get their listings back on the Market. The same for listings about to be hidden
+   * because their inventory was last read almost a day ago, while the owner still uses SkinTandem. A failed read hides
+   * nothing and is tried again later.
+   */
+  async refresh(): Promise<number> {
+    const stale = await this.db.query<{ owner: string; id: string }>(`SELECT s.user_id AS owner,(SELECT i.id FROM inventory_items i WHERE i.owner_id=s.user_id AND i.source='steam' ORDER BY i.removed_at IS NULL DESC,i.id LIMIT 1) AS id
+      FROM steam_inventory_sync s JOIN users u ON u.id=s.user_id WHERE u.deleted_at IS NULL AND s.last_success_at>now()-interval '30 days' AND EXISTS(SELECT 1 FROM app_sessions a WHERE a.actor_id=u.id)
+        AND (s.last_result='REFRESH_REQUIRED' OR (s.last_success_at<now()-interval '18 hours' AND EXISTS(SELECT 1 FROM listings l WHERE l.owner_id=u.id AND l.status='active')))
+      ORDER BY (s.last_result='REFRESH_REQUIRED') DESC,s.last_attempt_at LIMIT 20`);
+    let read = 0;
+    for (const { owner, id } of stale.filter(x => x.id && this.now() - (this.read.get(x.owner) ?? 0) >= RECHECK_MS).slice(0, 5)) {
+      const r = await this.holdings.verifyHolding(owner, [id]);
+      if (r.verified) { read++; this.read.delete(owner); } else this.read.set(owner, this.now());
+    }
+    return read;
+  }
   /** Steam's public inventory can lag, so trades with one word are looked at again for two days. */
   async sweep() {
     for (const [id, at] of this.checked) if (this.now() - at > GIVE_UP_HOURS * 3_600_000) this.checked.delete(id);
@@ -55,6 +74,7 @@ export class TradeCompletion {
         OR EXISTS(SELECT 1 FROM trade_events e WHERE e.trade_id=t.id AND e.kind='EXCHANGE_CONFIRMED' AND e.created_at>now()-make_interval(hours=>$1::int)))
       ORDER BY t.updated_at DESC LIMIT 50`, [GIVE_UP_HOURS]);
     let completed = 0;
+    await this.refresh();
     for (const { id } of open.filter(t => this.now() - (this.checked.get(t.id) ?? 0) >= RECHECK_MS).slice(0, 5)) if (await this.check(id)) completed++;
     return completed;
   }

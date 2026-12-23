@@ -17,7 +17,7 @@ export default function ExtensionPage(){
    <span className={'status ext-status'+(ext?' ok':'')} role="status">{ext?tr('Installed · v{0}',ext):tr('Not installed in this browser')}</span></div>
   <h2>{tr('What it does in a trade')}</h2>
   <ol className="ext-flow">
-   <li><div className="ext-art" aria-hidden="true">{ART[0]}</div><strong>{tr('Selects the agreed items')}</strong><p>{tr('In Steam\'s trade window, one click picks exactly what you both accepted, on both sides.')}</p></li>
+   <li><div className="ext-art" aria-hidden="true">{ART[0]}</div><strong>{tr('Adds the agreed items')}</strong><p>{tr('In Steam\'s trade window, it adds exactly what you both accepted, on both sides.')}</p></li>
    <li><div className="ext-art" aria-hidden="true">{ART[1]}</div><strong>{tr('Labels the offer')}</strong><p>{tr('It adds the trade code to the offer message, so you both recognise it.')}</p></li>
    <li><div className="ext-art" aria-hidden="true">{ART[2]}</div><strong>{tr('Brings back the offer number')}</strong><p>{tr('You press Send on Steam. It then takes you to the trade room with the number filled in.')}</p></li>
    <li><div className="ext-art" aria-hidden="true">{ART[3]}</div><strong>{tr('Notes what Steam shows')}</strong><p>{tr('When both of you see the same offer accepted, the trade is marked completed and both are notified.')}</p></li>

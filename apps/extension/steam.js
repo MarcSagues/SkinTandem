@@ -1,5 +1,6 @@
 // SkinTandem Helper · the small panel on Steam's trade offer page (isolated world). It only appears when the tab was
-// opened from SkinTandem. Selecting needs a click; sending stays on Steam's own button.
+// opened from SkinTandem: that press (checked with a digest) is what lets it add the agreed items by itself (S15-E, Marc,
+// 2026-12-23). Sending stays on Steam's own button.
 (function () {
   'use strict';
   var core = globalThis.SkinTandemCore;
@@ -40,7 +41,7 @@
     '</style>' +
     '<div class="box" role="region" aria-label="SkinTandem helper">' +
     '<div class="head"><b>SkinTandem</b><span><span class="code"></span> <button class="x" title="Hide" aria-label="Hide">×</button></span></div>' +
-    '<p class="summary"></p><button class="select">Select agreed items</button><div class="msg" role="status"></div>' +
+    '<p class="summary"></p><button class="select" hidden>Try again</button><div class="msg" role="status"></div>' +
     '<button class="report secondary" hidden>Report it to SkinTandem</button>' +
     '<p>You review the offer and press Send yourself. SkinTandem never sends, accepts or confirms anything.</p></div>';
   var $ = function (s) { return shadow.querySelector(s); };
@@ -50,10 +51,11 @@
   function say(text, tone) { var m = $('.msg'); m.textContent = text; m.className = 'msg ' + (tone || ''); }
 
   var selectBtn = $('.select');
-  selectBtn.addEventListener('click', function () {
-    selectBtn.disabled = true; say('Looking for the agreed items in both inventories…');
+  function select() {
+    selectBtn.hidden = true; say('Adding the agreed items…');
     window.postMessage({ source: 'skintandem-ext', type: 'SELECT', give: handoff.give, receive: handoff.receive, note: core.offerNote(handoff) }, location.origin);
-  });
+  }
+  selectBtn.addEventListener('click', select);
   var reported = null;
   $('.report').addEventListener('click', function () { if (reported) window.open(reported, '_blank', 'noopener'); });
 
@@ -61,10 +63,12 @@
     var d = e.data;
     if (e.source !== window || !d || d.source !== 'skintandem-page') return;
     if (d.type === 'SELECT_RESULT') {
-      if (d.ok) { say('Selected ' + d.selected + ' item' + (d.selected === 1 ? '' : 's') + '. Check them against SkinTandem, then press Send.', 'ok'); selectBtn.textContent = 'Selected'; return; }
-      selectBtn.disabled = false;
-      if (d.reason === 'ITEMS_MISSING') say(d.missing + ' agreed item' + (d.missing === 1 ? ' was' : 's were') + ' not found (' + d.missingGive + ' yours, ' + d.missingReceive + ' theirs). Nothing was selected: add them by hand or ask in the SkinTandem chat.', 'bad');
-      else say('Steam\'s trade window changed and the helper could not select anything. Add the items by hand.', 'bad');
+      if (d.ok) { say(d.selected + ' agreed item' + (d.selected === 1 ? '' : 's') + ' added. Check both sides, then send the offer.', 'ok'); return; }
+      selectBtn.hidden = false;
+      if (d.reason === 'ITEMS_MISSING') say(d.missing + ' agreed item' + (d.missing === 1 ? ' was' : 's were') + ' not found (' + d.missingGive + ' yours, ' + d.missingReceive + ' theirs). Nothing was added. If an inventory did not load, try again; otherwise ask in the SkinTandem chat.', 'bad');
+      else if (d.reason === 'EXTRA_ITEMS') say('This offer has items that were not agreed. Remove them, or close this window and open the trade from SkinTandem again.', 'bad');
+      else if (d.reason === 'NOT_ADDED') say('Steam did not take every agreed item. Check both sides before you send.', 'bad');
+      else say('Steam\'s trade window changed and the helper could not add anything. Add the items by hand.', 'bad');
     } else if (d.type === 'OFFER_SENT' && /^[1-9][0-9]{0,19}$/.test(String(d.offerId))) {
       reported = core.returnUrl(handoff, d.offerId);
       // Remember which SkinTandem trade this offer belongs to, so the trade offers page can recognise it later
@@ -75,5 +79,6 @@
     }
   });
   (document.body || document.documentElement).appendChild(host);
+  select();
   }
 })();

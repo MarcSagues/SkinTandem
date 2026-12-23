@@ -11,7 +11,7 @@ EXT = pathlib.Path(__file__).resolve().parents[1]
 FIXTURE = (EXT / 'test/fixture/tradeoffer.html').read_text()
 OFFERS = (EXT / 'test/fixture/tradeoffers.html').read_text()
 VERSION = __import__('json').loads((EXT / 'manifest.json').read_text())['version']
-ORIGIN = 'https://skintandem-staging.lvh.me'
+ORIGIN = 'https://skintandem.com'
 
 def frag(give, receive):
     d = {'v': 1, 'trade': 't-fixture', 'code': 'ST-FIXTURE1', 'origin': ORIGIN, 'give': give, 'receive': receive}
@@ -22,7 +22,7 @@ def open_from_site(ctx, url):
     site = ctx.new_page(); site.goto(ORIGIN + '/trades/t-fixture'); site.wait_for_timeout(300)
     site.evaluate("u => { const a = document.createElement('a'); a.id = 'go'; a.href = u; a.target = '_blank'; a.textContent = 'Open trade offer on Steam'; document.body.append(a) }", url)
     with ctx.expect_page() as opened: site.click('#go')
-    page = opened.value; page.wait_for_load_state(); page.wait_for_timeout(1200); site.close()
+    page = opened.value; page.wait_for_load_state(); page.wait_for_timeout(300); site.close()
     return page
 
 with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
@@ -54,18 +54,19 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     pg.goto('https://steamcommunity.com/tradeoffer/new/?partner=1&token=x'); pg.wait_for_timeout(800)
     check(pg.locator('#skintandem-helper').count() == 0, 'no panel on a trade window not opened from SkinTandem')
 
-    # 3. Opened from SkinTandem: panel, one click selects exactly the agreed items on both sides, note filled.
+    # 3. Opened from SkinTandem: the agreed items are added by themselves on both sides, note filled (S15-E).
     pg = open_from_site(ctx, 'https://steamcommunity.com/tradeoffer/new/?partner=1&token=x3' + frag(['1000001', '1000003'], ['2000002']))
-    check(pg.locator('#skintandem-helper').count() == 1, 'panel shown when opened from SkinTandem')
-    check(pg.evaluate('g_moves.length') == 0, 'nothing selected before the click')
+    pg.locator('#skintandem-helper').wait_for(state='attached', timeout=5000)
+    check(pg.evaluate('g_moves.length') == 0, 'panel shown; waits for Steam to start and load both inventories')
     check(not pg.locator('#skintandem-helper .report').is_visible(), 'no report button before an offer exists')
-    pg.locator('#skintandem-helper').get_by_role('button', name='Select agreed items').click()
-    pg.wait_for_function('g_moves.length === 3', timeout=10000)
+    pg.wait_for_function('g_moves.length === 3', timeout=10000); pg.locator('#skintandem-helper').get_by_text('3 agreed items added').wait_for(timeout=5000)
+    check(pg.evaluate('g_loads') == 2, 'each inventory asked for once')
+    check(not pg.locator('#skintandem-helper .select').is_visible(), 'nothing left to press in the panel')
     check(sorted(pg.evaluate('g_moves')) == ['item730_2_1000001', 'item730_2_1000003', 'item730_2_2000002'], 'exactly the agreed items moved')
     check(pg.locator('#trade_offer_note').input_value() == 'SkinTandem trade ST-FIXTURE1', 'offer message carries the trade code')
     check(len(sent) == 0, 'the helper did not send the offer')
     msg = pg.locator('#skintandem-helper').get_by_role('status').inner_text()
-    check('Selected 3 items' in msg, 'panel confirms the selection: ' + msg)
+    check('3 agreed items added' in msg, 'panel confirms the selection: ' + msg)
 
     # 4. The user presses Send (fixture button): the helper shows the offer number and a link back to the trade room.
     pg.click('#fixture_send'); pg.wait_for_timeout(600)
@@ -77,10 +78,10 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
 
     # 5. Fail closed: an agreed item that is not in their inventory → nothing is moved.
     pg2 = open_from_site(ctx, 'https://steamcommunity.com/tradeoffer/new/?partner=1&token=x5' + frag(['1000001'], ['2999999']))
-    pg2.locator('#skintandem-helper').get_by_role('button', name='Select agreed items').click()
     pg2.locator('#skintandem-helper').get_by_text('was not found').wait_for(timeout=30000)  # the helper waits up to 20 s for Steam to load
-    check(pg2.evaluate('g_moves.length') == 0, 'missing item: nothing selected (fail closed): ' + pg2.locator('#skintandem-helper').get_by_role('status').inner_text())
+    check(pg2.evaluate('g_moves.length') == 0, 'missing item: nothing added (fail closed): ' + pg2.locator('#skintandem-helper').get_by_role('status').inner_text())
 
+    check(pg2.locator('#skintandem-helper').get_by_role('button', name='Try again').is_visible(), 'a failure can be retried')
     # 6. Foreign origin in the fragment → silent.
     bad = base64.urlsafe_b64encode(json.dumps({'v': 1, 'trade': 't', 'code': 'ST-ABCDEFGH', 'origin': 'https://evil.example', 'give': ['1000001'], 'receive': []}).encode()).decode().rstrip('=')
     pg2.goto('https://steamcommunity.com/tradeoffer/new/?partner=1&token=y#skintandem=' + bad); pg2.wait_for_timeout(800)

@@ -1,5 +1,7 @@
 # ADR-016 — How SkinTandem learns that an exchange is done (S16-D)
 
+> **Changed by ADR-019 (S26-K, not deployed yet):** no background reading of Steam. The offers page is read once when the person presses “Check on Steam”, or when they open it themselves.
+
 **Status:** built 2026-12-23 at Marc's request ("it should notice by itself, even with the page closed, as CSFloat does"). Replaces decision 3 of ADR-014 (both browsers needed) and its "the extension calls no server".
 
 ## Context

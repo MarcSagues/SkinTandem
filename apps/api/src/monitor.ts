@@ -40,7 +40,9 @@ export class Monitor {
     try {
       const [r] = await this.db.query<{ prices: number | null; backup: number | null; oldest: number | null }>(`SELECT (SELECT extract(epoch FROM now()-max(last_success_at))/60 FROM pricing_refresh)::float8 AS prices,
         (SELECT extract(epoch FROM now()-at)/3600 FROM ops_heartbeats WHERE name='backup')::float8 AS backup,
-        (SELECT extract(epoch FROM now()-min(created_at))/3600 FROM (SELECT created_at FROM reports WHERE status='OPEN' UNION ALL SELECT created_at FROM disputes WHERE status='OPEN' UNION ALL SELECT created_at FROM appeals WHERE status='OPEN') q)::float8 AS oldest`);
+        (SELECT extract(epoch FROM now()-min(created_at))/3600 FROM (SELECT created_at FROM reports WHERE status='OPEN' UNION ALL SELECT created_at FROM disputes WHERE status='OPEN' UNION ALL SELECT created_at FROM appeals WHERE status='OPEN'
+          -- S26-K: a broken agreement waits from the moment a moderator may decide (the trader explained it, or had a day to).
+          UNION ALL SELECT LEAST(statement_at,created_at+interval '24 hours') FROM agreement_cases WHERE status='OPEN' AND (statement_at IS NOT NULL OR created_at<now()-interval '24 hours')) q)::float8 AS oldest`);
       add('database', true, 'responde');
       if (r!.prices !== null) add('prices', r!.prices < 180, `última lectura buena hace ${Math.round(r!.prices)} min`);
       if (r!.backup !== null) add('backup', r!.backup < 27, `última hace ${Math.round(r!.backup)} h`);

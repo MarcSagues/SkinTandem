@@ -21,7 +21,7 @@ Ya estaba bien y no se toca: contenedores sin privilegios y con memoria limitada
 | R7 | P1 | Las ofertas sin respuesta no caducaban | Corregido (#93), 14 días |
 | R8 | P1 | Ranking de traders y buscador recorrían todos los inventarios | Corregido (#93) |
 | R9 | P1 | CSFloat rechaza al servidor: todos los precios son de Skinport | **Abierto**: necesita permiso del proveedor |
-| R10 | P1 | Textos legales y penalizaciones automáticas sin revisión profesional | **Abierto, Marc** |
+| R10 | P1 | Textos legales sin revisión profesional | **Abierto, Marc**. S26-K quita las penalizaciones automáticas (sin desplegar) |
 | R14 | P1 | Trampas para librarse de la penalización o retener skins | Corregido (#92) |
 | R15 | P1 | Hacen falta dos moderadores reales | Hecho (24-12): Marc y Forsa |
 | R16 | P1 | `www.skintandem.com` no responde | Corregido (24-12), redirige al dominio sin www |

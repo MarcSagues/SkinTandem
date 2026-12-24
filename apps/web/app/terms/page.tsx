@@ -22,7 +22,7 @@ export default async function Page(props:LegalProps){
   <li>“Seen by your browser” and other results marked “not verified” are reports by traders, not confirmations by Steam.</li></ul>
  <h2>Prices and order of listings</h2>
  <p>Prices are estimates based on the median asking price on Skinport, not on completed sales. They are not offers or valuations: wear, pattern or stickers can change the value. Other currencies use European Central Bank exchange rates.</p>
- <p>“Best deal” shows skins with a known price and the lowest requested margin first. When margins are equal, the higher price goes first. The Traders page is ordered by estimated total inventory value. Nobody pays to appear higher.</p>
+ <p>“Best deals” shows skins with a known price and the lowest requested margin first. When margins are equal, the higher price goes first. The Traders page is ordered by estimated total inventory value. Nobody pays to appear higher.</p>
  <h2>Canceling an agreement</h2>
  <ul><li>For <strong>15 minutes</strong> after both of you accept, either can change or cancel the agreement without consequences.</li>
   <li>Either of you can send the offer on Steam, and there are <strong>24 hours</strong> from acceptance to do it. It is up to whoever has opened it there or, if nobody has, whoever made the offer. If that time passes and there is no record of the offer, the other trader can cancel without consequences.</li>

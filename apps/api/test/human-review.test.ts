@@ -9,6 +9,8 @@ import { AccountService } from '../src/account.ts';
 import { TermsGuard } from '../src/auth.ts';
 import { purgeClosedCases, runMaintenance } from '../src/maintenance.ts';
 import { SessionService } from '../src/session.ts';
+import { Monitor } from '../src/monitor.ts';
+import { createMetrics } from '../src/observability.ts';
 import { TradeTokenCipher, seedDemoTradingSetup } from '../src/trading-setup.ts';
 import { TERMS_VERSION } from '../../../packages/contracts/src/index.ts';
 import { testConfig } from './db-target.ts';
@@ -131,5 +133,18 @@ test('remember me: thirty days only when chosen', async () => {
     await db.query("INSERT INTO users(id,steam_id,display_name,identity_verified) VALUES('real',$1,'Real',true)", [steamId64]);
     const days = async (remember?: boolean) => { const s = await sessions.issueSteam({ verification: 'VERIFIED', actor: 'real', steamId64, ...(remember === undefined ? {} : { remember }) }); return [s.remember, (Date.parse(s.expiresAt) - now.getTime()) / 86_400_000]; };
     assert.deepEqual([await days(), await days(false), await days(true)], [[false, 7], [false, 7], [true, 30]]);
+  } finally { await db.close(); }
+});
+
+test('a broken agreement nobody decides reaches the moderators as an alert, a day after they can decide', async () => {
+  const { db, m } = await setup(), id = await broken(db, m);
+  const waiting = async () => { const w = new Monitor(db, createMetrics(), { site: 'https://x.test' }); await w.round(); return w.checks().find(c => c.id === 'moderation')!.ok; };
+  const opened = (hours: number) => db.query("UPDATE agreement_cases SET created_at=now()-make_interval(hours=>$2::int) WHERE id=$1", [id, hours]);
+  try {
+    assert.equal(await waiting(), true, 'just opened');
+    await opened(47); assert.equal(await waiting(), true, 'the first day belongs to the trader');
+    await opened(49); assert.equal(await waiting(), false, 'and a day later somebody has to look');
+    await db.query("UPDATE agreement_cases SET statement='I was away',statement_at=now() WHERE id=$1", [id]); assert.equal(await waiting(), false, 'explaining late does not restart the wait');
+    await db.query("UPDATE agreement_cases SET status='DISMISSED',resolved_at=now(),resolved_by='mod',resolution_note='ok' WHERE id=$1", [id]); assert.equal(await waiting(), true);
   } finally { await db.close(); }
 });

@@ -17,7 +17,7 @@ export default function Spanish(){return <>
   <li>«Visto por tu navegador» y otros resultados marcados «sin verificar» son avisos de los traders, no confirmaciones de Steam.</li></ul>
  <h2>Precios y orden de los anuncios</h2>
  <p>Los precios son estimaciones basadas en la mediana de los precios anunciados en Skinport, no en ventas cerradas. No son ofertas ni tasaciones: el desgaste, el patrón o las pegatinas pueden cambiar el valor. Las demás monedas se calculan con el cambio del Banco Central Europeo.</p>
- <p>«Mejor oferta» enseña primero las skins con precio conocido y el menor margen pedido. A igualdad de margen, va antes la de mayor precio. La página Traders ordena por valor total estimado del inventario. Nadie paga por salir antes.</p>
+ <p>«Mejores ofertas» enseña primero las skins con precio conocido y el menor margen pedido. A igualdad de margen, va antes la de mayor precio. La página Traders ordena por valor total estimado del inventario. Nadie paga por salir antes.</p>
  <h2>Cancelar un acuerdo</h2>
  <ul><li>Durante los <strong>15 minutos</strong> siguientes a que aceptéis los dos, cualquiera puede cambiar o cancelar el acuerdo sin consecuencias.</li>
   <li>Cualquiera de los dos puede enviar la oferta en Steam, y hay <strong>24 horas</strong> desde la aceptación. Le toca a quien la haya abierto allí o, si no lo ha hecho nadie, a quien hizo la oferta. Si pasa ese tiempo y no consta el envío, la otra persona puede cancelar sin consecuencias.</li>

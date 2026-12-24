@@ -12,7 +12,7 @@ body>.main{flex:1 0 auto;width:100%}
 .landing-card{padding:24px;border-radius:12px;display:grid;gap:14px}.landing-card h2,.landing-card p{margin:0}.landing-card a:not(.btn){color:var(--text);text-decoration:underline;text-underline-offset:3px}
 .landing-trust{margin:0;padding-left:18px;display:grid;gap:6px;color:var(--muted);font-size:13px}
 .legal{max-width:820px;margin-inline:auto}.legal h1{font-size:30px}.legal h2{font-size:18px;margin:28px 0 8px}.legal p,.legal li{line-height:1.6;max-width:72ch}.legal a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}.legal ul{padding-left:20px;display:grid;gap:6px}
-.legal-table{overflow-x:auto}.legal table{border-collapse:collapse;width:100%;min-width:560px;font-size:14px}.legal th,.legal td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--hairline)}.legal th{color:var(--muted);font-weight:600}
+.legal p+p,.legal ul+p,.legal .legal-table{margin-top:12px}.legal-table+p{margin-top:12px}.legal-table{overflow-x:auto}.legal table{border-collapse:collapse;width:100%;min-width:560px;font-size:14px}.legal th,.legal td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--hairline)}.legal th{color:var(--muted);font-weight:600}
 @media(max-width:820px){.landing{grid-template-columns:1fr;align-items:start}.landing-card{order:-1}.landing-copy h1{font-size:28px}.landing-copy>p{font-size:16px}}
 /* One corner language: controls 8px, panels 10px (they mixed 2px and 10px). */
 .btn,.input,.select,select,textarea,.safety-notice,.restriction-banner,.notice-demo,.auth-account,.avatar{border-radius:8px}

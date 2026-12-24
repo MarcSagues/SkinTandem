@@ -15,13 +15,16 @@
 
 ## Muy recomendable
 
-- [ ] **[M]** Revisión legal de condiciones, privacidad y penalizaciones automáticas (restringen a personas sin que intervenga nadie), y edad mínima.
+- [ ] **[C]** Desplegar S26-K (migración 034): ninguna sanción sin moderador, 18+ y condiciones aceptadas, Traders voluntario y casos cerrados borrados a los 90 días. Espera el permiso de Marc.
+- [ ] **[M]** Que un abogado lea las condiciones y la privacidad de S26-K.
+- [ ] **[M]** Contratos de encargado de tratamiento con Hetzner, Cloudflare y el proveedor del correo, y un acuerdo de confidencialidad con quien modere.
+- [ ] **[M]** Revisar los acuerdos rotos en Moderación › Agreements: el trader tiene 24 h para explicarse y a los 30 días se cierran solos.
 - [ ] **[M]** Contestar a CSFloat o decidir seguir solo con Skinport, y confirmar que sus condiciones permiten enseñar los precios.
 - [x] `www.skintandem.com` redirige.
 - [ ] **[M]** Mapas de calor: crear el proyecto en clarity.microsoft.com y pasar su identificador (no es secreto). Va en `NEXT_PUBLIC_CLARITY_ID` y hay que reconstruir `web`.
 - [x] Tope de 5 ofertas sin responder por destinatario (S26-G).
 - [x] DMARC en `_dmarc.skintandem.com` (`p=quarantine`, 24-12).
-- [ ] **[M]** Extensión 0.5.0 aprobada en la tienda de Chrome.
+- [ ] **[M]** Extensión 0.6.0 enviada a la tienda de Chrome (la 0.5.0 leía Steam en segundo plano).
 - [ ] **[C]** Dar de alta `sitemap.xml` en Google Search Console (**[M]** inicia sesión).
 
 ## El día antes

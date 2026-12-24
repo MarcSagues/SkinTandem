@@ -36,7 +36,7 @@ Aggregated gauges, computed from the database on each scrape (counts only, no id
 
 - `skintandem_trades{status,steam_verification}`: `REPORTED` means a user typed an offer ID, never evidence.
 - `skintandem_active_listings`, `skintandem_active_sessions`
-- `skintandem_moderation_open{kind}`, `skintandem_moderation_oldest_open_seconds{kind}` (reports, disputes, appeals)
+- `skintandem_moderation_open{kind}`, `skintandem_moderation_oldest_open_seconds{kind}` (reports, disputes, appeals, agreements: broken agreements waiting for a decision)
 - `skintandem_active_sanctions{kind}`
 
 Scrape every 30–60 s. With several API instances, counters are per instance (sum them) and the database gauges repeat (use `max`). Alert rules: `infra/monitoring/alerts.yml`.

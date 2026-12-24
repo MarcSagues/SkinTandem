@@ -88,9 +88,9 @@ export class TradingSetupService {
   }
 
   /**
-   * What the trade room shows for the Steam step. Only the sender (initiator) of an agreed trade receives
-   * the recipient's link, and only when it is bound to the recipient's verified SteamID. Demo links never
-   * leave the server. The recipient is told who will send the offer.
+   * What the trade room shows for the Steam step. S26-I (Marc): either of the two can send the agreed offer, so each one gets the
+   * other's link, only while the agreement lasts and only when it is bound to that trader's verified SteamID. Demo links never
+   * leave the server.
    */
   private prefill(tradeId: string, senderId: string) { return handoffPrefill(this.db, tradeId, senderId); }
 
@@ -100,14 +100,14 @@ export class TradingSetupService {
     if(t.closure_requested_by)return {role:null,available:false,reason:'CLOSURE_PENDING' as const};
     if(t.status==='PENDING_ON_STEAM')return {role:null,available:false,reason:'OFFER_REPORTED' as const};
     if (!HANDOFF_STATUSES.includes(t.status)) return { role: null, available: false, reason: 'NOT_AGREED' as const };
-    if (actor !== t.initiator_id) return { role: 'RECIPIENT' as const, available: false, reason: 'OTHER_SENDS' as const };
-    const [s] = await this.db.query<SetupRow>('SELECT * FROM steam_trading_setup WHERE user_id=$1', [t.recipient_id]);
+    const other = actor === t.initiator_id ? t.recipient_id : t.initiator_id;
+    const [s] = await this.db.query<SetupRow>('SELECT * FROM steam_trading_setup WHERE user_id=$1', [other]);
     if (!s) return { role: 'SENDER' as const, available: false, reason: 'RECIPIENT_NOT_CONFIGURED' as const };
     if (!s.bound_steam_id) return { role: 'SENDER' as const, available: false, reason: 'RECIPIENT_NOT_VERIFIED' as const };
     // Re-validate on the way out: the stored link must still decrypt and match the verified recipient.
     try {
-      const url = parseTradeUrl(`https://steamcommunity.com/tradeoffer/new/?partner=${s.partner_account_id}&token=${this.cipher.decrypt(t.recipient_id, s.token_ciphertext)}`, s.bound_steam_id).url;
-      return { role: 'SENDER' as const, available: true, url, recipientSteamId64: s.bound_steam_id, prefill: await this.prefill(tradeId, t.initiator_id) };
+      const url = parseTradeUrl(`https://steamcommunity.com/tradeoffer/new/?partner=${s.partner_account_id}&token=${this.cipher.decrypt(other, s.token_ciphertext)}`, s.bound_steam_id).url;
+      return { role: 'SENDER' as const, available: true, url, recipientSteamId64: s.bound_steam_id, prefill: await this.prefill(tradeId, actor) };
     } catch {
       return { role: 'SENDER' as const, available: false, reason: 'RECIPIENT_LINK_INVALID' as const };
     }
@@ -116,7 +116,7 @@ export class TradingSetupService {
 
 /**
  * S15-B (ADR-014 phase 1): what the optional browser extension needs to pre-select the agreed items in Steam's trade
- * window. Only the sender of an agreed trade receives it, alongside the link. Items come from the accepted revision
+ * window. The two traders of an agreed trade receive it, alongside the link, each from their own side. Items come from the accepted revision
  * (frozen), and every one must still be a Steam item owned by the same player; otherwise there is no prefill and the
  * sender adds the items by hand, exactly as without the extension.
  */

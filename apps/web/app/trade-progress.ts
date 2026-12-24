@@ -7,7 +7,7 @@ import type {TradeStatus} from './api-types';
 export type SteamSighting={observerId:string;offerId:string;state:string;seenAt:string};
 export type StepState='done'|'current'|'todo'|'failed';
 export type Step={id:'offer'|'agreed'|'sent'|'result'|'done';label:string;state:StepState;detail:string;/** The list has room for less. */short?:string};
-export type ProgressInput={status:TradeStatus;initiatorId:string;recipientId:string;proposerId:string;steamOfferId?:string|null;steamVerification?:string|null;protectedUntil?:string|null;closureRequested?:boolean;acceptedBoth?:boolean;/** S16-D: who says the exchange is done (button, or their browser saw it accepted). */saidDone?:string[];sightings:SteamSighting[];events?:{kind:string;actor_id:string|null;created_at:string}[]};
+export type ProgressInput={status:TradeStatus;initiatorId:string;/** S26-I: who took the job of sending it on Steam; null while either can. */senderId?:string|null;recipientId:string;proposerId:string;steamOfferId?:string|null;steamVerification?:string|null;protectedUntil?:string|null;closureRequested?:boolean;acceptedBoth?:boolean;/** S16-D: who says the exchange is done (button, or their browser saw it accepted). */saidDone?:string[];sightings:SteamSighting[];events?:{kind:string;actor_id:string|null;created_at:string}[]};
 
 const SEEN:Record<string,string>={ACTIVE:tr('waiting for a reply'),NEEDS_CONFIRMATION:tr('waiting for mobile confirmation'),ACCEPTED:tr('accepted'),DECLINED:tr('declined'),CANCELED:tr('canceled'),COUNTERED:tr('countered'),IN_ESCROW:tr('on hold by Steam'),EXPIRED:tr('expired'),INVALID:tr('no longer valid (items changed)')};
 const FAILED=new Set(['DECLINED','CANCELED','EXPIRED','INVALID','COUNTERED']);
@@ -23,7 +23,7 @@ export const seenText=(s:SteamSighting,name:(id:string)=>string,actor:string)=>t
 
 export function tradeProgress(t:ProgressInput,actor:string,name:(id:string)=>string):{steps:Step[];next:string}{
  const you=(id:string)=>id===actor?tr('you'):name(id);
- const sender=t.initiatorId,receiver=t.recipientId,other=actor===sender?receiver:sender;
+ const sender=t.senderId??t.initiatorId,receiver=sender===t.initiatorId?t.recipientId:t.initiatorId,other=actor===sender?receiver:sender;
  const ev=(k:string)=>t.events?.filter(e=>e.kind===k).at(-1);
  const sight=latestSighting(t.sightings),verified=t.steamVerification==='VERIFIED';
  // S16-C: both traders' browsers saw the same offer accepted → the trade was closed as completed (still unverified).
@@ -38,17 +38,17 @@ export function tradeProgress(t:ProgressInput,actor:string,name:(id:string)=>str
  // 1. Offer
  const sentEv=ev('OFFER_SENT');
  if(CLOSED_EARLY.has(t.status))steps.push({id:'offer',label:tr('Offer'),state:'failed',detail:t.status==='DECLINED'?tr('Declined in SkinTandem'):t.status==='WITHDRAWN'?tr('Withdrawn in SkinTandem'):t.status==='EXPIRED'?tr('Expired'):tr('Closed: an item went to another agreement')});
- else steps.push({id:'offer',label:tr('Offer'),state:open?'current':'done',detail:open?(t.proposerId===actor?tr('Waiting for {0} to accept, counter or decline',name(other)):tr('Your turn: accept, counter or decline')):tr('Sent by {0}{1}',you(sender),at(sentEv?.created_at))});
+ else steps.push({id:'offer',label:tr('Offer'),state:open?'current':'done',detail:open?(t.proposerId===actor?tr('Waiting for {0} to accept, counter or decline',name(other)):tr('Your turn: accept, counter or decline')):tr('Sent by {0}{1}',you(t.initiatorId),at(sentEv?.created_at))});
  // 2. Agreed
  steps.push({id:'agreed',label:tr('Agreed'),state:agreed?'done':'todo',detail:agreed?tr('Both accepted the same items{0}',at(ev('AGREEMENT_REACHED')?.created_at)):tr('Both players accept the same revision')});
  // 3. Sent on Steam
  const reported=ev('STEAM_OFFER_REPORTED');
  let sent:Step;
- if(!agreed)sent={id:'sent',label:tr('Sent on Steam'),state:'todo',detail:tr('{0} the offer on Steam',sender===actor?tr('You send'):name(sender)+tr(' sends'))};
+ if(!agreed)sent={id:'sent',label:tr('Sent on Steam'),state:'todo',detail:tr('Either of you sends it on Steam')};
  else if(both||waiting&&!onSteam)sent={id:'sent',label:tr('Sent on Steam'),state:'done',detail:t.steamOfferId?tr('Offer {0} · reported by {1}{2}',t.steamOfferId,you(reported?.actor_id??sender),at(reported?.created_at)):tr('Sent on Steam')};
  else if(onSteam)sent={id:'sent',label:tr('Sent on Steam'),state:'done',detail:t.steamOfferId?tr('Offer {0} · reported by {1}{2}',t.steamOfferId,you(reported?.actor_id??sender),at(reported?.created_at)):sight?tr('Seen on Steam by {0}',browserOf(sight,name,actor)):tr('Sent on Steam')};
  else if(t.status==='CLOSED_UNVERIFIED')sent={id:'sent',label:tr('Sent on Steam'),state:'todo',detail:tr('Not reported')};
- else sent={id:'sent',label:tr('Sent on Steam'),state:'current',detail:sender===actor?tr('Your turn: send the offer on Steam'):tr('Waiting for {0} to send it on Steam',name(sender))};
+ else sent={id:'sent',label:tr('Sent on Steam'),state:'current',detail:sender===actor?tr('Your turn: send the offer on Steam'):t.senderId?tr('Waiting for {0} to send it on Steam',name(sender)):tr('Either of you sends it on Steam')};
  steps.push(sent);
  // 4. Steam result
  let result:Step;

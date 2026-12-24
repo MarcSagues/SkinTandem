@@ -68,7 +68,7 @@ test('HTTP vertical slice: two users, category matching, stale revisions, reserv
   const forBob=await alerts('bob'),forAlice=await alerts('alice');
   assert(forBob.includes('Alice sent you an offer')&&!forAlice.includes('Alice sent you an offer'));
   assert(forAlice.includes('Bob changed the offer. Review it.')&&!forBob.includes('Bob changed the offer. Review it.'));
-  assert(forBob.includes('Alice accepted. Now they send you the offer on Steam.')||forBob.includes('Alice accepted. Your turn: send the offer on Steam.'));
+  assert(forBob.includes('Alice accepted. Either of you can now send the offer on Steam.')||forBob.includes('Alice accepted. Your turn: send the offer on Steam.'));
   assert.equal([...forBob,...forAlice].filter(m=>/says the offer is on Steam|added the Steam offer number/.test(m)).length,1);
   assert.equal((await req('/trades/'+id+'/revisions','bob','POST',{expectedVersion:4,offeredAssetIds:['a-knife'],requestedAssetIds:['b-gloves']})).status,409);
  }finally{await close()}

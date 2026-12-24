@@ -13,10 +13,12 @@ test('negotiation: whose turn it is', () => {
  assert.equal(tradeProgress({...base,status:'DECLINED'},'bob',name).steps[0]!.state,'failed');
 });
 
-test('agreed: the sender must send it on Steam', () => {
+test('agreed: either of the two sends it on Steam, until one takes it', () => {
  const t={...base,status:'AGREED' as const};
  assert.equal(tradeProgress(t,'alice',name).next,'Your turn: send the offer on Steam');
- assert.equal(tradeProgress(t,'bob',name).next,'Waiting for Alice to send it on Steam');
+ assert.equal(tradeProgress(t,'bob',name).next,'Either of you sends it on Steam');
+ assert.equal(tradeProgress({...t,senderId:'alice'},'bob',name).next,'Waiting for Alice to send it on Steam');
+ assert.equal(tradeProgress({...t,senderId:'bob'},'bob',name).next,'Your turn: send the offer on Steam');
  assert.deepEqual(states(t,'bob'),['done','done','current','todo','todo']);
 });
 

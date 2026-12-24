@@ -13,6 +13,7 @@ const EVENTS:Record<string,Says>={
  WITHDRAWN_WEB:by('You withdrew the offer','{0} withdrew the offer'),
  OFFER_SUPERSEDED:all('Closed: an item went to another agreement'),
  STEAM_OFFER_REPORTED:by('You added the Steam offer number','{0} added the Steam offer number'),
+ SENDER_CHANGED:by('You opened the offer on Steam to send it','{0} opened the offer on Steam to send it'),
  STEAM_SEEN_ACTIVE:all('Offer sent on Steam'),
  STEAM_SEEN_NEEDS_CONFIRMATION:all('Waiting for confirmation in the Steam app'),
  STEAM_SEEN_ACCEPTED:all('Offer accepted on Steam'),

@@ -1,12 +1,12 @@
 'use client';
 // S25-A (ADR-017): canceling after the agreement. Says what it costs before doing it, and what to do first when Steam has an offer.
 import {tr,intl} from '../i18n';
-import {cancelCost} from '../handed-phase';
+import {cancelCost,senderOf} from '../handed-phase';
 import type {TradeDetail} from '../api-types';
 import {LocalModal} from './Market';
 
 export default function CancelTrade({trade,actor,name,busy,onSteam,checking,onClose,onCancel}:{trade:TradeDetail;actor:string;name:string;busy:boolean;/** An offer is waiting on Steam. */onSteam:boolean;/** Someone says it is done: both inventories are being checked until then. */checking:Date|null;onClose:()=>void;onCancel:()=>void}){
- const sender=trade.initiatorId===actor,cost=cancelCost(trade,actor);
+ const sender=senderOf(trade)===actor,cost=cancelCost(trade,actor);
  if(onSteam)return <LocalModal title={tr('Cancel the trade')} onClose={onClose} footer={<button className="btn" onClick={onClose}>{tr('Close')}</button>}>
   <div className="cancel-trade"><p>{sender?tr('The offer is already on Steam. Cancel it there first; then you can cancel here.'):tr('The offer is already on Steam. Decline it there first; then you can cancel here.')}</p>
    <a className="btn primary" href={'https://steamcommunity.com/my/tradeoffers/'+(sender?'sent/':'')} target="_blank" rel="noopener noreferrer">{tr('See my offers on Steam')}</a>

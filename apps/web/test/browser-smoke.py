@@ -260,7 +260,7 @@ with sync_playwright() as p:
     nav.get_by_role("button",name="Trades").click()
     page.get_by_role("tab",name="On Steam").click()
     page.locator(".trade-list-row").filter(has_text="Alice").click()
-    expect(page.get_by_role("heading",name="Alice sends you the offer on Steam")).to_be_visible()
+    expect(page.get_by_role("heading",name="Send it yourself or wait for Alice")).to_be_visible()
     # Verify mobile first viewport + no horizontal overflow.
     mobile=browser.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=2)
     mobile.add_init_script(SEEN)

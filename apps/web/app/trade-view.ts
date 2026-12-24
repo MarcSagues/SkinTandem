@@ -51,7 +51,7 @@ export function tradeActions(t:TradeDetail,actor:string){
  const waiting=open&&t.revision.proposerId===actor;
  const participant=t.initiatorId===actor||t.recipientId===actor;
  const canClose=participant&&['AGREED','PENDING_ON_STEAM'].includes(t.status)&&t.steamVerification!=='VERIFIED';
- return {waiting,accept:open&&!waiting,counter:open&&!waiting,decline:open&&!waiting,edit:waiting,withdraw:waiting,reopen:t.status==='AGREED'&&!t.closureRequest,report:t.status==='AGREED'&&t.initiatorId===actor&&!t.closureRequest,
+ return {waiting,accept:open&&!waiting,counter:open&&!waiting,decline:open&&!waiting,edit:waiting,withdraw:waiting,reopen:t.status==='AGREED'&&!t.closureRequest,report:t.status==='AGREED'&&participant&&!t.closureRequest,
   canRequestClosure:canClose&&!t.closureRequest,canWithdrawClosure:canClose&&t.closureRequest?.requestedBy===actor,canConfirmClosure:canClose&&!!t.closureRequest&&!!t.closureCanFinishNow};
 
 }

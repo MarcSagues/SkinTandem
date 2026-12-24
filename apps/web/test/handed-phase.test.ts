@@ -23,9 +23,20 @@ test('confirming counts only for the revision agreed now; completed is not "clos
  assert.deepEqual(both({status:'CLOSED_UNVERIFIED',events:[ev('EXCHANGE_COMPLETED',null)]}),['done','done']);
  assert.deepEqual(both({status:'CLOSED_UNVERIFIED'}),['other','other']);
 });
-test('the Steam window opens from one place only, in the send step',()=>{
+test('the Steam window opens from one place only, for either of the two while nobody has sent it',()=>{
  const src=readFileSync(new URL('../app/components/HandedPanel.tsx',import.meta.url),'utf8');
- assert.match(src,/phase==='send'\?send:/);assert.equal(src.match(/[?{]send[:}]/g)?.length,1);
+ assert.match(src,/phase==='send'\|\|phase==='wait-send'&&!taken\?send:/);assert.match(src,/phase==='wait-send'&&taken&&!report&&send\}/);assert.equal(src.match(/[?{&]send[:}]/g)?.length,2);
+});
+
+test('S26-I: whoever takes it is the one who sends; the blame follows the same rules as the API',()=>{
+ const t0=Date.parse('2026-12-24T10:00:00Z'),h=3_600_000,at=(n:number)=>new Date(t0+n*h).toISOString();
+ const agreed={...base,events:[{id:'a',status:'AGREED',kind:'AGREEMENT_REACHED',actor_id:'bob',created_at:at(0),payload:{revision:2}}]} as unknown as TradeDetail,took=(n:number)=>({...agreed,senderId:'bob',senderAt:at(n)}) as TradeDetail;
+ assert.deepEqual([handedPhase(agreed,'alice'),handedPhase(agreed,'bob')],['send','wait-send']);
+ assert.deepEqual([handedPhase(took(1),'alice'),handedPhase(took(1),'bob')],['wait-send','send']);
+ assert.deepEqual([cancelCost(took(1),'alice',t0+2*h),cancelCost(took(1),'alice',t0+25*h),cancelCost(took(1),'bob',t0+25*h)],['penalty','not-sent','penalty']);
+ assert.deepEqual([cancelCost(took(25),'bob',t0+26*h),cancelCost(took(25),'alice',t0+26*h)],['not-sent','penalty'],'helping once the day is over does not move the blame');
+ const canceled={...took(1),steamObservations:[{observerId:'alice',offerId:'5550001',state:'CANCELED',seenAt:at(.5)}]} as unknown as TradeDetail;
+ assert.deepEqual([cancelCost(canceled,'alice',t0+2*h),cancelCost(canceled,'bob',t0+2*h)],['penalty','failed']);
 });
 
 test('S25-C: reopening, claims and typed offer numbers follow the same rules as the API',()=>{

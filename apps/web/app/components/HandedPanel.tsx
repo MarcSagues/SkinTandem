@@ -12,12 +12,12 @@ import {tradeProgress,type ProgressInput} from '../trade-progress';
 import TradeProgress from './TradeProgress';
 
 export default function HandedPanel({trade,actor,name,nameOf,busy,onConfirm,onCancel,send,items,report,details}:{onCancel:()=>Promise<void>;trade:TradeDetail;actor:string;name:string;nameOf:(id:string)=>string;busy:boolean;onConfirm:()=>void;/** Opens the Steam window; only shown while there is something to send. */send:ReactNode;items:ReactNode;/** Offer number just brought back from Steam. */report:ReactNode;details:ReactNode}){
- const input:ProgressInput={status:trade.status,initiatorId:trade.initiatorId,recipientId:trade.recipientId,proposerId:trade.revision.proposerId,steamOfferId:trade.steamOfferId,steamVerification:trade.steamVerification,protectedUntil:trade.protectedUntil,closureRequested:!!trade.closureRequest,sightings:trade.steamObservations??[],saidDone:confirmedBy(trade),events:trade.events};
+ const input:ProgressInput={status:trade.status,initiatorId:trade.initiatorId,senderId:trade.senderId,recipientId:trade.recipientId,proposerId:trade.revision.proposerId,steamOfferId:trade.steamOfferId,steamVerification:trade.steamVerification,protectedUntil:trade.protectedUntil,closureRequested:!!trade.closureRequest,sightings:trade.steamObservations??[],saidDone:confirmedBy(trade),events:trade.events};
  const {steps,next}=tradeProgress(input,actor,nameOf),phase=handedPhase(trade,actor);
- const [canceling,setCanceling]=useState(false),deadline=sendDeadline(trade),late=!!deadline&&deadline.getTime()<Date.now(),until=deadline?.toLocaleString(intl,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})??'',canceled=canceledEvent(trade);
+ const [canceling,setCanceling]=useState(false),deadline=sendDeadline(trade),late=!!deadline&&deadline.getTime()<Date.now(),until=deadline?.toLocaleString(intl,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})??'',canceled=canceledEvent(trade),taken=!!trade.senderId;
  const TEXT:Record<Phase,[string,string]>={
-  send:[tr('Send the offer on Steam'),late?tr('The time to send it has passed. Send it now or {0} can cancel.',name):until?tr('You have until {0}.',until):''],
-  'wait-send':[tr('{0} sends you the offer on Steam',name),late?tr('{0} has not sent it in time. You can keep waiting or cancel without penalty.',name):(until?tr('They have until {0}.',until)+' ':'')+tr('Accept it there only if it has exactly these skins.')],
+  send:[tr('Send the offer on Steam'),late?tr('The time to send it has passed. Send it now or {0} can cancel.',name):(until?tr('You have until {0}.',until):'')+(taken?'':' '+tr('{0} can send it too: whoever gets there first.',name))],
+  'wait-send':[taken?tr('{0} is sending you the offer',name):tr('Send it yourself or wait for {0}',name),late?tr('{0} has not sent it in time. You can keep waiting or cancel without penalty.',name):(until?tr('They have until {0}.',until)+' ':'')+(taken?tr('Accept it there only if it has exactly these skins.'):tr('Whoever gets there first. If you open it, it is up to you to send it.'))],
   canceled:[tr('Trade canceled'),canceled?eventText(canceled,actor,nameOf)+'. '+tr('The skins of both of you are free again.'):''],
   mobile:[tr('Confirm the offer in the Steam app'),tr('Until you confirm it, {0} does not receive it.',name)],
   'their-turn':[tr('Waiting for {0} to accept',name),tr('The offer is on Steam. When it is accepted, this finishes by itself.')],
@@ -31,7 +31,8 @@ export default function HandedPanel({trade,actor,name,nameOf,busy,onConfirm,onCa
  return <section className={'panel steam-panel handed '+phase}>
   <TradeProgress actor={actor} name={nameOf} input={input} compact/>
   <div className="handed-now" aria-live="polite"><h2>{title}</h2>{text&&<p>{text}</p>}
-   {report??(phase==='send'?send:phase==='your-turn'||phase==='wait-send'?<a className={'btn '+(phase==='your-turn'?'primary':'outline')} href="https://steamcommunity.com/my/tradeoffers/" target="_blank" rel="noopener noreferrer">{tr('See my offers on Steam')}</a>:phase==='confirm'?<button type="button" className="btn primary" disabled={busy} onClick={onConfirm}>{tr('I have my skins')}</button>:null)}
+   {report??(phase==='send'||phase==='wait-send'&&!taken?send:phase==='your-turn'||phase==='wait-send'?<a className="btn primary" href="https://steamcommunity.com/my/tradeoffers/" target="_blank" rel="noopener noreferrer">{tr('See my offers on Steam')}</a>:phase==='confirm'?<button type="button" className="btn primary" disabled={busy} onClick={onConfirm}>{tr('I have my skins')}</button>:null)}
+   {phase==='wait-send'&&taken&&!report&&send}
    {(atSteam||phase==='wait-send')&&!report&&<button type="button" className="textbtn" disabled={busy} onClick={onConfirm}>{tr('I already have my skins')}</button>}
    {(atSteam||phase==='send'||phase==='wait-send'||(['confirm','checking'].includes(phase)&&!accepted))&&<button type="button" className="textbtn handed-cancel" disabled={busy} onClick={()=>setCanceling(true)}>{tr('Cancel trade')}</button>}
    {canceling&&<CancelTrade trade={trade} actor={actor} name={name} busy={busy} onSteam={onSteam} checking={claimWait(trade)} onClose={()=>setCanceling(false)} onCancel={()=>void onCancel().then(()=>setCanceling(false))}/>}

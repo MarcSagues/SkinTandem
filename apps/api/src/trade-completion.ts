@@ -113,18 +113,19 @@ export class TradeCompletion {
     return { revoked: true };
   }
   /**
+   * S26-I: once the job of sending it changed hands, the offer can be on either page, so the extension looks at both.
    * Agreed trades whose Steam offer this person's browser has not seen accepted yet, how soon to look again, and the
    * trades completed in the last day (so the extension can say it even with no SkinTandem page open).
    */
   async watch(actor: string) {
     const code = "'ST-'||left(upper(regexp_replace(t.id,'[^A-Za-z0-9]','','g'))||'00000000',8)";
-    const rows = await this.db.query<{ code: string; sent: boolean; seen: boolean; age: number }>(`SELECT ${code} AS code,t.initiator_id=$1 AS sent,extract(epoch FROM now()-t.updated_at)::int AS age,
+    const rows = await this.db.query<{ code: string; sent: boolean; either: boolean; seen: boolean; age: number }>(`SELECT ${code} AS code,COALESCE(t.steam_sender_id,t.initiator_id)=$1 AS sent,EXISTS(SELECT 1 FROM trade_events e WHERE e.trade_id=t.id AND e.kind='SENDER_CHANGED') AS either,extract(epoch FROM now()-t.updated_at)::int AS age,
         EXISTS(SELECT 1 FROM steam_offer_observations o WHERE o.trade_id=t.id AND o.observer_id=$1 AND o.state='ACCEPTED') AS seen
       FROM trades t WHERE (t.initiator_id=$1 OR t.recipient_id=$1) AND t.status IN ('AGREED','PENDING_ON_STEAM') AND t.updated_at>now()-interval '15 days' ORDER BY t.updated_at DESC LIMIT 20`, [actor]);
     const completed = await this.db.query<{ id: string; code: string; at: Date | string }>(`SELECT t.id,${code} AS code,max(e.created_at) AS at FROM trades t JOIN trade_events e ON e.trade_id=t.id AND e.kind IN ('STEAM_ACCEPTED_BY_BOTH','EXCHANGE_COMPLETED')
       WHERE (t.initiator_id=$1 OR t.recipient_id=$1) AND e.created_at>now()-interval '1 day' GROUP BY t.id ORDER BY max(e.created_at) DESC LIMIT 20`, [actor]);
     const youngest = Math.min(...rows.map(r => Number(r.age)));
-    return { items: rows.filter(r => !r.seen).map(r => ({ code: r.code, side: r.sent ? 'sent' : 'received' })), completed: completed.map(c => ({ id: c.id, code: c.code, at: new Date(c.at).toISOString() })), nextMinutes: !rows.length ? 15 : youngest < 3600 ? 2 : youngest < 86_400 ? 10 : 30 };
+    return { items: rows.filter(r => !r.seen).flatMap(r => (r.either ? ['sent', 'received'] : [r.sent ? 'sent' : 'received']).map(side => ({ code: r.code, side }))), completed: completed.map(c => ({ id: c.id, code: c.code, at: new Date(c.at).toISOString() })), nextMinutes: !rows.length ? 15 : youngest < 3600 ? 2 : youngest < 86_400 ? 10 : 30 };
   }
 }
 

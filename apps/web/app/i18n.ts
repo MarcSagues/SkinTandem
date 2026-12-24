@@ -33,6 +33,8 @@ export const tr=(text:string,...values:unknown[])=>translate(locale,text,...valu
 const PATTERNS:[RegExp,string][]=[
  [/^(.+) sent you an offer$/,'{0} sent you an offer'],
  [/^(.+) accepted\. Your turn: send the offer on Steam\.$/,'{0} accepted. Your turn: send the offer on Steam.'],
+ [/^(.+) accepted\. Either of you can now send the offer on Steam\.$/,'{0} accepted. Either of you can now send the offer on Steam.'],
+ [/^(.+) is sending the offer on Steam\. You only have to accept it there\.$/,'{0} is sending the offer on Steam. You only have to accept it there.'],
  [/^(.+) accepted\. Now they send you the offer on Steam\.$/,'{0} accepted. Now they send you the offer on Steam.'],
  [/^(.+) changed the offer\. Review it\.$/,'{0} changed the offer. Review it.'],
  [/^(.+) declined the offer$/,'{0} declined the offer'],

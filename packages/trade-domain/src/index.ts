@@ -33,7 +33,12 @@ export type Trade = {
   lastSteamObservationAt?: string | null;
   steamOutcome?: SteamOutcome;
   closureRequest?: ClosureRequest | null;
+  /** S26-I: who took the job of sending the offer on Steam, and since when. Null: nobody yet. */
+  senderId?: string | null;
+  senderAt?: string | null;
 };
+/** Whoever has to send it: the one who took it or, until then, who made the offer. */
+export const steamSender = (trade: Pick<Trade, 'initiatorId' | 'senderId'>): string => trade.senderId ?? trade.initiatorId;
 
 export class DomainError extends Error {
   readonly code: string;
@@ -132,7 +137,7 @@ export function reviseTrade(trade: Trade, actorId: string, expectedVersion: numb
   if(trade.closureRequest)throw new DomainError('CLOSURE_PENDING','Withdraw the closure request before reopening.',409);
   validateAssets(offeredAssetIds, requestedAssetIds);
   return next(trade, {
-    status: 'COUNTERED', acceptedRevision: null,
+    status: 'COUNTERED', acceptedRevision: null, senderId: null, senderAt: null,
     revision: { number: trade.revision.number + 1, proposerId: actorId, offeredAssetIds, requestedAssetIds },
   });
 }
@@ -162,15 +167,23 @@ export function withdrawTrade(trade: Trade, actorId: string, expectedVersion: nu
 }
 
 /** A user submits a reported offer identifier, not evidence that Steam received or accepted it.
- * The original initiator is the designated Steam sender in this MVP.
+ * S26-I: either participant can have sent it; reporting it says who did.
  */
 export function linkSteamOffer(trade: Trade, actorId: string, expectedVersion: number, offerId: string): Trade {
   assertAction(trade, actorId, expectedVersion, ['AGREED']);
   if(trade.closureRequest)throw new DomainError('CLOSURE_PENDING','Withdraw the closure request before reporting an offer.',409);
-  if (actorId !== trade.initiatorId) throw new DomainError('ONLY_STEAM_SENDER', 'Only the designated Steam sender can link an offer.', 403);
   if (trade.acceptedRevision !== trade.revision.number) throw new DomainError('AGREEMENT_REQUIRED', 'The current revision must be agreed.', 409);
   if (!isOfferId(offerId)) throw new DomainError('INVALID_STEAM_OFFER_ID', 'Steam offer ID must be a positive uint64 decimal string.');
-  return next(trade, { status: 'PENDING_ON_STEAM', steamOfferId: offerId, steamVerification: 'REPORTED' });
+  return next(trade, { status: 'PENDING_ON_STEAM', steamOfferId: offerId, steamVerification: 'REPORTED', ...(steamSender(trade) === actorId ? {} : { senderId: actorId, senderAt: null }) });
+}
+
+/** S26-I: either of the two takes the job of sending the agreed offer. The first to open it on Steam, or the other one later. */
+export function takeSending(trade: Trade, actorId: string, now: string): Trade {
+  assertAction(trade, actorId, trade.version, ['AGREED']);
+  if (trade.closureRequest) throw new DomainError('CLOSURE_PENDING', 'Withdraw the closure request before sending the offer.', 409);
+  if (trade.acceptedRevision !== trade.revision.number) throw new DomainError('AGREEMENT_REQUIRED', 'The current revision must be agreed.', 409);
+  if (trade.senderId === actorId) return trade;
+  return next(trade, { senderId: actorId, senderAt: now });
 }
 
 /** Internal action: another agreement reserved an asset in this open revision. */

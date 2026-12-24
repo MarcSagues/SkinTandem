@@ -5,7 +5,7 @@ export default function Spanish(){return <>
  <ol className="steps"><li><strong>Entra con Steam y añade tu Trade URL.</strong> Tu inventario tiene que estar en público en Steam: así llegan aquí tus skins.</li>
   <li><strong>Publica tus skins o busca una.</strong> Cada anuncio enseña un precio estimado, el desgaste, el patrón y qué acepta su dueño.</li>
   <li><strong>Haz una oferta.</strong> Elige tus skins y las suyas. Contraofertad y hablad por el chat hasta aceptar los dos lo mismo.</li>
-  <li><strong>Intercambiad en Steam.</strong> Quien empezó la oferta tiene 24 horas para enviarla en Steam. La otra persona revisa allí los objetos y acepta.</li></ol>
+  <li><strong>Intercambiad en Steam.</strong> Cualquiera de los dos envía la oferta en Steam, el primero que llegue. La otra persona revisa allí los objetos y acepta. El plazo es de 24 horas.</li></ol>
  <h2 id="safety">Para ir seguro</h2>
  <ul><li><strong>Solo cuenta lo que enseña Steam.</strong> Antes de aceptar allí, mira quién es y repasa los objetos uno por uno.</li>
   <li><strong>Nunca te pedimos la contraseña de Steam, los códigos de Steam Guard ni la clave API.</strong> Nadie de SkinTandem te va a escribir por Steam o Discord para «verificar» tus skins. Quien lo haga, es un estafador.</li>

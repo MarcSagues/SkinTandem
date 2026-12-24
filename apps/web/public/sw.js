@@ -7,6 +7,7 @@ const T = {
   OFFER: ['Tienes una oferta nueva', 'You have a new offer'],
   REVISION_SENT: ['Han cambiado la oferta. Revísala.', 'The offer changed. Review it.'],
   AGREEMENT_REACHED: ['¡Trato aceptado! Mira el siguiente paso.', 'Trade accepted! See the next step.'],
+  SENDER_CHANGED: ['Te mandan la oferta en Steam: solo tienes que aceptarla', 'They are sending you the offer on Steam: just accept it'],
   SEND_REMINDER_12: ['Te quedan menos de 12 horas para enviar la oferta en Steam', 'Less than 12 hours left to send the offer on Steam'],
   SEND_REMINDER_3: ['Te quedan menos de 3 horas para enviar la oferta en Steam', 'Less than 3 hours left to send the offer on Steam'],
   SEND_OVERDUE: ['Ha pasado el plazo para enviar la oferta en Steam', 'The time to send the offer on Steam has passed'],

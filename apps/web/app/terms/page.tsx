@@ -19,7 +19,7 @@ export default async function Page(props:LegalProps){
  <h2>Not allowed</h2>
  <p>Scams or attempts to move a trade to another recipient, phishing links, impersonation, harassment, spam, false reports, automated scraping, attacks on the service, and trading stolen items or items you do not control.</p>
  <h2>Keeping an agreement</h2>
- <p>Once both accept, the sender has 24 hours to send the offer on Steam. An agreement can be changed only in the first 15 minutes. Canceling later than that, saying the exchange is done when it is not, asking to close it before those 24 hours are up, or not sending the offer in time when the other trader cancels for that reason, counts as breaking the agreement: the first time in 90 days is a warning, then 2, 7 and 30 days without trading. This is applied automatically. You can appeal, and a person reviews it.</p>
+ <p>Once both accept, either of you can send the offer on Steam. There are 24 hours to do it, and it is up to whoever opened it there to send it or, if nobody did, to whoever made the offer. An agreement can be changed only in the first 15 minutes. Canceling later than that, saying the exchange is done when it is not, asking to close it before those 24 hours are up, or not sending the offer in time when the other trader cancels for that reason, counts as breaking the agreement: the first time in 90 days is a warning, then 2, 7 and 30 days without trading. This is applied automatically. You can appeal, and a person reviews it.</p>
  <h2>Moderation</h2>
  <p>Moderators can remove listings or messages, warn you, or stop you from trading for up to 90 days at a time. You are told the reason and can appeal once; a different moderator reviews the appeal.</p>
  <h2>Availability and liability</h2>

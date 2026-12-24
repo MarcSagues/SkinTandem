@@ -24,4 +24,12 @@ The local tests with fictional accounts found ways around the penalty and ways t
 - Penalties survive deleting the account: `penalty_records` keeps the sanction id, its date and an HMAC of the SteamID for 90 days.
 - Reminders to the sender 12 and 3 hours before the deadline, and to both when it passes.
 
+## Changes in S26-I (2026-12-24): either trader sends
+Marc asked for it after the first real trade: "either of the two, whoever gets there first". Both now get the other's trade offer link, from their own side.
+- Until someone opens it on Steam, whoever made the offer still has the 24 hours. Opening it (the button in the trade) takes the job: from then on that trader is "the sender" above. The other can take it back while Steam shows no offer.
+- Taking it less than an hour before being canceled for lateness costs nobody. Taking it once the 24 hours are over does not move the blame.
+- An offer canceled on Steam counts against whoever had the job when it was seen.
+- Changing the agreed offer frees the job.
+- If both send it, no skin is lost: they are the same skins, and Steam voids the second offer once the first is accepted.
+
 Still open: a recipient who agrees and then declines on Steam is not penalized, because SkinTandem cannot see whether that offer had the agreed skins. Observations come from the person's own browser and could be forged.

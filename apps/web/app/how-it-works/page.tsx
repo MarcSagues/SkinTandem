@@ -15,7 +15,7 @@ export default async function Page(props:LegalProps){
  <ol className="steps"><li><strong>Sign in with Steam and add your Trade URL.</strong> Your inventory has to be public on Steam: that is how your skins get here.</li>
   <li><strong>List your skins, or look for one.</strong> Each listing shows an estimated price, the wear, the pattern and what its owner accepts.</li>
   <li><strong>Make an offer.</strong> Pick your skins and theirs. Counter and chat until both of you accept the same items.</li>
-  <li><strong>Exchange on Steam.</strong> Whoever started the offer has 24 hours to send it on Steam. The other one checks the items there and accepts.</li></ol>
+  <li><strong>Exchange on Steam.</strong> Either of you sends the offer on Steam, whoever gets there first. The other one checks the items there and accepts. You have 24 hours.</li></ol>
  <h2 id="safety">Staying safe</h2>
  <ul><li><strong>The only thing that counts is what Steam shows.</strong> Before you accept there, check who it is and every item, one by one.</li>
   <li><strong>We never ask for your Steam password, Steam Guard codes or API key.</strong> Nobody from SkinTandem will write to you on Steam or Discord to “verify” your skins. Whoever does is a scammer.</li>

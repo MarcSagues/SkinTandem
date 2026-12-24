@@ -4,7 +4,7 @@ import type { Database, SQL, Row } from './db.ts';
 import { fail, ApiError } from './errors.ts';
 import { RESTRICTED_NOW, assertCanTrade, activeRestriction } from './restrictions.ts';
 import { assertTradeReady } from './trading-setup.ts';
-import { createTrade, reviseTrade, acceptTrade, declineTrade, withdrawTrade, linkSteamOffer, supersedeTrade, applySteamObservation, requestUnverifiedClosure, withdrawUnverifiedClosure, confirmUnverifiedClosure, CLOSURE_WAIT_MS, assertParticipant, type SteamObservation, type Trade, type TradeStatus, closeUnverifiedTrade } from '../../../packages/trade-domain/src/index.ts';
+import { createTrade, reviseTrade, acceptTrade, declineTrade, withdrawTrade, linkSteamOffer, takeSending, steamSender, supersedeTrade, applySteamObservation, requestUnverifiedClosure, withdrawUnverifiedClosure, confirmUnverifiedClosure, CLOSURE_WAIT_MS, assertParticipant, type SteamObservation, type Trade, type TradeStatus, closeUnverifiedTrade } from '../../../packages/trade-domain/src/index.ts';
 import type { CreateTradeDto, ReviseTradeDto, ListingDto, BulkListingDto, SettingsDto, RequestDto, MarketQueryDto } from '../../../packages/contracts/src/index.ts';
 import { searchCatalog, catalogItem } from './item-catalog.ts';
 import { MarketIndex, findListings, type Found, type IndexRow } from './market-index.ts';
@@ -56,7 +56,10 @@ const currentInventory=`(i.source<>'steam' OR EXISTS(
  AND ss.inventory_visibility='PUBLIC' AND iu.identity_verified AND iu.steam_id=ss.bound_steam_id))`;
 // S25-A (ADR-017). The web shows the same numbers (apps/web/app/handed-phase.ts).
 const OFFER_DAYS=14;
-const CANCEL_GRACE_MINUTES=15,SEND_WITHIN_HOURS=24,CLAIM_CHECK_MINUTES=60,PENALTY_DAYS=[0,2,7,30];
+const CANCEL_GRACE_MINUTES=15,SEND_WITHIN_HOURS=24,CLAIM_CHECK_MINUTES=60,PENALTY_DAYS=[0,2,7,30],TAKEN_MINUTES=60;
+/** Steam no longer has that offer waiting. */
+const OFFER_GONE=['DECLINED','CANCELED','EXPIRED','INVALID','COUNTERED'];
+const otherTrader=(t:Trade,user:string)=>user===t.initiatorId?t.recipientId:t.initiatorId;
 /** S16-D: who says the exchange is done (button for the current revision, or their browser saw the offer accepted). */
 const SAID_DONE=`ARRAY(SELECT e.actor_id FROM trade_events e WHERE e.trade_id=t.id AND e.kind='EXCHANGE_CONFIRMED' AND e.payload->>'revision'=t.current_revision::text UNION SELECT o.observer_id FROM steam_offer_observations o WHERE o.trade_id=t.id AND o.state='ACCEPTED')`;
 /** S20-E: the only fields of a listing a visitor gets. An allowlist: owner, SteamID, asset id and the inspect link (it
@@ -361,7 +364,7 @@ export class MarketplaceService {
   const [r]=await q.query(`SELECT * FROM trades WHERE id=$1 AND (initiator_id=$2 OR recipient_id=$2) ${lock?'FOR UPDATE':''}`,[id,actor]);if(!r)fail(404,'NOT_FOUND','Trade not found');
   const [rev]=await q.query('SELECT proposer_id FROM trade_revisions WHERE trade_id=$1 AND revision=$2',[id,r.current_revision]);if(!rev)fail(500,'DATA_INTEGRITY','Missing trade revision');
   const a=await q.query('SELECT asset_id,side FROM revision_assets WHERE trade_id=$1 AND revision=$2 ORDER BY asset_id',[id,r.current_revision]);
-  return {id:String(r.id),initiatorId:String(r.initiator_id),recipientId:String(r.recipient_id),status:r.status as TradeStatus,version:Number(r.version),acceptedRevision:r.accepted_revision==null?null:Number(r.accepted_revision),revision:{number:Number(r.current_revision),proposerId:String(rev.proposer_id),offeredAssetIds:a.filter(x=>x.side==='offered').map(x=>String(x.asset_id)),requestedAssetIds:a.filter(x=>x.side==='requested').map(x=>String(x.asset_id))},steamOfferId:r.steam_offer_id?String(r.steam_offer_id):null,protectedUntil:timestamp(r.protected_until),steamVerification:r.steam_verification as Trade['steamVerification'],lastSteamObservationAt:timestamp(r.last_steam_observation_at),steamOutcome:r.steam_outcome as Trade['steamOutcome'],closureRequest:r.closure_requested_by?{requestedBy:String(r.closure_requested_by),requestedAt:timestamp(r.closure_requested_at)!,canFinishAt:new Date(Date.parse(timestamp(r.closure_requested_at)!)+CLOSURE_WAIT_MS).toISOString()}:null};
+  return {id:String(r.id),initiatorId:String(r.initiator_id),recipientId:String(r.recipient_id),status:r.status as TradeStatus,version:Number(r.version),acceptedRevision:r.accepted_revision==null?null:Number(r.accepted_revision),revision:{number:Number(r.current_revision),proposerId:String(rev.proposer_id),offeredAssetIds:a.filter(x=>x.side==='offered').map(x=>String(x.asset_id)),requestedAssetIds:a.filter(x=>x.side==='requested').map(x=>String(x.asset_id))},steamOfferId:r.steam_offer_id?String(r.steam_offer_id):null,protectedUntil:timestamp(r.protected_until),steamVerification:r.steam_verification as Trade['steamVerification'],lastSteamObservationAt:timestamp(r.last_steam_observation_at),steamOutcome:r.steam_outcome as Trade['steamOutcome'],senderId:r.steam_sender_id?String(r.steam_sender_id):null,senderAt:timestamp(r.steam_sender_at),closureRequest:r.closure_requested_by?{requestedBy:String(r.closure_requested_by),requestedAt:timestamp(r.closure_requested_at)!,canFinishAt:new Date(Date.parse(timestamp(r.closure_requested_at)!)+CLOSURE_WAIT_MS).toISOString()}:null};
  }
  private async validateTradeAssets(q:SQL,t:Trade){
   // All asset rows locked in deterministic order to avoid concurrent agreement races.
@@ -409,7 +412,7 @@ export class MarketplaceService {
  async listTrades(actor:string){
  // S06-F: the four most valuable skins of each side, so the list can show pictures instead of only a count.
  const preview=(side:'offered'|'requested')=>`(SELECT COALESCE(jsonb_agg(jsonb_build_object('title',x.snapshot_title,'phase',x.snapshot_phase,'catalog_key',x.catalog_key,'icon_path',x.icon_path,'rarity_color',x.rarity_color) ORDER BY x.snapshot_price_minor DESC,x.asset_id),'[]'::jsonb) FROM (SELECT a.asset_id,a.snapshot_title,a.snapshot_phase,a.snapshot_price_minor,i.catalog_key,i.icon_path,i.rarity_color FROM revision_assets a LEFT JOIN inventory_items i ON i.id=a.asset_id WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='${side}' ORDER BY a.snapshot_price_minor DESC,a.asset_id LIMIT 4) x) AS ${side}_preview`;
- return this.db.query(`SELECT t.*, rev.proposer_id, u.display_name AS counterparty_name,u.avatar_hash AS counterparty_avatar,
+ return this.db.query(`SELECT t.*, COALESCE(t.steam_sender_id,t.initiator_id) AS sender_id, rev.proposer_id, u.display_name AS counterparty_name,u.avatar_hash AS counterparty_avatar,
  ${preview('offered')},${preview('requested')},
  (SELECT count(*)::int FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='offered') AS offered_count,
  (SELECT jsonb_build_object('state',o.state,'observerId',o.observer_id,'offerId',o.steam_offer_id,'seenAt',o.seen_at) FROM steam_offer_observations o WHERE o.trade_id=t.id ORDER BY o.seen_at DESC,o.observer_id LIMIT 1) AS steam_seen,
@@ -419,7 +422,7 @@ export class MarketplaceService {
  (SELECT count(*)::int FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='requested') AS requested_count,
  (SELECT CASE WHEN bool_or(a.snapshot_price_minor<=0) THEN NULL ELSE COALESCE(sum(a.snapshot_price_minor),0)::text END FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='offered') AS offered_minor,
  (SELECT CASE WHEN bool_or(a.snapshot_price_minor<=0) THEN NULL ELSE COALESCE(sum(a.snapshot_price_minor),0)::text END FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='requested') AS requested_minor,
- CASE WHEN t.status IN ('SENT','COUNTERED') THEN CASE WHEN rev.proposer_id=$1 THEN 'Waiting' ELSE 'Action needed' END WHEN t.closure_requested_by IS NOT NULL THEN CASE WHEN t.closure_requested_by<>$1 OR now()>=t.closure_requested_at+interval '48 hours' THEN 'Action needed' ELSE 'Waiting' END WHEN t.status='AGREED' AND t.initiator_id=$1 AND t.steam_offer_id IS NULL AND NOT EXISTS(SELECT 1 FROM steam_offer_observations o WHERE o.trade_id=t.id) AND NOT $1=ANY(${SAID_DONE}) THEN 'Action needed' WHEN t.status IN ('AGREED','PENDING_ON_STEAM') AND cardinality(${SAID_DONE})=1 AND NOT $1=ANY(${SAID_DONE}) THEN 'Action needed' WHEN t.status IN ('AGREED','PENDING_ON_STEAM','TRADE_PROTECTION','MISMATCH') THEN 'On Steam' ELSE 'Completed' END AS tab FROM trades t JOIN trade_revisions rev ON rev.trade_id=t.id AND rev.revision=t.current_revision JOIN users u ON u.id=CASE WHEN t.initiator_id=$1 THEN t.recipient_id ELSE t.initiator_id END WHERE t.initiator_id=$1 OR t.recipient_id=$1 ORDER BY t.updated_at DESC LIMIT 100`,[actor])}
+ CASE WHEN t.status IN ('SENT','COUNTERED') THEN CASE WHEN rev.proposer_id=$1 THEN 'Waiting' ELSE 'Action needed' END WHEN t.closure_requested_by IS NOT NULL THEN CASE WHEN t.closure_requested_by<>$1 OR now()>=t.closure_requested_at+interval '48 hours' THEN 'Action needed' ELSE 'Waiting' END WHEN t.status='AGREED' AND COALESCE(t.steam_sender_id,t.initiator_id)=$1 AND t.steam_offer_id IS NULL AND NOT EXISTS(SELECT 1 FROM steam_offer_observations o WHERE o.trade_id=t.id) AND NOT $1=ANY(${SAID_DONE}) THEN 'Action needed' WHEN t.status IN ('AGREED','PENDING_ON_STEAM') AND cardinality(${SAID_DONE})=1 AND NOT $1=ANY(${SAID_DONE}) THEN 'Action needed' WHEN t.status IN ('AGREED','PENDING_ON_STEAM','TRADE_PROTECTION','MISMATCH') THEN 'On Steam' ELSE 'Completed' END AS tab FROM trades t JOIN trade_revisions rev ON rev.trade_id=t.id AND rev.revision=t.current_revision JOIN users u ON u.id=CASE WHEN t.initiator_id=$1 THEN t.recipient_id ELSE t.initiator_id END WHERE t.initiator_id=$1 OR t.recipient_id=$1 ORDER BY t.updated_at DESC LIMIT 100`,[actor])}
  async detail(actor:string,id:string){const t=await this.load(this.db,id,actor),history=await this.db.query('SELECT r.revision,r.proposer_id,a.side,a.asset_id,a.snapshot_title,a.snapshot_owner_id,a.snapshot_price_minor,a.snapshot_price_source,a.snapshot_price_observed_at,a.snapshot_wear,a.snapshot_float,a.snapshot_phase,a.snapshot_paint_seed,a.snapshot_paint_index,a.snapshot_float_source,a.snapshot_seed_source,a.snapshot_finish_source,a.snapshot_stickers,a.snapshot_attachments,i.icon_path,i.rarity_color,i.catalog_key FROM trade_revisions r JOIN revision_assets a ON a.trade_id=r.trade_id AND a.revision=r.revision LEFT JOIN inventory_items i ON i.id=a.asset_id WHERE r.trade_id=$1 ORDER BY r.revision,a.side,a.asset_id',[id]),events=await this.db.query('SELECT id,actor_id,status,kind,created_at,payload FROM trade_events WHERE trade_id=$1 ORDER BY created_at,id',[id]);const steamObservations=(await this.db.query('SELECT observer_id,steam_offer_id,state,seen_at FROM steam_offer_observations WHERE trade_id=$1 ORDER BY seen_at DESC,observer_id',[id])).map(o=>({observerId:String(o.observer_id),offerId:String(o.steam_offer_id),state:String(o.state),seenAt:timestamp(o.seen_at)!}));return {...t,history,events,steamObservations,verificationAvailable:false,closureCanFinishNow:Boolean(t.closureRequest&&(t.closureRequest.requestedBy!==actor||(await this.db.query<{ready:boolean}>("SELECT now() >= $1::timestamptz AS ready",[t.closureRequest.canFinishAt]))[0]?.ready))}}
  /**
   * S16-B (ADR-014 phase 3): sightings of a trade's Steam offer on the user's own Steam trade offers page, relayed by
@@ -513,6 +516,10 @@ export class MarketplaceService {
  })}
  /** Minutes since the agreement. The events are append-only, so tests replace this. */
  agreementMinutes=async(q:SQL,id:string)=>Number((await q.query<{minutes:number}>("SELECT extract(epoch FROM clock_timestamp()-max(created_at))/60 AS minutes FROM trade_events WHERE trade_id=$1 AND kind='AGREEMENT_REACHED'",[id]))[0]?.minutes??0);
+ /** Minutes since the current sender took the job. Tests replace this. */
+ senderMinutes=async(_q:SQL,t:Trade)=>t.senderAt?(Date.now()-Date.parse(t.senderAt))/60_000:Infinity;
+ /** S26-I: who had the job when the day ran out. Sending it late for someone else does not move the blame. */
+ private async heldBy(q:SQL,t:Trade,minutes:number){const sender=steamSender(t);return minutes-await this.senderMinutes(q,t)>=SEND_WITHIN_HOURS*60?otherTrader(t,sender):sender}
  /** Minutes since someone first said the exchange is done, for the revision agreed now. */
  claimMinutes=async(q:SQL,t:Trade)=>Number((await q.query<{minutes:number}>("SELECT extract(epoch FROM clock_timestamp()-min(created_at))/60 AS minutes FROM trade_events WHERE trade_id=$1 AND kind='EXCHANGE_CONFIRMED' AND payload->>'revision'=$2",[t.id,String(t.revision.number)]))[0]?.minutes??0);
  /** S25-C: did any agreed skin leave since the agreement, and are all of them still with their owners in a read made just now? */
@@ -540,8 +547,8 @@ export class MarketplaceService {
   * agreement. Not when an offer is on its way, someone says it is done, or closure was requested. `now` is only for tests.
   */
  async remindAgreements(now=new Date()):Promise<number>{return this.db.transaction(async q=>{
-  const open=await q.query<{id:string;initiator_id:string;recipient_id:string;sender:string;receiver:string;at:Date|string}>(`SELECT t.id,t.initiator_id,t.recipient_id,a.display_name AS sender,b.display_name AS receiver,g.at
-    FROM trades t JOIN users a ON a.id=t.initiator_id JOIN users b ON b.id=t.recipient_id
+  const open=await q.query<{id:string;sender_id:string;receiver_id:string;sender:string;receiver:string;at:Date|string}>(`SELECT t.id,a.id AS sender_id,b.id AS receiver_id,a.display_name AS sender,b.display_name AS receiver,g.at
+    FROM trades t JOIN users a ON a.id=COALESCE(t.steam_sender_id,t.initiator_id) JOIN users b ON b.id=CASE WHEN a.id=t.initiator_id THEN t.recipient_id ELSE t.initiator_id END
      JOIN LATERAL (SELECT max(e.created_at) AS at FROM trade_events e WHERE e.trade_id=t.id AND e.kind='AGREEMENT_REACHED') g ON true
     WHERE t.status='AGREED' AND t.steam_offer_id IS NULL AND t.closure_requested_by IS NULL AND g.at<=$1::timestamptz-interval '12 hours' AND g.at>$1::timestamptz-interval '3 days'
      AND NOT EXISTS(SELECT 1 FROM trade_events e WHERE e.trade_id=t.id AND e.kind='EXCHANGE_CONFIRMED' AND e.created_at>=g.at)
@@ -553,9 +560,9 @@ export class MarketplaceService {
    const say=async(user:string,kind:string,message:string)=>{sent+=(await q.query(`INSERT INTO notifications(id,user_id,trade_id,kind,message) SELECT $1,$2,$3,$4,$5
      WHERE NOT EXISTS(SELECT 1 FROM notifications WHERE user_id=$2 AND trade_id=$3 AND kind=$4 AND created_at>=$6::timestamptz) RETURNING id`,[uuid(),user,t.id,kind,message,new Date(t.at).toISOString()])).length};
    if(hours>=SEND_WITHIN_HOURS){
-    await say(t.initiator_id,'SEND_OVERDUE',`The time to send the offer to ${t.receiver} has passed. Send it now or they can cancel.`);
-    await say(t.recipient_id,'SEND_OVERDUE',`${t.sender} has not sent the offer in time. You can keep waiting or cancel without penalty.`);
-   }else await say(t.initiator_id,hours>=SEND_WITHIN_HOURS-3?'SEND_REMINDER_3':'SEND_REMINDER_12',`Less than ${hours>=SEND_WITHIN_HOURS-3?3:12} hours left to send the offer on Steam to ${t.receiver}.`);
+    await say(t.sender_id,'SEND_OVERDUE',`The time to send the offer to ${t.receiver} has passed. Send it now or they can cancel.`);
+    await say(t.receiver_id,'SEND_OVERDUE',`${t.sender} has not sent the offer in time. You can keep waiting or cancel without penalty.`);
+   }else await say(t.sender_id,hours>=SEND_WITHIN_HOURS-3?'SEND_REMINDER_3':'SEND_REMINDER_12',`Less than ${hours>=SEND_WITHIN_HOURS-3?3:12} hours left to send the offer on Steam to ${t.receiver}.`);
   }
   return sent;
  })}
@@ -570,8 +577,8 @@ export class MarketplaceService {
   if(!this.canComplete(t))fail(409,'INVALID_TRADE_STATUS','This agreement can no longer be canceled');
   if(t.closureRequest)fail(409,'CLOSURE_PENDING','There is already a closure request on this trade. Answer or withdraw it first.');
   if(t.version!==expectedVersion)fail(409,'VERSION_CONFLICT','Trade changed; reload');
-  const [seen]=await q.query<{state:string}>('SELECT state FROM steam_offer_observations WHERE trade_id=$1 ORDER BY seen_at DESC LIMIT 1',[t.id]);
-  const failed=!!seen&&['DECLINED','CANCELED','EXPIRED','INVALID','COUNTERED'].includes(seen.state);
+  const [seen]=await q.query<{state:string;seen_at:Date|string}>('SELECT state,seen_at FROM steam_offer_observations WHERE trade_id=$1 ORDER BY seen_at DESC LIMIT 1',[t.id]);
+  const failed=!!seen&&OFFER_GONE.includes(seen.state);
   const minutes=await this.agreementMinutes(q,t.id),grace=minutes<CANCEL_GRACE_MINUTES,late=!seen&&minutes>=SEND_WITHIN_HOURS*60;
   // S25-C: a word alone ("I have my skins", an offer number typed by hand) no longer ties the other trader down.
   const pressed=(await this.saidDone(q,t)).pressed,claimed=!!pressed.length,typed=!seen&&!!t.steamOfferId;
@@ -583,15 +590,18 @@ export class MarketplaceService {
    if(!grace&&await this.claimMinutes(q,t)<CLAIM_CHECK_MINUTES)fail(409,'CLAIM_CHECKING','One of you said the exchange is done. We check both inventories for an hour; after that you can cancel.');
    home=state.home;
   }
-  const sender=t.initiatorId,recipient=actor===t.recipientId;
-  const fault=grace?null:seen?(seen.state==='CANCELED'?sender:null)
-   :claimed?(!recipient||pressed.includes(actor)?actor:home?sender:null)
-   :late&&recipient?(typed?null:sender):actor;
+  const sender=steamSender(t),held=await this.heldBy(q,t,minutes);
+  // S26-I: an offer seen before this sender took it was the other one's. And whoever took it only just now is not late yet.
+  const seenFrom=seen&&t.senderAt&&Date.parse(timestamp(seen.seen_at)!)<Date.parse(t.senderAt)?otherTrader(t,sender):sender;
+  const justTook=held===sender&&t.senderId===t.recipientId&&await this.senderMinutes(q,t)<TAKEN_MINUTES;
+  const fault=grace?null:seen?(seen.state==='CANCELED'?seenFrom:null)
+   :claimed?(actor===sender||pressed.includes(actor)?actor:home?sender:null)
+   :late&&actor!==held?(typed||justTook?null:held):actor;
   const closed=closeUnverifiedTrade(t,t.version);
   const changed=await q.query('UPDATE trades SET status=$1,version=$2,updated_at=now() WHERE id=$3 AND version=$4 RETURNING id',[closed.status,closed.version,t.id,t.version]);
   if(!changed.length)fail(409,'VERSION_CONFLICT','Trade changed; reload');
   await q.query('DELETE FROM trade_reservations WHERE trade_id=$1',[t.id]);
-  const unsent=recipient&&fault===sender&&!seen;
+  const unsent=!!fault&&fault!==actor&&!seen;
   await this.event(q,closed,actor,unsent?'AGREEMENT_NOT_SENT':'AGREEMENT_CANCELED',unsent?'{0} canceled the agreement because the offer was never sent on Steam.':'{0} canceled the agreement. Your skins are free again.',{source:'USER_REPORTED'});
   if(fault)await this.penalize(q,fault,t.id,unsent||fault!==actor);
   return closed;
@@ -634,10 +644,27 @@ export class MarketplaceService {
   else if(kind==='decline')t=declineTrade(old,actor,expectedVersion);
   else if(kind==='withdraw')t=withdrawTrade(old,actor,expectedVersion);
   else t=linkSteamOffer(old,actor,expectedVersion,String(extra));
-  const changed=await q.query(`UPDATE trades SET status=$1,version=$2,current_revision=$3,accepted_revision=$4,steam_offer_id=$5,protected_until=$6,steam_verification=$7,last_steam_observation_at=$8,steam_outcome=$9,updated_at=now() WHERE id=$10 AND version=$11 RETURNING id`,[t.status,t.version,t.revision.number,t.acceptedRevision,t.steamOfferId??null,t.protectedUntil??null,t.steamVerification??null,t.lastSteamObservationAt??null,t.steamOutcome??null,id,old.version]);if(!changed.length)fail(409,'VERSION_CONFLICT','Trade changed; reload');
+  const changed=await q.query(`UPDATE trades SET status=$1,version=$2,current_revision=$3,accepted_revision=$4,steam_offer_id=$5,protected_until=$6,steam_verification=$7,last_steam_observation_at=$8,steam_outcome=$9,steam_sender_id=$12,steam_sender_at=CASE WHEN $12::text IS NULL THEN NULL ELSE COALESCE($13::timestamptz,now()) END,updated_at=now() WHERE id=$10 AND version=$11 RETURNING id`,[t.status,t.version,t.revision.number,t.acceptedRevision,t.steamOfferId??null,t.protectedUntil??null,t.steamVerification??null,t.lastSteamObservationAt??null,t.steamOutcome??null,id,old.version,t.senderId??null,t.senderAt??null]);if(!changed.length)fail(409,'VERSION_CONFLICT','Trade changed; reload');
   const eventKinds={revise:'REVISION_SENT',accept:'AGREEMENT_REACHED',decline:'DECLINED_WEB',withdraw:'WITHDRAWN_WEB',link:'STEAM_OFFER_REPORTED'};
   if(kind==='accept')await this.closeCompetingOffers(q,t);
-  await this.event(q,t,actor,eventKinds[kind],kind==='link'?(actor===t.initiatorId?'{0} says the offer is on Steam. Check it there before accepting.':'{0} added the Steam offer number'):kind==='accept'?(actor===t.initiatorId?'{0} accepted. Now they send you the offer on Steam.':'{0} accepted. Your turn: send the offer on Steam.'):kind==='revise'?'{0} changed the offer. Review it.':kind==='decline'?'{0} declined the offer':'{0} withdrew the offer');return t;
+  await this.event(q,t,actor,eventKinds[kind],kind==='link'?'{0} says the offer is on Steam. Check it there before accepting.':kind==='accept'?(actor===t.initiatorId?'{0} accepted. Either of you can now send the offer on Steam.':'{0} accepted. Your turn: send the offer on Steam.'):kind==='revise'?'{0} changed the offer. Review it.':kind==='decline'?'{0} declined the offer':'{0} withdrew the offer');return t;
+ })}
+ /**
+  * S26-I (Marc: "either of the two, whoever gets there first"): whoever opens the agreed offer on Steam takes the job of sending
+  * it. The other one is told, and can still take it while Steam shows no offer. The same skins twice do no harm: when one is
+  * accepted, Steam cancels the other.
+  */
+ async takeSending(actor:string,id:string):Promise<Trade>{return this.db.transaction(async q=>{
+  await this.lockTradeWrites(q);
+  const old=await this.load(q,id,actor,true);
+  const [seen]=await q.query<{state:string}>('SELECT state FROM steam_offer_observations WHERE trade_id=$1 ORDER BY seen_at DESC LIMIT 1',[id]);
+  if((seen&&!OFFER_GONE.includes(seen.state))||(await this.saidDone(q,old)).pressed.length)fail(409,'OFFER_ON_STEAM','There is an offer on Steam for this agreement. Cancel or decline it there first.');
+  const t=takeSending(old,actor,new Date().toISOString());if(t===old)return old;
+  const changed=await q.query('UPDATE trades SET steam_sender_id=$1,steam_sender_at=$2,version=$3,updated_at=now() WHERE id=$4 AND version=$5 RETURNING id',[t.senderId,t.senderAt,t.version,id,old.version]);
+  if(!changed.length)fail(409,'VERSION_CONFLICT','Trade changed; reload');
+  // Who made the offer was going to send it anyway: nothing new for the other one, so no notice.
+  if(old.senderId||actor!==old.initiatorId)await this.event(q,t,actor,'SENDER_CHANGED','{0} is sending the offer on Steam. You only have to accept it there.');
+  return t;
  })}
  /** Invalidate current inventory and fence responses that began before the trade outcome.
   * Called only under the trade write gate. Never infer ownership or Steam outcome.
@@ -671,8 +698,8 @@ export class MarketplaceService {
    // S25-A: waiting 48 hours alone is not a way around the penalty when the offer was never sent. S25-C: the sender only answers
    // for it if the whole day passed before closure was requested; asking earlier is breaking the agreement oneself.
    if(eventKind==='CLOSED_UNVERIFIED_AFTER_WAIT'&&!old.steamOfferId&&!(await q.query('SELECT 1 FROM steam_offer_observations WHERE trade_id=$1 LIMIT 1',[id])).length&&!(await this.saidDone(q,old)).pressed.length){
-    const asked=await this.agreementMinutes(q,id)-(Date.parse(now)-Date.parse(old.closureRequest!.requestedAt))/60_000,fault=actor===old.initiatorId||asked<SEND_WITHIN_HOURS*60?actor:old.initiatorId;
-    if(asked>=CANCEL_GRACE_MINUTES)await this.penalize(q,fault,id,fault===old.initiatorId);
+    const total=await this.agreementMinutes(q,id),asked=total-(Date.parse(now)-Date.parse(old.closureRequest!.requestedAt))/60_000,sender=await this.heldBy(q,old,total),fault=actor===sender||asked<SEND_WITHIN_HOURS*60?actor:sender;
+    if(asked>=CANCEL_GRACE_MINUTES)await this.penalize(q,fault,id,fault===sender);
    }
    const message=kind==='request'?'A trader requested closure in SkinTandem. Check Steam before confirming.':kind==='withdraw'?'Closure request withdrawn. The agreement remains active.':'Agreement closed in SkinTandem only. Steam result unverified; sync inventory before trading again.';
    await this.event(q,t,actor,eventKind,message,{source:'USER_REPORTED',confirmedNoOpenOffer:kind==='withdraw'?null:true,closureRequestedBy:(t.closureRequest??old.closureRequest)?.requestedBy??null,closureRequestedAt:(t.closureRequest??old.closureRequest)?.requestedAt??null});

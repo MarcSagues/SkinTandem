@@ -2,6 +2,8 @@
 import type {TradeDetail} from './api-types';
 import {latestSighting} from './trade-progress';
 
+/** S26-I: who sends it on Steam: whoever took it or, until then, who made the offer. */
+export const senderOf=(t:Pick<TradeDetail,'initiatorId'|'senderId'>)=>t.senderId??t.initiatorId;
 /** Who pressed "I have my skins" for the revision agreed now. */
 export const confirmedBy=(t:Pick<TradeDetail,'events'|'revision'>)=>[...new Set(t.events.filter(e=>e.kind==='EXCHANGE_CONFIRMED'&&Number(e.payload?.revision)===t.revision.number).map(e=>e.actor_id).filter((x):x is string=>!!x))];
 /** Closed because the exchange was done, not given up. */
@@ -22,11 +24,13 @@ const claimedAt=(t:Pick<TradeDetail,'events'|'revision'>)=>{const e=t.events.fil
 export const claimWait=(t:TradeDetail,now=Date.now()):Date|null=>{const at=claimedAt(t),end=at===null?null:at+CLAIM_CHECK_MINUTES*60_000;return end!==null&&end>now&&!canReopen(t,now)?new Date(end):null};
 /** What canceling means for the person who presses it. */
 export function cancelCost(t:TradeDetail,actor:string,now=Date.now()):'grace'|'not-sent'|'failed'|'claimed'|'penalty'{
- const end=sendDeadline(t)?.getTime()??now,sight=latestSighting(t.steamObservations??[]),said=confirmedBy(t);
+ const end=sendDeadline(t)?.getTime()??now,sight=latestSighting(t.steamObservations??[]),said=confirmedBy(t),sender=senderOf(t),other=sender===t.initiatorId?t.recipientId:t.initiatorId,took=t.senderAt?Date.parse(t.senderAt):null;
  if(now<end-SEND_WITHIN_HOURS*3_600_000+CANCEL_GRACE_MINUTES*60_000)return 'grace';
- if(sight)return sight.state==='CANCELED'&&actor===t.initiatorId?'penalty':'failed';
- if(said.length)return actor===t.recipientId&&!said.includes(actor)?'claimed':'penalty';
- return now>=end&&actor===t.recipientId?'not-sent':'penalty';
+ // S26-I: an offer seen before this sender took it was the other one's.
+ if(sight)return sight.state==='CANCELED'&&actor===(took!==null&&Date.parse(sight.seenAt)<took?other:sender)?'penalty':'failed';
+ if(said.length)return actor!==sender&&!said.includes(actor)?'claimed':'penalty';
+ // Taking it once the day is over does not move the blame.
+ return now>=end&&actor!==(took!==null&&took>=end?other:sender)?'not-sent':'penalty';
 }
 /** An offer waits on Steam: seen there, or its number was typed by hand less than a day after the agreement. */
 export function offerOnSteam(t:TradeDetail,now=Date.now()):boolean{
@@ -42,7 +46,7 @@ export function handedPhase(t:TradeDetail,actor:string):Phase{
  const sight=latestSighting(t.steamObservations??[]),said=new Set([...confirmedBy(t),...(t.steamObservations??[]).filter(o=>o.state==='ACCEPTED').map(o=>o.observerId)]);
  if(said.has(actor))return 'checking';
  if(said.size)return 'confirm';
- const sender=t.initiatorId===actor,failed=!!sight&&['DECLINED','CANCELED','EXPIRED','INVALID','COUNTERED'].includes(sight.state);
+ const sender=senderOf(t)===actor,failed=!!sight&&['DECLINED','CANCELED','EXPIRED','INVALID','COUNTERED'].includes(sight.state);
  if(!t.steamOfferId&&(!sight||failed))return sender?'send':'wait-send';
  if(failed||sight?.state==='IN_ESCROW')return 'other';
  if(sight?.state==='NEEDS_CONFIRMATION')return sender?'mobile':'your-turn';

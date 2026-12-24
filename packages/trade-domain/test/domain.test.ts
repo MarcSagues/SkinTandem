@@ -95,7 +95,8 @@ test('decline and withdraw have distinct actor permissions and terminal states',
 
 test('linking only reports a valid uint64 offer ID after agreement', () => {
   const t = agreed();
-  fails('ONLY_STEAM_SENDER', () => linkSteamOffer(t,'player-b',2,'123'));
+  assert.equal(linkSteamOffer(t,'player-b',2,'123').senderId,'player-b');
+  fails('NOT_PARTICIPANT', () => linkSteamOffer(t,'player-c',2,'123'));
   fails('INVALID_STEAM_OFFER_ID', () => linkSteamOffer(t,'player-a',2,'18446744073709551616'));
   fails('INVALID_STEAM_OFFER_ID', () => linkSteamOffer(t,'player-a',2,'https://steam.invalid/123'));
   fails('INVALID_STEAM_OFFER_ID', () => linkSteamOffer(t,'player-a',2,'0'));

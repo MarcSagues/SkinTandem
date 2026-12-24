@@ -22,7 +22,7 @@ export function TradingSetupPanel({api,onChanged}:{api:Api;onChanged?:()=>void})
    {editing&&<p className="small">{tr('Lets the other trader send you an offer on Steam without being Steam friends. Required to list skins, post requests and trade.')}</p>}
    {t.configured&&<div className="setup-saved"><span className="small mono setup-masked">{t.maskedUrl}</span>{!editing&&<div className="decision-actions"><button className="btn sm outline" disabled={busy} onClick={()=>setReplacing(true)}>{tr('Replace')}</button><button className="btn sm outline" disabled={busy} onClick={()=>void remove()}>{tr('Remove')}</button></div>}</div>}
    {t.configured&&<p className="small">{t.boundToVerifiedSteam?tr('Linked to your verified Steam account.'):tr('Not linked to a verified Steam account, so it is never shown to anyone.')}</p>}
-   {editing&&<><ol className="small setup-howto"><li>{tr('Open')}{' '}<a href={STEAM_PRIVACY_URL} target="_blank" rel="noopener noreferrer">{tr('Steam › Trade Offers › Who can send me Trade Offers?')}</a></li><li>{tr('Under “Third-Party Sites”, copy the full Trade URL (with')}{' '}<span className="mono">{tr('partner=')}</span> {' '}{tr('and')}{' '}<span className="mono">{tr('token=')}</span>).</li><li>{tr('Paste it here. Only the trader who sends you an agreed offer receives it. Never post it in chat.')}</li></ol>
+   {editing&&<><ol className="small setup-howto"><li>{tr('Open')}{' '}<a href={STEAM_PRIVACY_URL} target="_blank" rel="noopener noreferrer">{tr('Steam › Trade Offers › Who can send me Trade Offers?')}</a></li><li>{tr('Under “Third-Party Sites”, copy the full Trade URL (with')}{' '}<span className="mono">{tr('partner=')}</span> {' '}{tr('and')}{' '}<span className="mono">{tr('token=')}</span>).</li><li>{tr('Paste it here. Only the trader you have an agreement with receives it. Never post it in chat.')}</li></ol>
    <label className="field">{t.configured?tr('Replace Trade URL'):tr('Trade URL')}<input className="input mono" value={url} onChange={e=>setUrl(e.target.value)} placeholder={tr('https://steamcommunity.com/tradeoffer/new/?partner=…&token=…')} autoComplete="off" spellCheck={false} maxLength={200}/></label>
    <div className="decision-actions"><button className="btn sm primary" disabled={busy||!url.trim()} onClick={()=>void save()}>{tr('Save Trade URL')}</button>{t.configured&&<button className="btn sm outline" disabled={busy} onClick={()=>{setReplacing(false);setUrl('')}}>{tr('Cancel')}</button>}</div></>}
   </section>
@@ -40,7 +40,6 @@ export function TradingSetupDialog({api,onClose,onChanged}:{api:Api;onClose:()=>
 }
 
 const REASONS:Record<string,(other:string)=>string>={
- OTHER_SENDS:o=>tr('{0} sends the offer from Steam. Check the exact items there before accepting.',o),
  RECIPIENT_NOT_VERIFIED:o=>tr('{0}\'s Trade URL is saved but not linked to a verified Steam account, so it stays hidden.',o),
  RECIPIENT_NOT_CONFIGURED:o=>tr('{0} removed their Trade URL. Ask them in chat to add it again in their Steam trading setup.',o),
  RECIPIENT_LINK_INVALID:o=>tr('{0}\'s Trade URL no longer matches their verified Steam account. Ask them to update it.',o),
@@ -49,8 +48,8 @@ const REASONS:Record<string,(other:string)=>string>={
  OFFER_REPORTED:()=>tr('An offer was already reported. Review it in Steam instead of creating another.'),
 };
 
-/** Opens the recipient's Steam trade offer page, only for the sender and only with a verified link. */
-export function SteamHandoffAction({api,tradeId,otherName,version,onExtension}:{api:Api;tradeId:string;otherName:string;version:number;onExtension?:()=>void}){
+/** Opens the other trader's Steam trade offer page, for either of the two and only with a verified link. */
+export function SteamHandoffAction({api,tradeId,otherName,version,second=false,onTake,onExtension}:{api:Api;tradeId:string;otherName:string;version:number;/** The other one is already on it: this is the plan B. */second?:boolean;/** S26-I: opening it takes the job of sending it. */onTake:()=>void;onExtension?:()=>void}){
  const ext=useExtension();
  const [result,setResult]=useState<{tradeId:string;version:number;handoff:Handoff}|null>(null);
  useEffect(()=>{let live=true;api<Handoff>(`/trades/${tradeId}/handoff`).then(x=>{if(live)setResult({tradeId,version,handoff:x})}).catch(()=>{if(live)setResult(null)});return()=>{live=false}},[api,tradeId,version]);
@@ -58,10 +57,12 @@ export function SteamHandoffAction({api,tradeId,otherName,version,onExtension}:{
  if(h?.available&&h.url){
   const helped=!!(ext&&h.prefill);
   const href=helped?h.url+handoffFragment(h.prefill!,tradeId,window.location.origin):h.url;
-  return <><a className="btn primary full" href={href} target="_blank" rel="noopener noreferrer" title={h.recipientSteamId64?'SteamID '+h.recipientSteamId64:undefined}>{tr('Open trade offer on Steam')}</a>
+  const open=<a className={second?'textbtn':'btn primary full'} href={href} target="_blank" rel="noopener noreferrer" onClick={onTake} onAuxClick={e=>{if(e.button===1)onTake()}} title={h.recipientSteamId64?'SteamID '+h.recipientSteamId64:undefined}>{second?tr('Send it myself'):tr('Open trade offer on Steam')}</a>;
+  if(second)return open;
+  return <>{open}
    <p className="small">{helped?tr('The extension puts exactly these skins in the offer. Check it and press Send.'):tr('Add exactly these skins to the offer and send it.')}
     {!helped&&(ext?' '+tr('The extension can\'t add them this time because not every skin is synced from Steam.'):canHaveExtension()&&<>{' '}<button type="button" className="textbtn" onClick={onExtension}>{tr('The extension adds them for you')}</button></>)}</p></>;
  }
- // S06-M: whoever receives the offer has nothing to press here, so no dead button.
- return <>{h?.reason!=='OTHER_SENDS'&&<button className="btn primary full" disabled>{tr('Open trade offer on Steam')}</button>}{h&&h.reason&&<p className="small handoff-reason">{REASONS[h.reason]?.(otherName)}</p>}</>;
+ if(second)return null;
+ return <><button className="btn primary full" disabled>{tr('Open trade offer on Steam')}</button>{h&&h.reason&&<p className="small handoff-reason">{REASONS[h.reason]?.(otherName)}</p>}</>;
 }

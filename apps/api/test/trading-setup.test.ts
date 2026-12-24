@@ -84,7 +84,8 @@ test('handoff: nothing before agreement, recipient is told who sends, demo links
     const sender = await req(`/trades/${t.id}/handoff`, 'alice');
     assert.deepEqual(sender.data, { role: 'SENDER', available: false, reason: 'RECIPIENT_NOT_VERIFIED' });
     assert.doesNotMatch(sender.text, /DemoBobToken|tradeoffer/);
-    assert.deepEqual((await req(`/trades/${t.id}/handoff`, 'bob')).data, { role: 'RECIPIENT', available: false, reason: 'OTHER_SENDS' });
+    // S26-I: Bob can send it too, under the same conditions.
+    assert.deepEqual((await req(`/trades/${t.id}/handoff`, 'bob')).data, { role: 'SENDER', available: false, reason: 'RECIPIENT_NOT_VERIFIED' });
     assert.equal((await req(`/trades/${t.id}/handoff`, 'charlie')).status, 404);
   } finally { await close(); }
 });
@@ -111,7 +112,7 @@ test('cipher: ciphertext is bound to its user and tamper-evident; the token is n
   } finally { await db.close(); }
 });
 
-test('verified accounts: the URL must match the signed-in SteamID, and only then the sender receives the link', async () => {
+test('verified accounts: the URL must match the signed-in SteamID, and only then the two of an agreed trade receive the link', async () => {
   const config = await testConfig();
   const db = await connectDb(config);
   try {
@@ -130,7 +131,9 @@ test('verified accounts: the URL must match the signed-in SteamID, and only then
     await market.change('bob', t.id, 'accept', 1);
     // Demo items have no Steam asset id: no prefill, the sender adds them by hand.
     assert.deepEqual(await setup.handoff('alice', t.id), { role: 'SENDER', available: true, url: 'https://steamcommunity.com/tradeoffer/new/?partner=39734274&token=BobRealTok9', recipientSteamId64: '76561198000000002', prefill: null });
-    assert.deepEqual(await setup.handoff('bob', t.id), { role: 'RECIPIENT', available: false, reason: 'OTHER_SENDS' });
+    // S26-I: Bob can send it too, with Alice's link; nobody else can.
+    assert.deepEqual(await setup.handoff('bob', t.id), { role: 'SENDER', available: true, url: 'https://steamcommunity.com/tradeoffer/new/?partner=39734273&token=AliceTok77', recipientSteamId64: '76561198000000001', prefill: null });
+    await assert.rejects(setup.handoff('charlie', t.id), { code: 'NOT_FOUND' });
     // If the stored link stops matching the verified identity, it is not revealed.
     await db.query("UPDATE steam_trading_setup SET partner_account_id='39734275' WHERE user_id='bob'");
     assert.deepEqual(await setup.handoff('alice', t.id), { role: 'SENDER', available: false, reason: 'RECIPIENT_LINK_INVALID' });
@@ -157,8 +160,10 @@ test('S15-B: the sender gets the agreed Steam asset ids for the optional extensi
     assert.match(h.prefill!.code, /^ST-[A-Z0-9]{8}$/);
     assert.deepEqual(h.prefill!.give.map(x => x.assetId), ['1000001']);
     assert.deepEqual(h.prefill!.receive.map(x => x.assetId), ['2000001']);
-    // The recipient never receives the link or the ids.
-    assert.deepEqual(await setup.handoff('bob', t.id), { role: 'RECIPIENT', available: false, reason: 'OTHER_SENDS' });
+    // S26-I: the other one gets the same offer from their own side.
+    await setup.save('alice', 'https://steamcommunity.com/tradeoffer/new/?partner=39734273&token=AliceTok77');
+    const b = await setup.handoff('bob', t.id) as typeof h;
+    assert.deepEqual([b.prefill!.code, b.prefill!.give[0]!.assetId, b.prefill!.receive[0]!.assetId], [h.prefill!.code, '2000001', '1000001']);
     // An item that lost its Steam id (e.g. resynced away) → no prefill rather than a partial one.
     await db.query("UPDATE inventory_items SET source='demo',steam_asset_id=NULL WHERE id='b-gloves'");
     assert.equal((await setup.handoff('alice', t.id) as { prefill: unknown }).prefill, null);

@@ -29,3 +29,5 @@
 @media(max-width:560px){.set-row{grid-template-columns:minmax(0,1fr)}.set-row-actions{justify-content:flex-start}.set-modes{grid-template-columns:repeat(3,minmax(0,1fr))}.set-row .language-picker{max-width:none}}
 .set-person>div:first-child{display:flex;align-items:center;gap:12px}.set-person .avatar{width:34px;height:34px;border-radius:8px;font-size:12px;flex:none}
 .set-directory{margin-top:14px}.set-directory input{width:20px;height:20px;accent-color:var(--accent)}
+/* S25-C: a tick stays beside its text on phones too. */
+.set-row:has(>input[type=checkbox]){display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:16px}.set-row>input[type=checkbox]{flex:none}

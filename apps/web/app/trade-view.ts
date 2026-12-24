@@ -32,7 +32,7 @@ export function statusNotice(t:Pick<TradeDetail,'status'|'steamVerification'|'cl
  if(t.closureRequest)return tr('Closure requested in SkinTandem. Check Steam before confirming; the agreement is still reserved.');
  switch(t.status){
   case 'SENT':case 'COUNTERED':return canAccept?tr('Review the exact items before accepting.'):tr('Only the other participant can accept the current revision.');
-  case 'AGREED':return tr('Create the offer manually in Steam using the checklist below. Reopening requires both players to accept again.');
+  case 'AGREED':return tr('Create the offer manually in Steam using the checklist below.');
   case 'PENDING_ON_STEAM':return t.steamVerification==='VERIFIED'?tr('The Steam offer was observed by an authorized source. Confirm it in Steam.'):tr('Offer reference reported. Its Steam status is unverified.');
   case 'TRADE_PROTECTION':return tr('Steam trade protection is in effect. The trade is not final yet.');
   case 'FINAL':return tr('Exchange finalized.');

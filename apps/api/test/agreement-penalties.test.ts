@@ -5,6 +5,8 @@ import { connectDb, migrate, type Database } from '../src/db.ts';
 import { MarketplaceService } from '../src/service.ts';
 import { ModerationService } from '../src/moderation.ts';
 import { tradeCode, TradeTokenCipher, seedDemoTradingSetup } from '../src/trading-setup.ts';
+import { AccountService } from '../src/account.ts';
+import { identityHasher } from '../src/derived-keys.ts';
 import { testConfig } from './db-target.ts';
 
 async function setup() {
@@ -72,6 +74,94 @@ test('with an offer on Steam it cannot be canceled here; a declined one can, wit
     await see('DECLINED', 0);
     await m.cancelAgreement('alice', t.id, t.version);
     assert.equal((await db.query('SELECT 1 FROM sanctions')).length, 0);
+  } finally { await db.close(); }
+});
+
+test('S25-C: an agreement cannot be reopened after the first minutes to walk away without penalty', async () => {
+  const { db, m } = await setup();
+  try {
+    const t = await agree(db, m, 120), items = { offeredAssetIds: ['a-knife'], requestedAssetIds: ['b-gloves'] };
+    for (const who of ['alice', 'bob']) await assert.rejects(m.change(who, t.id, 'revise', t.version, items as never), { code: 'REOPEN_CLOSED' });
+    m.agreementMinutes = async () => 5;
+    assert.equal((await m.change('bob', t.id, 'revise', t.version, items as never)).status, 'COUNTERED');
+  } finally { await db.close(); }
+});
+
+test('S25-C: a false "I have my skins" does not tie the other one down, and costs whoever said it', async () => {
+  const { db, m } = await setup();
+  try {
+    const t = await agree(db, m, 120);
+    await db.query("UPDATE inventory_items SET source='steam',steam_asset_id=CASE id WHEN 'a-knife' THEN '9000001' ELSE '9000002' END WHERE id IN ('a-knife','b-gloves')");
+    await m.confirmReceived('alice', t.id);
+    await assert.rejects(m.cancelAgreement('bob', t.id, t.version), { code: 'CLAIM_CHECKING' });
+    m.claimMinutes = async () => 61;
+    await db.query("INSERT INTO steam_inventory_sync(user_id,last_attempt_at,last_success_at,last_result,item_count) SELECT u,now(),now(),'OK',1 FROM unnest(ARRAY['alice','bob']) u ON CONFLICT(user_id) DO UPDATE SET last_success_at=now(),last_result='OK'");
+    await db.query("UPDATE inventory_items SET removed_at=now(),tradable=false,listed=false WHERE id='a-knife'");
+    await assert.rejects(m.cancelAgreement('bob', t.id, t.version), { code: 'SKINS_MOVED' });
+    await db.query("UPDATE inventory_items SET removed_at=NULL,tradable=true WHERE id='a-knife'");
+    await m.cancelAgreement('bob', t.id, t.version);
+    assert.deepEqual([(await sanctions(db, 'alice')).length, (await sanctions(db, 'bob')).length], [1, 0]);
+  } finally { await db.close(); }
+});
+
+test('S25-C: when the inventories cannot be read, nobody is penalized for the claim; saying it oneself is no way out', async () => {
+  const { db, m } = await setup();
+  try {
+    let t = await agree(db, m, 120); m.claimMinutes = async () => 61;
+    await m.confirmReceived('alice', t.id); await m.cancelAgreement('bob', t.id, t.version);
+    assert.equal((await db.query('SELECT 1 FROM sanctions')).length, 0);
+    t = await agree(db, m, 120); await m.confirmReceived('bob', t.id); await m.cancelAgreement('bob', t.id, t.version);
+    assert.equal((await sanctions(db, 'bob')).length, 1);
+  } finally { await db.close(); }
+});
+
+test('S25-C: an offer number typed by hand holds the skins for the day, not longer', async () => {
+  const { db, m } = await setup();
+  try {
+    const t = await agree(db, m, 120), linked = await m.change('alice', t.id, 'link', t.version, '123456');
+    await assert.rejects(m.cancelAgreement('bob', t.id, linked.version), { code: 'OFFER_ON_STEAM' });
+    m.agreementMinutes = async () => 25 * 60;
+    await m.cancelAgreement('bob', t.id, linked.version);
+    assert.equal((await db.query('SELECT 1 FROM sanctions')).length, 0);
+  } finally { await db.close(); }
+});
+
+test('S25-C: asking for closure early and waiting is breaking the agreement oneself', async () => {
+  for (const [asked, fault] of [[60, 'bob'], [25 * 60, 'alice'], [5, null]] as const) {
+    const { db, m } = await setup();
+    try {
+      const t = await agree(db, m, asked), r = await m.changeClosure('bob', t.id, 'request', t.version, true);
+      await db.query("UPDATE trades SET closure_requested_at=now()-interval '49 hours' WHERE id=$1", [t.id]);
+      m.agreementMinutes = async () => asked + 49 * 60;
+      await m.changeClosure('bob', t.id, 'confirm', r.version, true);
+      assert.deepEqual((await db.query<{ user_id: string }>('SELECT user_id FROM sanctions')).map(s => s.user_id), fault ? [fault] : []);
+    } finally { await db.close(); }
+  }
+});
+
+test('S25-C: deleting the account and coming back keeps the count, with no SteamID stored', async () => {
+  const { db } = await setup(), hash = identityHasher(), m = new MarketplaceService(db, undefined, hash), steamId = '76561190000000001';
+  try {
+    await db.query("UPDATE users SET steam_id=$1,identity_verified=true WHERE id='alice'", [steamId]);
+    let t = await agree(db, m, 60); await m.cancelAgreement('alice', t.id, t.version);
+    await new AccountService(db, hash).remove('alice');
+    const [kept] = await db.query<{ identity_hash: string }>('SELECT * FROM penalty_records');
+    assert.ok(kept && !JSON.stringify(kept).includes(steamId));
+    await db.query("UPDATE users SET steam_id=$1,identity_verified=true WHERE id='bob'", [steamId]); // the same person, signed up again
+    t = await m.send('charlie', { recipientId: 'bob', offeredAssetIds: ['c-knife'], requestedAssetIds: ['b-gloves'] });
+    const a = await m.change('bob', t.id, 'accept', 1); await m.cancelAgreement('bob', t.id, a.version);
+    assert.deepEqual((await sanctions(db, 'bob')).map(s => s.days), [2], 'the second one, not a first warning');
+  } finally { await db.close(); }
+});
+
+test('S25-C: the sender is reminded 12 and 3 hours before, and both when the day is over, once each', async () => {
+  const { db, m } = await setup();
+  try {
+    const t = await agree(db, m), at = (h: number) => m.remindAgreements(new Date(Date.now() + h * 3_600_000 + 60_000));
+    assert.deepEqual([await at(2), await at(12), await at(13), await at(21), await at(22), await at(24), await at(30)], [0, 1, 0, 1, 0, 2, 0]);
+    const kinds = async (u: string) => (await db.query<{ kind: string }>("SELECT kind FROM notifications WHERE user_id=$1 AND kind LIKE 'SEND%' ORDER BY kind", [u])).map(n => n.kind);
+    assert.deepEqual([await kinds('alice'), await kinds('bob')], [['SEND_OVERDUE', 'SEND_REMINDER_12', 'SEND_REMINDER_3'], ['SEND_OVERDUE']]);
+    await m.cancelAgreement('bob', t.id, t.version);
   } finally { await db.close(); }
 });
 

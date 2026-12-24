@@ -13,4 +13,4 @@ export function proxy(request:NextRequest){
  response.headers.set('Content-Security-Policy',csp);
  return response;
 }
-export const config={matcher:[{source:'/((?!api|_next/static|_next/image|assets/|icon.svg|favicon.ico|apple-icon.png|opengraph-image.png|manifest.webmanifest|robots.txt).*)',missing:[{type:'header',key:'next-router-prefetch'},{type:'header',key:'purpose',value:'prefetch'}]}]};
+export const config={matcher:[{source:'/((?!api|_next/static|_next/image|assets/|icon.svg|favicon.ico|apple-icon.png|opengraph-image.png|manifest.webmanifest|robots.txt|sw.js).*)',missing:[{type:'header',key:'next-router-prefetch'},{type:'header',key:'purpose',value:'prefetch'}]}]};

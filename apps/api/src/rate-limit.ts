@@ -8,7 +8,7 @@ import { fail } from './errors.ts';
 // process enforces its own limits. Keys are a session actor or the socket address. Behind a
 // reverse proxy, Express `trust proxy` must be configured for that proxy only, never blindly.
 
-export type Bucket = 'ip' | 'login' | 'public' | 'read' | 'write' | 'tradeCreate' | 'message' | 'report';
+export type Bucket = 'ip' | 'login' | 'public' | 'read' | 'write' | 'sync' | 'message' | 'report';
 export type Policy = Record<Bucket, { limit: number; windowMs: number }>;
 
 export const DEFAULT_RATE_POLICY: Policy = {
@@ -16,8 +16,9 @@ export const DEFAULT_RATE_POLICY: Policy = {
   login: { limit: 20, windowMs: 60_000 },        // session creation per address
   public: { limit: 120, windowMs: 60_000 },      // the Market without signing in, per address
   read: { limit: 300, windowMs: 60_000 },        // authenticated GET per actor
-  write: { limit: 60, windowMs: 60_000 },        // authenticated POST/PATCH/DELETE per actor
-  tradeCreate: { limit: 20, windowMs: 600_000 }, // new offers per actor
+  // S25-C (Marc): offers, canceling and confirming have no limit of their own. This one only stops a runaway script.
+  write: { limit: 300, windowMs: 60_000 },       // authenticated POST/PATCH/DELETE per actor
+  sync: { limit: 20, windowMs: 600_000 },        // inventory reads asked by hand (each one is a request to Steam)
   message: { limit: 20, windowMs: 60_000 },      // chat messages per actor
   report: { limit: 10, windowMs: 3_600_000 },    // reports + disputes per actor
 };
@@ -100,7 +101,7 @@ export class ActorRateGuard implements CanActivate {
     if (override === false) return true;
     const write = !['GET', 'HEAD', 'OPTIONS'].includes(req.method.toUpperCase());
     let wait = this.limiter.hit(write ? 'write' : 'read', actor);
-    if (!wait && (override === 'tradeCreate' || override === 'message' || override === 'report')) wait = this.limiter.hit(override, actor);
+    if (!wait && (override === 'sync' || override === 'message' || override === 'report')) wait = this.limiter.hit(override, actor);
     if (wait) reject(ctx.switchToHttp().getResponse<Response>(), wait);
     return true;
   }

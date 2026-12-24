@@ -16,8 +16,9 @@ const stored=()=>{try{return typeof window==='undefined'?null:window.localStorag
 const raw=stored(),saved=readSaved(raw,Date.now());
 export const currency=saved?.code??'EUR',rate=saved?.rate??1,rateDate=saved?.date??null;
 
-/** Dollars read as $; other dollars (CA$, A$…) keep their letters. */
-const display=(code:string):Intl.NumberFormatOptions=>code==='USD'?{currencyDisplay:'narrowSymbol'}:{};
+/** S25-C: the short sign (¥, ₺, zł, kr), since the person chose the currency. Other dollars keep their letters: $ is only the US one. */
+const short=(code:string)=>new Intl.NumberFormat('en',{style:'currency',currency:code,currencyDisplay:'narrowSymbol'}).formatToParts(0).find(p=>p.type==='currency')?.value;
+const display=(code:string):Intl.NumberFormatOptions=>code==='USD'||short(code)!=='$'?{currencyDisplay:'narrowSymbol'}:{};
 export function formatter(code:string,by:number,options:Intl.NumberFormatOptions={}){
  const f=new Intl.NumberFormat(moneyLocale,{style:'currency',currency:code,...display(code),...options});
  return (euroCents:number)=>f.format(euroCents/100*by);

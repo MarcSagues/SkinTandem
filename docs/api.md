@@ -77,8 +77,8 @@ Fixed windows per API process (`apps/api/src/rate-limit.ts`, overridable through
 | `ip` | client address | 600 / min | every request, before session lookup |
 | `login` | client address | 20 / min | `POST /auth/demo` |
 | `read` | session actor | 300 / min | authenticated GET |
-| `write` | session actor | 60 / min | authenticated POST/PATCH/DELETE |
-| `tradeCreate` | session actor | 20 / 10 min | `POST /trades` |
+| `write` | session actor | 300 / min | authenticated POST/PATCH/DELETE |
+| `sync` | session actor | 20 / 10 min | manual inventory sync. Offers, cancel and confirm have no limit of their own (S25-C) |
 | `message` | session actor | 20 / min | `POST /trades/:id/messages` |
 | `report` | session actor | 10 / hour | `POST /reports`, `POST /trades/:id/disputes` |
 
@@ -177,3 +177,7 @@ When present, the optional attachments object contains arrays of stickers and ch
 - `GET /me/export`: the user's own data as JSON (never the Trade URL token). `report` rate bucket.
 - `DELETE /me` with `{"confirm":"DELETE"}`: Steam mode only. 409 `OPEN_AGREEMENTS`, `ACCOUNT_RESTRICTED` or `STAFF_ACCOUNT` when it cannot be deleted yet. Open offers expire and the other trader is notified; trade history stays, pointing to an anonymous row.
 - `/docs` (Swagger) exists only in the local demo.
+
+- `GET /me/push` (public key), `POST /me/push` and `DELETE /me/push` `{endpoint}`: browser notifications (ADR-018).
+- `PATCH /me/directory` accepts `visible` and/or `steamProfile`: hides the Steam profile link and the search by SteamID (S25-C).
+- `GET` and `PUT /me/auto-list` `{on, minMinor}`: list new skins by themselves (S25-C).

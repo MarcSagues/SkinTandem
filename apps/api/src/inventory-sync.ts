@@ -251,12 +251,12 @@ export class InventorySyncController {
   @Get('me/inventory/sync')
   async status(@Actor() actor: string) { return this.sync.status(await this.svc.actor(actor)); }
 
-  @RateLimit('tradeCreate')
+  @RateLimit('sync')
   @HttpCode(200)
   @Post('me/inventory/sync')
   async run(@Actor() actor: string) { return this.sync.sync(await this.svc.actor(actor)); }
 
-  @RateLimit('tradeCreate')
+  @RateLimit('sync')
   @HttpCode(200)
   @Post('me/inventory/sync-details')
   async runDetails(@Actor() actor: string) { return this.sync.sync(await this.svc.actor(actor),true); }

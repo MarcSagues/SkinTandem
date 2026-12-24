@@ -63,10 +63,10 @@ export class ApiController {
   const [mine,theirs]=await Promise.all([this.holdings.verifyHolding(actor,offered),this.holdings.verifyHolding(recipientId,requested)]);
   return {verified:mine.verified&&theirs.verified,missingOffered:mine.missing,missingRequested:theirs.missing};
  }
- @RateLimit('tradeCreate') @HttpCode(200) @Post('trades/precheck') async precheck(@Actor()actor:string,@Body()body:unknown){
+ @HttpCode(200) @Post('trades/precheck') async precheck(@Actor()actor:string,@Body()body:unknown){
   const dto=parse(PrecheckInput,body);return this.holdingCheck(await this.svc.actor(actor),dto.recipientId,dto.offeredAssetIds,dto.requestedAssetIds);
  }
- @RateLimit('tradeCreate') @Post('trades') async send(@Actor()actor:string,@Body()body:unknown){
+ @Post('trades') async send(@Actor()actor:string,@Body()body:unknown){
   const who=await this.svc.actor(actor),dto=parse(CreateTradeInput,body);
   const check=await this.holdingCheck(who,dto.recipientId,dto.offeredAssetIds,dto.requestedAssetIds);
   if(check.missingRequested.length)fail(409,'ASSET_GONE','A skin in this offer is no longer in the other trader\'s Steam inventory.');
@@ -80,8 +80,7 @@ export class ApiController {
  @Post('trades/:id/decline') async decline(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.change(await this.svc.actor(actor),parse(Id,id),'decline',parse(ExpectedVersion,body).expectedVersion)}
  @Post('trades/:id/withdraw') async withdraw(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.change(await this.svc.actor(actor),parse(Id,id),'withdraw',parse(ExpectedVersion,body).expectedVersion)}
  @Post('trades/:id/steam-offer') async link(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){const d=parse(LinkOfferInput,body);return this.svc.change(await this.svc.actor(actor),parse(Id,id),'link',d.expectedVersion,d.offerId)}
- @RateLimit('tradeCreate') @HttpCode(200) @Post('trades/:id/cancel') async cancelAgreement(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.cancelAgreement(await this.svc.actor(actor),parse(Id,id),parse(ExpectedVersion,body).expectedVersion)}
- @RateLimit('tradeCreate') @Post('trades/:id/closure/request') async requestClosure(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){const d=parse(UnverifiedClosureInput,body);return this.svc.changeClosure(await this.svc.actor(actor),parse(Id,id),'request',d.expectedVersion,d.confirmedNoOpenOffer)}
+ @Post('trades/:id/closure/request') async requestClosure(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){const d=parse(UnverifiedClosureInput,body);return this.svc.changeClosure(await this.svc.actor(actor),parse(Id,id),'request',d.expectedVersion,d.confirmedNoOpenOffer)}
  @Post('trades/:id/closure/withdraw') async withdrawClosure(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.changeClosure(await this.svc.actor(actor),parse(Id,id),'withdraw',parse(ExpectedVersion,body).expectedVersion)}
  @Post('trades/:id/closure/confirm') async confirmClosure(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){const d=parse(UnverifiedClosureInput,body);return this.svc.changeClosure(await this.svc.actor(actor),parse(Id,id),'confirm',d.expectedVersion,d.confirmedNoOpenOffer)}
  @Get('trades/:id/messages') async messages(@Actor()actor:string,@Param('id')id:string,@Query('before')before?:string){return this.svc.messages(await this.svc.actor(actor),parse(Id,id),before===undefined?undefined:parse(Id,before))}

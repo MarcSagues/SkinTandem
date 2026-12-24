@@ -9,7 +9,7 @@ export function contentSecurityPolicy(nonce:string,dev:boolean,apiBase?:string):
   "style-src 'self' 'unsafe-inline'",
   // Skins come from one Steam host; sticker and charm artwork keeps the CDN Steam chose (steam-adapter/src/stickers.ts).
   "img-src 'self' data: https://*.steamstatic.com https://steamcdn-a.akamaihd.net",
-  "font-src 'self'",`connect-src ${connect}`,
+  "font-src 'self'","worker-src 'self'",`connect-src ${connect}`,
   "object-src 'none'","base-uri 'none'","form-action 'self'","frame-src 'none'","frame-ancestors 'none'",
   ...(dev?[]:['upgrade-insecure-requests']),
  ].join('; ');

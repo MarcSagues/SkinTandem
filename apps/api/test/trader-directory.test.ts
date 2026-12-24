@@ -31,7 +31,7 @@ test('order, search, blocks, sanctions, private inventories and leaving the list
     assert.deepEqual(await list('alice'), []); assert.deepEqual(await list('bob', 'alice'), []);
     await db.query('DELETE FROM user_blocks');
     const directory = new TraderDirectory(db);
-    assert.deepEqual(await directory.visible('alice'), { visible: true });
+    assert.deepEqual(await directory.visible('alice'), { visible: true, steamProfile: true });
     await directory.setVisible('alice', false); assert.equal((await directory.list('bob', 'alice')).total, 0);
     await directory.setVisible('alice', true); assert.equal((await directory.list('bob', 'alice')).total, 1);
     await db.query("INSERT INTO sanctions(id,user_id,kind,note,issued_by,ends_at) VALUES('x','alice','RESTRICTED','x','mod',now()+interval '1 day')");
@@ -49,7 +49,7 @@ test('HTTP: needs a session and bounds its input', async () => {
     const ok = await fetch(url + '/traders?q=bob&offset=0', { headers });
     assert.equal(ok.status, 200); assert.equal((await ok.json() as { items: { id: string }[] }).items[0]!.id, 'bob');
     for (const bad of ['offset=-1', 'offset=x', 'q=' + 'a'.repeat(65), 'evil=1']) assert.equal((await fetch(url + '/traders?' + bad, { headers })).status, 422, bad);
-    assert.deepEqual(await (await fetch(url + '/me/directory', { method: 'PATCH', headers, body: JSON.stringify({ visible: false }) })).json(), { visible: false });
+    assert.deepEqual(await (await fetch(url + '/me/directory', { method: 'PATCH', headers, body: JSON.stringify({ visible: false }) })).json(), { visible: false, steamProfile: true });
     assert.equal((await fetch(url + '/traders/bob', { headers })).status, 200, 'profiles still answer');
   } finally { await close(); }
 });

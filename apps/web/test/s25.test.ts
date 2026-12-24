@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import type {TradeDetail} from '../app/api-types';
-import {cancelCost,handedPhase,CANCEL_GRACE_MINUTES,SEND_WITHIN_HOURS} from '../app/handed-phase';
+import {cancelCost,handedPhase,CANCEL_GRACE_MINUTES,CLAIM_CHECK_MINUTES,SEND_WITHIN_HOURS} from '../app/handed-phase';
 import {hasCondition} from '../app/request-target';
 const at='2026-12-24T10:00:00.000Z',min=60_000,trade=(x:Partial<TradeDetail>={})=>({status:'AGREED',initiatorId:'alice',recipientId:'bob',revision:{number:1},steamObservations:[],events:[{id:'e',kind:'AGREEMENT_REACHED',actor_id:'bob',status:'AGREED',created_at:at,payload:{}}],...x}) as unknown as TradeDetail;
 const cost=(who:string,minutes:number,x:Partial<TradeDetail>={})=>cancelCost(trade(x),who,Date.parse(at)+minutes*min);
@@ -16,7 +16,7 @@ test('free at first; then it costs; after a day only the sender who never sent i
 });
 test('the web and the API use the same limits',()=>{
  const api=readFileSync(new URL('../../api/src/service.ts',import.meta.url),'utf8');
- assert.match(api,new RegExp(`CANCEL_GRACE_MINUTES=${CANCEL_GRACE_MINUTES},SEND_WITHIN_HOURS=${SEND_WITHIN_HOURS},PENALTY_DAYS=\\[0,2,7,30\\]`));
+ assert.match(api,new RegExp(`CANCEL_GRACE_MINUTES=${CANCEL_GRACE_MINUTES},SEND_WITHIN_HOURS=${SEND_WITHIN_HOURS},CLAIM_CHECK_MINUTES=${CLAIM_CHECK_MINUTES},PENALTY_DAYS=\\[0,2,7,30\\]`));
 });
 test('a canceled trade has its own ending',()=>{
  assert.equal(handedPhase(trade({status:'CLOSED_UNVERIFIED',events:[{id:'x',kind:'AGREEMENT_CANCELED',actor_id:'bob',status:'CLOSED_UNVERIFIED',created_at:at}]} as unknown as Partial<TradeDetail>),'alice'),'canceled');

@@ -19,7 +19,7 @@ const DELETED_NAME = 'Deleted account', DELETED_MESSAGE = '[deleted]';
  * a new, empty account.
  */
 export class AccountService {
-  constructor(private readonly db: Database) {}
+  constructor(private readonly db: Database, private readonly identityHash?: (steamId: string) => string) {}
 
   async export(actor: string) {
     const q = <T extends Record<string, unknown>>(sql: string) => this.db.query<T>(sql, [actor]);
@@ -28,7 +28,7 @@ export class AccountService {
       exportedAt: new Date().toISOString(), account: account ?? null,
       // Never the Trade URL token: the user already has it on Steam, and an export is a file that travels.
       tradingSetup: (await q('SELECT partner_account_id,inventory_visibility,updated_at FROM steam_trading_setup WHERE user_id=$1'))[0] ?? null,
-      settings: (await q('SELECT default_margin_pct,default_max_discount_pct,show_in_traders FROM user_settings WHERE user_id=$1'))[0] ?? null,
+      settings: (await q('SELECT default_margin_pct,default_max_discount_pct,show_in_traders,show_steam_profile,auto_list_since,auto_list_min_minor FROM user_settings WHERE user_id=$1'))[0] ?? null,
       inventory: await q('SELECT title,wear,float,phase,steam_asset_id,listed,sampled_at,removed_at FROM inventory_items WHERE owner_id=$1 ORDER BY title,id'),
       listings: await q('SELECT id,asset_id,status,created_at FROM listings WHERE owner_id=$1 ORDER BY created_at'),
       requests: await q('SELECT id,target_kind,target_category,target_title,active,created_at FROM requests WHERE owner_id=$1 ORDER BY created_at'),
@@ -44,7 +44,7 @@ export class AccountService {
     return this.db.transaction(async q => {
       // Same gate as every trade write: no offer can be accepted while the account is going away.
       await q.exec('LOCK TABLE trades IN SHARE ROW EXCLUSIVE MODE');
-      const [user] = await q.query('SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE', [actor]);
+      const [user] = await q.query('SELECT id,steam_id FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE', [actor]);
       if (!user) fail(404, 'NOT_FOUND', 'Account not found');
       if ((await q.query('SELECT 1 FROM staff_roles WHERE user_id=$1', [actor])).length) fail(409, 'STAFF_ACCOUNT', 'A moderator account must lose its role before it can be deleted.');
       if (await activeRestriction(q, actor)) fail(409, 'ACCOUNT_RESTRICTED', 'A restricted account can be deleted once the restriction ends. You can still appeal.');
@@ -59,6 +59,8 @@ export class AccountService {
           INSERT INTO notifications(id,user_id,trade_id,kind,message) SELECT gen_random_uuid()::text,$2,$1,'ACCOUNT_DELETED','Offer closed: the other trader deleted their account' FROM e`,
           [t.id, other, JSON.stringify({ version: t.version, revision: t.current_revision })]);
       }
+      // S25-C (ADR-017): penalties keep counting for their 90 days if this Steam account comes back. Only a keyed hash is kept.
+      if (user.steam_id && this.identityHash) await q.query("INSERT INTO penalty_records(sanction_id,identity_hash,created_at) SELECT id,$2,created_at FROM sanctions WHERE user_id=$1 AND issued_by IS NULL AND revoked_at IS NULL AND created_at>now()-interval '90 days' ON CONFLICT DO NOTHING", [actor, this.identityHash(String(user.steam_id))]);
       for (const sql of [
         'DELETE FROM listings WHERE owner_id=$1',
         'DELETE FROM request_targets WHERE request_id IN (SELECT id FROM requests WHERE owner_id=$1)',
@@ -67,6 +69,7 @@ export class AccountService {
         'DELETE FROM notifications WHERE user_id=$1',
         'DELETE FROM steam_offer_observations WHERE observer_id=$1',
         'DELETE FROM extension_tokens WHERE user_id=$1',
+        'DELETE FROM push_subscriptions WHERE user_id=$1',
         'DELETE FROM user_settings WHERE user_id=$1',
         'DELETE FROM steam_inventory_sync WHERE user_id=$1',
         'DELETE FROM steam_trading_setup WHERE user_id=$1',

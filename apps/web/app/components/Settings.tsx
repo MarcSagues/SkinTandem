@@ -1,6 +1,7 @@
 'use client';
 // S06-A: Settings — appearance (per device) and listing defaults (per account).
 import LanguagePicker from './LanguagePicker';
+import CurrencyPicker,{rateNote} from './CurrencyPicker';
 import {tr} from '../i18n';
 import {useEffect,useState} from 'react';
 import {TradingSetupPanel} from './TradingSetup';
@@ -52,6 +53,7 @@ export default function Settings({api,me,onSetupChanged,onExtension}:{api:Api;me
     <div className="set-row"><div><strong>{tr('Mode')}</strong><small>{tr('Saved on this device.')}</small></div><div className="set-modes" role="group" aria-label={tr('Mode')}>{(['dark','light','system'] as const).map(x=><button type="button" className="set-mode" key={x} aria-pressed={look.mode===x} onClick={()=>change({...look,mode:x})}><i aria-hidden="true">{x==='system'?[tile('dark'),tile('light')]:tile(x)}</i>{x==='system'?tr('System'):x==='dark'?tr('Dark'):tr('Light')}</button>)}</div></div>
     <div className="set-row"><div><strong>{tr('Accent colour')}</strong><small>{ACCENTS.find(a=>a.id===look.accent)?.name}</small></div><div className="set-accents" role="group" aria-label={tr('Accent colour')}>{ACCENTS.map(a=><button type="button" className="set-accent" key={a.id} aria-pressed={look.accent===a.id} aria-label={a.name} title={a.name} onClick={()=>change({...look,accent:a.id})}><i style={{background:themeTokens(preview,a.id).accent}} aria-hidden="true"/></button>)}</div></div>
     <div className="set-row"><div><strong>{tr('Language')}</strong><small>{tr('Changing it reloads the page.')}</small></div><LanguagePicker bare/></div>
+    <div className="set-row"><div><strong>{tr('Currency')}</strong><small>{rateNote()}</small></div><CurrencyPicker label={false}/></div>
    </div></section>
    {canHaveExtension()&&<section id="extension" aria-labelledby="ext-title"><h2 id="ext-title">{tr('Browser extension')}</h2><div className="set-rows"><div className="set-row"><div><strong>{ext?tr('Installed · v{0}',ext):tr('Not installed')}</strong><small>{tr('Optional. It selects the agreed items for you in Steam\'s trade window.')}</small></div><div className="set-row-actions"><button type="button" className="btn outline sm" onClick={onExtension}>{ext?tr('How it works'):tr('Set up the extension')}</button></div></div></div></section>}
    <AccountData api={api}/>

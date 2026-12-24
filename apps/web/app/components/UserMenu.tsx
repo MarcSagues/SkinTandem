@@ -4,6 +4,7 @@
 import {tr} from '../i18n';
 import {canHaveExtension} from '../extension';
 import Avatar from './Avatar';
+import CurrencyPicker from './CurrencyPicker';
 import {useEffect,useRef,useState,type KeyboardEvent} from 'react';
 import './user-menu.css';
 
@@ -41,6 +42,7 @@ export default function UserMenu({name,avatar,signedInWith,busy,onAction}:{name:
   </button>
   {open&&<div className="user-menu-pop" role="menu" aria-label={tr('Account')} onKeyDown={onMenuKey}>
    <div className="user-menu-head" role="presentation"><Avatar name={name} hash={avatar}/><div><strong>{name}</strong><small>{signedInWith}</small></div></div>
+   <div className="user-menu-currency" role="presentation"><CurrencyPicker short/></div>
    {USER_MENU.map(m=><button key={m.id} type="button" role="menuitem" className={`user-menu-item${m.separated?' separated':''}${m.id==='signout'?' danger':''}`}
     disabled={busy&&m.id==='signout'} onClick={()=>{close(m.id!=='signout');onAction(m.id)}}>{m.label}</button>)}
   </div>}

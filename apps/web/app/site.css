@@ -91,3 +91,7 @@ body>.main{flex:1 0 auto;width:100%}
 @media(max-width:480px){.inventory-page .inventory-toolbar .segment button{padding-inline:2px;font-size:12.5px}.inventory-page .inventory-toolbar .segment small{font-size:11px}}
 /* S24-H */
 .profile-listed{margin:22px 0 12px;font-size:18px}
+
+.topright>.currency-picker .select{width:auto;padding-right:26px}.topright>.currency-picker>span{display:none}
+/* Phones: the visitor's bar keeps the name, the language and Sign in; the currency is in the account menu. */
+@media(max-width:480px){.topright>.currency-picker{display:none}}

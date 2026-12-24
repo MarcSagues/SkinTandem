@@ -1,6 +1,7 @@
 'use client';
 // S06-E: what a visitor sees before signing in. Says what SkinTandem is in one screen; the demo keeps its account list.
 import LanguagePicker from './LanguagePicker';
+import CurrencyPicker from './CurrencyPicker';
 import {tr} from '../i18n';
 import {nameOf} from '../api-types';
 import {useEffect,useState} from 'react';
@@ -16,7 +17,7 @@ const STEPS=[[tr('Find a trader'),tr('List your skins or say what you want. Matc
 
 export type SignInProps={onSteam:()=>void;capabilities:LoginCapabilities|null|undefined;error:string;busy:boolean;demoAccounts:readonly string[];steamHref:string|null;onDemo:(actor:string)=>void;onRetry:()=>void};
 export default function SignIn({capabilities,error,busy,demoAccounts,steamHref,onDemo,onRetry,onSteam,listingsUrl}:SignInProps&{listingsUrl:string}){
- return <><header className="topbar"><span className="brand"><span className="brandmark"><i/><i/></span><span className="wordmark">SKIN<em>TANDEM</em></span></span><div className="topright"><LanguagePicker/></div></header>
+ return <><header className="topbar"><span className="brand"><span className="brandmark"><i/><i/></span><span className="wordmark">SKIN<em>TANDEM</em></span></span><div className="topright"><CurrencyPicker short/><LanguagePicker/></div></header>
   <main className="main landing">
    <section className="landing-copy"><h1>{tr('Trade CS2 skins, skin for skin')}</h1>
     <p>{tr('Agree a swap directly with another player and complete it on Steam. No deposits, no balance, no fees.')}</p>

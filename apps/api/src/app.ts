@@ -75,7 +75,7 @@ export async function makeApp(config:Config):Promise<{app:INestApplication;metri
  // The API only returns JSON: nothing it serves may run, be framed or be sniffed as a page (the demo's Swagger UI excepted).
  app.use((req:Request,res:Response,next:()=>void)=>{if(!config.demo||req.path.startsWith('/api/')){res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'");res.setHeader('X-Content-Type-Options','nosniff')}next()});
  app.use(requestObservability(metrics,log));app.use('/metrics',(req:ObservedRequest,res:Response,next:()=>void)=>req.method==='GET'?void metricsHandler(metrics,db,config.metricsToken)(req,res):next());
- app.useGlobalFilters(new ErrorFilter(metrics,log));app.useBodyParser('json',{limit:'32kb'});
+ app.useGlobalFilters(new ErrorFilter(metrics,log));app.useBodyParser('json',{limit:'96kb'}) /* 1000 item ids in one bulk listing */;
  const limiter=new RateLimiter({...DEFAULT_RATE_POLICY,...config.rateLimits},Date.now,50_000,bucket=>metrics.inc('skintandem_rate_limited_total',{bucket})),reflector=app.get(Reflector);
  // Order matters: address cap before any session lookup, per-actor caps once the session is known.
  app.useGlobalGuards(new AddressRateGuard(reflector,limiter),new SessionGuard(reflector,sessions,settings),new ActorRateGuard(reflector,limiter));

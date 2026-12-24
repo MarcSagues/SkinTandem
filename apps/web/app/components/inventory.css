@@ -1,0 +1,13 @@
+/* S25-A: inventory and stall, like two shelves. */
+.inv-head{align-items:center;margin-bottom:14px}.inv-head .actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px}
+.sync-btn .icon{width:16px;height:16px}.sync-btn .spin{animation:inv-spin 1s linear infinite}@keyframes inv-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.sync-btn .spin{animation:none}}
+.inv-head .sync-warn{flex-basis:100%;margin:0;color:var(--red);font-size:14px;text-align:right}
+.inv-views{display:flex;gap:28px;border-bottom:1px solid var(--border-light);margin-bottom:16px}
+.inv-views button{all:unset;box-sizing:border-box;cursor:pointer;padding:6px 2px 12px;border-bottom:3px solid transparent;margin-bottom:-1px;color:var(--muted);display:grid;gap:2px}
+.inv-views strong{font-size:18px;font-weight:700}.inv-views strong span{font-weight:500;color:var(--muted);margin-left:3px}.inv-views small{font-size:14px;font-variant-numeric:tabular-nums}
+.inv-views .active{border-color:var(--accent);color:var(--text)}.inv-views button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.inventory-toolbar .inv-all{white-space:nowrap}
+.inv-dock{position:sticky;bottom:14px;z-index:20;display:flex;align-items:center;gap:10px;margin:18px auto 0;max-width:640px;padding:12px 14px 12px 18px;border:1px solid var(--border-light);border-radius:14px;background:var(--surface-2);box-shadow:0 14px 40px #0009}
+.inv-dock>div{margin-right:auto;display:grid}.inv-dock strong{font-size:16px}.inv-dock small{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+.inv-confirm{display:grid;gap:14px;justify-items:start}.inv-confirm p{margin:0;color:var(--muted)}
+@media(max-width:700px){.inv-views{gap:0}.inv-views button{flex:1;text-align:center}.inv-dock{bottom:calc(74px + env(safe-area-inset-bottom));border-radius:12px;padding:10px 12px}.inv-dock .btn{padding-inline:14px}.inventory-toolbar .inv-all{flex:1 1 40%}.inventory-toolbar .sort{flex:1 1 40%}}

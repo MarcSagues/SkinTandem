@@ -16,6 +16,8 @@ def shot(page,name):
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"),headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
     page=browser.new_page(viewport={"width":1440,"height":920},device_scale_factor=1)
+    # S25-A: the extension prompt opens on every agreed trade without it.
+    page.add_locator_handler(page.get_by_role("button",name="Not now",exact=True),lambda b:b.click())
     page.set_default_timeout(12000)
     errors=[]
     page.on("pageerror",lambda e: errors.append(str(e)))
@@ -269,6 +271,7 @@ with sync_playwright() as p:
         assert mobile.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"),f"Mobile {tab} overflows horizontally"
     expect(mobile.get_by_text("Reserved in agreement",exact=True)).to_have_count(0)
     mnav.get_by_role("button",name="Inventory").click()
+    mobile.get_by_role("tab",name="My stall").click()
     expect(mobile.get_by_text("Reserved in agreement",exact=True)).to_be_visible()
     shot(mobile,"06-mobile-inventory.png")
     assert not errors, errors

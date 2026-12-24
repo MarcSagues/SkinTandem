@@ -1,0 +1,14 @@
+.xp{display:grid;gap:14px}.xp h3{margin:4px 0 0;font-size:24px;line-height:1.15}.xp ul{margin:0;padding:0;list-style:none;display:grid;gap:9px;font-size:15.5px;line-height:1.4}.xp small{color:var(--muted);font-size:13.5px}
+.xp li{padding-left:28px;position:relative}.xp li::before{content:"";position:absolute;left:3px;top:4px;width:13px;height:7px;border-left:2.5px solid var(--green);border-bottom:2.5px solid var(--green);transform:rotate(-45deg)}
+/* The moment it saves you: the agreed skins drop into Steam's offer by themselves. */
+.xp-stage{border:1px solid var(--border-light);border-radius:12px;overflow:hidden;background:#171a21}
+.xp-window{display:flex;align-items:center;gap:6px;padding:9px 12px;background:#0f1218;color:#8f98a0;font-size:12.5px}.xp-window i{width:9px;height:9px;border-radius:50%;background:#2f3640}.xp-window b{margin-left:8px;font-weight:500}
+.xp-offer{display:grid;grid-template-columns:1fr 26px 1fr;align-items:center;gap:12px;padding:20px 16px}.xp-offer .icon{width:24px;color:#66c0f4;stroke:currentColor}
+.xp-side{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;min-height:74px;align-items:center;border:1px dashed #3a4452;border-radius:9px;padding:9px}
+.xp-side span{animation:xp-drop .55s cubic-bezier(.2,1.1,.4,1) both}.xp-side.right span{--x:24px}.xp-side.left span{--x:-24px}
+@keyframes xp-drop{from{opacity:0;transform:translate(var(--x),-46px) rotate(-6deg)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.xp-side span{animation:none}}
+.cancel-trade{display:grid;gap:14px;font-size:15.5px;line-height:1.5}.cancel-trade p{margin:0}.cancel-trade small{color:var(--muted);font-size:13.5px}.cancel-trade .btn{justify-self:start}
+.cancel-ladder{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--border-light);border-radius:10px;overflow:hidden}
+.cancel-ladder li{padding:11px 12px;font-size:14px;line-height:1.35}.cancel-ladder li+li{border-left:1px solid var(--border-light)}.cancel-ladder strong{display:block;font-size:13px;color:var(--muted);font-weight:600;margin-bottom:2px}
+@media(max-width:560px){.cancel-ladder{grid-template-columns:1fr 1fr}.cancel-ladder li:nth-child(3){border-left:0}.cancel-ladder li:nth-child(n+3){border-top:1px solid var(--border-light)}}

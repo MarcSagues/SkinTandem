@@ -9,8 +9,8 @@ import {sum,hasEstimate,estimateText,compareEstimate} from '../trade-view';
 import {estimateTooltip} from '../api-types';
 import './looking-for.css';
 import {anyCategory,ITEM_CATEGORIES} from '../categories';
-import {phasesOf,skinLabel,skinOptions,wantedLabel,bundlePrefill,type AlsoWant,type SkinOption} from '../request-target';
-import {type Target,type DraftPrefill,broadTargets,targetName,targetOf,sameTarget,ownMatchPrefill,communityPrefill,filterCommunity} from '../request-target';
+import {hasCondition,phasesOf,skinLabel,skinOptions,wantedLabel,bundlePrefill,type AlsoWant,type SkinOption} from '../request-target';
+import {type Target,type DraftPrefill,broadTargets,targetName,targetOf,ownMatchPrefill,communityPrefill,filterCommunity} from '../request-target';
 
 import {itemDetailText,type ItemDetails} from "../api-types";
 export type LFItem=ItemDetails & {id:string;owner_id:string;title:string;category:string;wear:string;phase:string|null;price_minor:number;tradable:boolean;listed:boolean;reserved?:boolean;float?:number|string|null;price_known?:boolean;catalog_key?:string;source?:string;sampled_at?:string;price_source?:string|null;price_observed_at?:string|null;icon_path?:string|null;rarity_color?:string|null};
@@ -35,7 +35,6 @@ const fuzzy=(q:string,t:string)=>{const a=norm(q),b=norm(t);return !a||b.include
 const wearLabels:Record<Wear,string>={FN:tr('Factory New'),MW:tr('Minimal Wear'),FT:'Field-Tested',WW:'Well-Worn',BS:'Battle-Scarred'};
 const maxByWear:Record<Wear,number>={FN:.07,MW:.15,FT:.38,WW:.45,BS:1};
 const minByWear:Record<Wear,number>={FN:0,MW:.07,FT:.15,WW:.38,BS:.45};
-const wearOf=(n:number):Wear=>n<.07?'FN':n<.15?'MW':n<.38?'FT':n<.45?'WW':'BS';
 const available=(x:LFItem)=>x.tradable&&!x.reserved;
 /** What a request wants, as pictures: the first skin (or a whole category) and the others wanted with it. */
 type Wanting=Pick<Request,'target_kind'|'target_category'|'target_title'|'phase'|'also_want'>&{target_icon?:string|null;target_rarity?:string|null};
@@ -68,60 +67,68 @@ const WEARS=['FN','MW','FT','WW','BS'] as const;
 function SkinOptions({options,onPick,label,empty}:{options:SkinOption[];onPick:(x:SkinOption)=>void;label:string;empty:string}){
  return <div className="lf-autocomplete" aria-label={label}>{options.length?options.map(x=><button type="button" className="lf-suggestion" key={x.key} onClick={()=>onPick(x)}><Pic size="sm" item={{title:x.title,phase:x.phase,icon_path:x.icon,category:x.category}}/><span>{x.label}</span></button>):<p className="lf-hint">{empty}</p>}</div>;
 }
+const broadName=(t:Target)=>t.kind==='category'?anyCategory(t.category):tr('Any item');
 function WearChips({value,onChange,label}:{value:Wear|null;onChange:(w:Wear|null)=>void;label:string}){
  return <div className="lf-chips" role="group" aria-label={label}><button type="button" className="lf-chip" aria-pressed={!value} onClick={()=>onChange(null)}>{tr('Any')}</button>{WEARS.map(w=><button type="button" className="lf-chip" key={w} aria-pressed={value===w} title={wearLabels[w]} aria-label={wearLabels[w]} onClick={()=>onChange(w)}>{w}</button>)}</div>;
 }
-/** S24-G: one more skin wanted in the same request ("two skins of €500 for my €1,000 one"). */
-function AddWantedSkin({api,catalog,onAdd,onCancel}:{api?:API;catalog:CatalogItem[];onAdd:(x:AlsoWant&Picture)=>void;onCancel:()=>void}){
- const [query,setQuery]=useState(''),[wear,setWear]=useState<Wear|null>(null);
+/**
+ * S25-A (Marc): one skin at a time. Search, pick it, choose its condition, accept; then it is one line and the step is gone until
+ * "Add another skin". The condition is asked only for a specific weapon, knife or gloves that has one.
+ */
+type Wanted={title:string;phase:string|null;wear:Wear|null;maxFloat:string;icon?:string|null;category?:string|null};
+function WantStep({api,catalog,first,start,onDone,onBroad,onCancel}:{api?:API;catalog:CatalogItem[];/** Broad requests ("any knife") only as the whole request. */first:boolean;start:Wanted|null;onDone:(x:Wanted)=>void;onBroad:(t:Target)=>void;onCancel?:()=>void}){
+ const [query,setQuery]=useState(''),[skin,setSkin]=useState<Wanted|null>(start),[error,setError]=useState('');
  const options=useSkinSuggestions(api,catalog,query);
- return <div className="lf-also-add">
-  <div className="lf-also-row"><input className="input" autoFocus type="search" autoComplete="off" placeholder={tr('Search another skin…')} aria-label={tr('Search another wanted skin')} value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Escape')onCancel()}}/><button type="button" className="btn sm outline" onClick={onCancel}>{tr('Cancel')}</button></div>
-  <WearChips value={wear} onChange={setWear} label={tr('Condition of the other skin')}/>
-  {query.trim().length>0&&<SkinOptions options={options} label={tr('Other skin suggestions')} empty={tr('No skins found.')} onPick={x=>onAdd({title:x.title,phase:x.phase,wear,icon_path:x.icon})}/>}
+ const pick=(x:SkinOption)=>{const next={title:x.title,phase:x.phase,wear:null,maxFloat:'1',icon:x.icon,category:x.category};setQuery('');if(hasCondition(x.title,x.category))setSkin(next);else onDone(next)};
+ function accept(){if(!skin)return;const f=Number(skin.maxFloat.replace(',','.')||(skin.wear?maxByWear[skin.wear]:1));
+  if(!Number.isFinite(f)||f<0||f>1){setError(tr('Maximum float must be between 0 and 1.'));return}
+  if(skin.wear&&(f<minByWear[skin.wear]||f>maxByWear[skin.wear])){setError(tr('Condition and maximum float must agree.'));return}
+  onDone({...skin,maxFloat:String(f)})}
+ if(skin)return <div className="lf-step" role="group" aria-label={tr('Condition of {0}',skinLabel(skin.title,skin.phase))}>
+  <div className="lf-step-skin"><Pic size="lg" item={{title:skin.title,phase:skin.phase,icon_path:skin.icon}}/><strong>{skinLabel(skin.title,skin.phase)}</strong></div>
+  <WearChips value={skin.wear} label={tr('Condition')} onChange={wear=>{setError('');setSkin({...skin,wear,maxFloat:wear?String(maxByWear[wear]):'1'})}}/>
+  {first&&<label className="lf-step-float">{tr('Maximum float')}<input className="input" inputMode="decimal" value={skin.maxFloat} onChange={e=>setSkin({...skin,maxFloat:e.target.value})}/></label>}
+  {error&&<p role="alert" className="lf-error">{error}</p>}
+  <div className="lf-step-actions"><button type="button" className="btn outline" onClick={()=>{if(start&&onCancel)onCancel();else setSkin(null)}}>{start?tr('Cancel'):tr('Back')}</button><button type="button" className="btn primary" onClick={accept}>{start?tr('Save'):tr('Add this skin')}</button></div>
+ </div>;
+ return <div className="lf-step">
+  <div className="lf-step-search"><input id="lf-skin-search" className="input" autoFocus={!first} type="search" autoComplete="off" placeholder={tr('Search skin name…')} aria-label={first?tr('Search skin catalog'):tr('Search another wanted skin')} value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')e.preventDefault();if(e.key==='Escape'){if(query)setQuery('');else onCancel?.()}}}/>{onCancel&&<button type="button" className="btn outline" onClick={onCancel}>{tr('Cancel')}</button>}</div>
+  {query.trim()?<SkinOptions options={options} label={tr('Skin suggestions')} empty={tr('No skins found. Check the spelling.')} onPick={pick}/>
+   :first&&<div className="lf-chips" role="group" aria-label={tr('Flexible request targets')}>{broadTargets.map(x=><button type="button" key={x.label} className="lf-chip" onClick={()=>onBroad(x.target)}>{x.label}</button>)}</div>}
  </div>;
 }
 function RequestForm({initial,inventory,catalog,api,onClose,onSave,busy}:{initial:FormState;inventory:LFItem[];catalog:CatalogItem[];api?:API;onClose:()=>void;onSave:(form:FormState)=>Promise<void>;busy:boolean}){
- const [form,setForm]=useState(initial),[query,setQuery]=useState(''),[searching,setSearching]=useState(false),[icon,setIcon]=useState<string|null>(initial.icon??null),[inventoryQuery,setInventoryQuery]=useState(''),[sort,setSort]=useState<'name'|'price'>('price'),[validation,setValidation]=useState(''),[adding,setAdding]=useState(false);
+ const [form,setForm]=useState(initial),[inventoryQuery,setInventoryQuery]=useState(''),[sort,setSort]=useState<'name'|'price'>('price'),[validation,setValidation]=useState('');
+ // The first skin carries the request's own condition; the others go in alsoWant.
+ const [wanted,setWanted]=useState<Wanted[]>(()=>initial.target.kind==='skin'?[{title:initial.target.title,phase:initial.phase,wear:initial.wear,maxFloat:initial.maxFloat,icon:initial.icon},...initial.alsoWant.map(x=>({title:x.title,phase:x.phase,wear:(x.wear??null) as Wear|null,maxFloat:'1',icon:(x as Picture).icon_path}))]:[]);
+ const [broad,setBroad]=useState<Target|null>(initial.id&&initial.target.kind!=='skin'?initial.target:null);
+ const [step,setStep]=useState<number|'new'|null>(initial.id?null:'new');
  const box=useRef<HTMLElement>(null);
  useEffect(()=>{box.current?.scrollIntoView({block:'nearest'})},[]);
- const chosen=inventory.filter(x=>form.offeredAssetIds.includes(x.id)&&available(x)),selectedIds=chosen.map(x=>x.id),total=sum(chosen);
- const phases=form.target.kind==='skin'?phasesOf(form.target.title):[],many=form.target.kind==='skin'&&form.alsoWant.length>0;
- // S24-B: the phase is part of the option ("★ M9 Bayonet | Doppler (Phase 2)"). S24-D: the API searches every known skin.
- const options=useSkinSuggestions(api,catalog,query);
+ const chosen=inventory.filter(x=>form.offeredAssetIds.includes(x.id)&&available(x)),selectedIds=chosen.map(x=>x.id),total=sum(chosen),many=wanted.length>1;
  const items=inventory.filter(x=>fuzzy(inventoryQuery,x.title)).sort((a,b)=>Number(available(b))-Number(available(a))||(sort==='name'?a.title.localeCompare(b.title):compareEstimate(a,b,true)));
- const customFloat=form.maxFloat!==String(form.wear?maxByWear[form.wear]:1);
- function select(target:Target,phase:string|null=null,picture:string|null=null){setForm(f=>({...f,target,phase,alsoWant:target.kind==='skin'?f.alsoWant:[]}));setIcon(picture);if(target.kind!=='skin')setAdding(false);setQuery('');setSearching(false);setValidation('')}
- const setWear=(wear:Wear|null)=>setForm(f=>({...f,wear,maxFloat:wear?String(maxByWear[wear]):'1'}));
+ const categoryOf=(x:Wanted)=>x.category??catalog.find(c=>c.title===x.title)?.category;
+ const drop=(i:number)=>{const next=wanted.filter((_,j)=>j!==i);setWanted(next);setStep(next.length?null:'new')};
  async function submit(e:FormEvent){
   e.preventDefault();setValidation('');
-  if(query.trim()){setValidation(tr('Choose a skin from the catalog suggestions.'));return}
-  const float=Number(form.maxFloat);
-  if(!form.maxFloat.trim()||!Number.isFinite(float)||float<0||float>1){setValidation(tr('Maximum float must be between 0 and 1.'));return}
-  if(form.wear&&(float<minByWear[form.wear]||float>maxByWear[form.wear])){setValidation(tr('Condition and maximum float must agree.'));return}
-  try{await onSave({...form,offeredAssetIds:selectedIds,phase:phases.includes(form.phase||'')?form.phase:null,alsoWant:form.target.kind==='skin'?form.alsoWant:[]})}catch(e){setValidation(e instanceof Error?e.message:tr('Could not save request'))}
+  if(step!==null&&(wanted.length||broad)){setValidation(tr('Finish the skin you are adding, or cancel it.'));return}
+  const [main,...rest]=wanted;
+  if(!main&&!broad){setValidation(tr('Choose what you want.'));return}
+  const phase=main&&phasesOf(main.title).includes(main.phase||'')?main.phase:null;
+  try{await onSave({...form,offeredAssetIds:selectedIds,target:main?{kind:'skin',title:main.title}:broad!,wear:main?.wear??null,maxFloat:main?.maxFloat??'1',phase,alsoWant:rest.map(x=>({title:x.title,phase:x.phase,wear:x.wear}))})}catch(e){setValidation(e instanceof Error?e.message:tr('Could not save request'))}
  }
- const broad=form.target.kind!=='skin',name=form.target.kind==='skin'?skinLabel(form.target.title,form.phase):form.target.kind==='category'?anyCategory(form.target.category):tr('Any item');
  return <section ref={box} className="lf-composer" aria-label={form.id?tr('Edit request'):tr('New request')}>
   <div className="lf-composer-head"><h2>{form.id?tr('Edit request'):tr('New request')}</h2><button className="iconbtn" aria-label={tr('Close form')} type="button" onClick={onClose}>×</button></div>
   <form onSubmit={submit}>
    <div className="lf-composer-sides">
     <div className="panel lf-side-panel">
      <h3>{tr('You want')}</h3>
-     <div className="lf-want-now"><Pic size="lg" broad={broad} item={{title:form.target.kind==='skin'?form.target.title:name,category:form.target.kind==='category'?form.target.category:null,phase:form.phase,icon_path:icon}}/><div><strong>{name}</strong><small>{form.wear?wearLabels[form.wear]:tr('Any condition')}{customFloat?' · '+tr('Float ≤ ')+form.maxFloat:''}</small></div></div>
-     <div className="lf-field"><label htmlFor="lf-skin-search">{tr('Skin I want')}</label>
-      <div className="lf-search"><input id="lf-skin-search" className="input" autoComplete="off" type="search" placeholder={tr('Search skin name…')} value={query} onFocus={()=>setSearching(true)} onKeyDown={e=>{if(e.key==='Escape'){setSearching(false);setQuery('')}}} onChange={e=>{setQuery(e.target.value);setSearching(true)}} aria-label={tr('Search skin catalog')}/>
-      {searching&&query.trim().length>0&&<SkinOptions options={options} label={tr('Skin suggestions')} empty={tr('No skins found. Check the spelling.')} onPick={x=>select({kind:'skin',title:x.title},x.phase,x.icon??null)}/>}</div>
-      <div className="lf-chips" role="group" aria-label={tr('Flexible request targets')}>{broadTargets.map(x=><button type="button" key={x.label} className="lf-chip" aria-pressed={sameTarget(x.target,form.target)} onClick={()=>select(x.target)}>{x.label}</button>)}</div>
-     </div>
-     {!broad&&<div className="lf-also" aria-label={tr('Other skins wanted together')}>
-      {form.alsoWant.map((x,i)=><div className="lf-also-item" key={i+x.title+x.phase}><Pic size="sm" item={x as Picture}/><span>{skinLabel(x.title,x.phase)}{x.wear?<small>{wearLabels[x.wear as Wear]}</small>:null}</span><button type="button" className="iconbtn" aria-label={tr('Remove ')+skinLabel(x.title,x.phase)} onClick={()=>setForm(f=>({...f,alsoWant:f.alsoWant.filter((_,j)=>j!==i)}))}>×</button></div>)}
-      {adding?<AddWantedSkin api={api} catalog={catalog} onCancel={()=>setAdding(false)} onAdd={x=>{setForm(f=>({...f,alsoWant:[...f.alsoWant,x].slice(0,MAX_ALSO_WANT)}));setAdding(false)}}/>
-       :form.alsoWant.length<MAX_ALSO_WANT&&<button type="button" className="textbtn" onClick={()=>setAdding(true)}>{tr('+ Add another skin')}</button>}
-      {many&&<p className="lf-hint">{tr('Traders who have all {0} skins come first. The condition below applies to the first skin.',form.alsoWant.length+1)}</p>}
-     </div>}
-     <div className="lf-field"><span>{tr('Condition')}</span><WearChips value={form.wear} onChange={setWear} label={tr('Condition')}/></div>
-     <details className="lf-more" open={customFloat||undefined}><summary>{tr('Set a maximum float')}</summary><label className="lf-field">{tr('Maximum float')}<input className="input" type="number" step="any" min={0} max={1} value={form.maxFloat} onChange={e=>{const value=e.target.value,n=Number(value);setForm(f=>({...f,maxFloat:value,wear:value!==''&&n>=0&&n<=1?(n===1?null:wearOf(n)):f.wear}))}}/></label></details>
+     {broad?<div className="lf-wanted"><Pic size="md" broad item={{title:broadName(broad),category:broad.kind==='category'?broad.category:null}}/><strong>{broadName(broad)}</strong><button type="button" className="iconbtn" aria-label={tr('Remove ')+broadName(broad)} onClick={()=>{setBroad(null);setStep('new')}}>×</button></div>
+      :wanted.map((x,i)=>{const can=hasCondition(x.title,categoryOf(x))||!!x.wear,label=skinLabel(x.title,x.phase);
+       return step===i?<WantStep key={'e'+i} api={api} catalog={catalog} first={i===0} start={x} onBroad={()=>{}} onCancel={()=>setStep(null)} onDone={v=>{setWanted(w=>w.map((o,j)=>j===i?v:o));setStep(null)}}/>
+       :<div className="lf-wanted" key={i+label}><Pic size="md" item={{title:x.title,phase:x.phase,icon_path:x.icon}}/><span><strong>{label}</strong>{can&&<button type="button" className="textbtn" disabled={step!==null} aria-label={tr('Change the condition of {0}',label)} onClick={()=>setStep(i)}>{x.wear?wearLabels[x.wear]:tr('Any condition')}{Number(x.maxFloat)<(x.wear?maxByWear[x.wear]:1)?' · '+tr('Float ≤ ')+x.maxFloat:''}</button>}</span><button type="button" className="iconbtn" aria-label={tr('Remove ')+label} onClick={()=>drop(i)}>×</button></div>})}
+     {step==='new'?<WantStep key="new" api={api} catalog={catalog} first={!wanted.length} start={null} onBroad={t=>{setBroad(t);setStep(null);setValidation('')}} onCancel={wanted.length?()=>setStep(null):undefined} onDone={x=>{setWanted(w=>[...w,x].slice(0,MAX_ALSO_WANT+1));setStep(null);setValidation('')}}/>
+      :!broad&&step===null&&wanted.length<=MAX_ALSO_WANT&&<button type="button" className="btn outline lf-add-skin" onClick={()=>setStep('new')}>{tr('+ Add another skin')}</button>}
     </div>
     <div className="panel lf-side-panel">
      <h3>{tr('You offer')} <small>{tr('(optional)')}</small></h3>
@@ -130,7 +137,7 @@ function RequestForm({initial,inventory,catalog,api,onClose,onSave,busy}:{initia
     </div>
    </div>
    <div className="lf-composer-foot">
-    <div className="lf-estimate" aria-live="polite">{chosen.length>0&&<Pics size="sm" items={chosen}/>}<div><strong>{selectedIds.length?(total===null?tr('Price estimates unavailable'):money(total)+tr(' offered')):tr('No items offered')}</strong><small>{selectedIds.length&&total===null?tr('Value matching requires prices for every offered skin.'):selectedIds.length&&total!==null?(many?tr('Matches traders whose {0} skins together are worth {1}–{2}',form.alsoWant.length+1,money(Math.round(total*(1-form.tolerance/100))),money(Math.round(total*(1+form.tolerance/100)))):tr('Matches listings worth ')+money(Math.round(total*(1-form.tolerance/100)))+'–'+money(Math.round(total*(1+form.tolerance/100)))):tr('Traders will see you are open to offers and tell you what they want in return.')}</small></div></div>
+    <div className="lf-estimate" aria-live="polite">{chosen.length>0&&<Pics size="sm" items={chosen}/>}<div><strong>{selectedIds.length?(total===null?tr('Price estimates unavailable'):money(total)+tr(' offered')):tr('No items offered')}</strong><small>{selectedIds.length&&total===null?tr('Value matching requires prices for every offered skin.'):selectedIds.length&&total!==null?(many?tr('Matches traders whose {0} skins together are worth {1}–{2}',wanted.length,money(Math.round(total*(1-form.tolerance/100))),money(Math.round(total*(1+form.tolerance/100)))):tr('Matches listings worth ')+money(Math.round(total*(1-form.tolerance/100)))+'–'+money(Math.round(total*(1+form.tolerance/100)))):tr('Traders will see you are open to offers and tell you what they want in return.')}</small></div></div>
     {selectedIds.length>0&&<label className="lf-tolerance"><span>{tr('Value tolerance')} <output>±{form.tolerance} %</output></span><input type="range" min={0} max={100} step={1} value={form.tolerance} aria-label={tr('Value tolerance (%)')} onChange={e=>setForm(f=>({...f,tolerance:Number(e.target.value)}))}/></label>}
     {validation&&<p role="alert" className="lf-error">{validation}</p>}
     <div className="lf-form-actions"><button type="button" className="btn outline" onClick={onClose}>{tr('Cancel')}</button><button type="submit" className="btn primary" disabled={busy}>{busy?tr('Saving…'):tr('Save request')}</button></div>

@@ -1,5 +1,5 @@
 'use client';
-import {isCompleted} from '../handed-phase';
+import {isCompleted,canceledEvent} from '../handed-phase';
 import {tr,intl} from '../i18n';
 import {useState} from 'react';
 import {type TradeDetail} from '../api-types';
@@ -9,7 +9,7 @@ type Action='request'|'withdraw'|'confirm';
 export function ClosurePanel({trade,actor,busy,onAction}:{trade:TradeDetail;actor:string;busy:boolean;onAction:(action:Action,attested:boolean)=>void}){
  const [checked,setChecked]=useState(false);
  const actions=tradeActions(trade,actor);
- if(isCompleted(trade))return null; // the notice above already says it
+ if(isCompleted(trade)||canceledEvent(trade))return null; // the notice above already says it
  if(trade.status==='CLOSED_UNVERIFIED')return <div className="safety-notice"><strong>{tr('Closed in SkinTandem only')}</strong><p>{tr('Steam outcome unknown. This does not cancel an offer or count as a rejection or reversal. Sync your inventory before trading again.')}</p></div>;
  if(!actions.canRequestClosure&&!trade.closureRequest)return null;
  const request=trade.closureRequest,mine=request?.requestedBy===actor;

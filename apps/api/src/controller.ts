@@ -8,7 +8,7 @@ import { fail } from './errors.ts';
 import { MIGRATIONS } from './db.ts';
 import { Actor, Anonymous, AUTH_SETTINGS, type AuthSettings } from './auth.ts';
 import { RateLimit } from './rate-limit.ts';
-import { CreateTradeInput, ReviseTradeInput, ExpectedVersion, LinkOfferInput, UnverifiedClosureInput, ListingInput, BulkListingInput, SettingsInput, RequestInput, MessageInput, Category, Id, MarketQuery } from '../../../packages/contracts/src/index.ts';
+import { CreateTradeInput, ReviseTradeInput, ExpectedVersion, LinkOfferInput, UnverifiedClosureInput, ListingInput, BulkListingInput, BulkUnlistInput, SettingsInput, RequestInput, MessageInput, Category, Id, MarketQuery } from '../../../packages/contracts/src/index.ts';
 export const SERVICE='MARKETPLACE_SERVICE';
 /** S14-C: what an offer needs from the inventory sync (a literal token avoids an import cycle with inventory-sync.ts). */
 type HoldingCheck={verifyHolding(owner:string,assetIds:readonly string[]):Promise<{verified:boolean;missing:string[]}>};
@@ -49,6 +49,7 @@ export class ApiController {
  @Get('listings') async market(@Actor() actor:string,@Query('category')cat?:string,@Query('q')q?:string,@Query('acceptsOwn')own?:string){return this.svc.market(await this.svc.actor(actor),cat?parse(Category,cat):undefined,q,own==='true')}
  @Post('listings') async postListing(@Actor() actor:string,@Body()body:unknown){return this.svc.createListing(await this.svc.actor(actor),parse(ListingInput,body))}
  @Post('listings/bulk') async postListings(@Actor() actor:string,@Body()body:unknown){return this.svc.createListings(await this.svc.actor(actor),parse(BulkListingInput,body))}
+ @HttpCode(200) @Post('listings/bulk-close') async closeListings(@Actor() actor:string,@Body()body:unknown){return this.svc.closeListings(await this.svc.actor(actor),parse(BulkUnlistInput,body).assetIds)}
  @Delete('listings/:id') async hide(@Actor() actor:string,@Param('id')id:string){return this.svc.hideListing(await this.svc.actor(actor),parse(Id,id))}
  @Post('requests') async request(@Actor()actor:string,@Body()body:unknown){return this.svc.createRequest(await this.svc.actor(actor),parse(RequestInput,body))}
  @Get('requests') async requests(@Actor()actor:string){return this.svc.requests(await this.svc.actor(actor))}
@@ -79,6 +80,7 @@ export class ApiController {
  @Post('trades/:id/decline') async decline(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.change(await this.svc.actor(actor),parse(Id,id),'decline',parse(ExpectedVersion,body).expectedVersion)}
  @Post('trades/:id/withdraw') async withdraw(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.change(await this.svc.actor(actor),parse(Id,id),'withdraw',parse(ExpectedVersion,body).expectedVersion)}
  @Post('trades/:id/steam-offer') async link(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){const d=parse(LinkOfferInput,body);return this.svc.change(await this.svc.actor(actor),parse(Id,id),'link',d.expectedVersion,d.offerId)}
+ @RateLimit('tradeCreate') @HttpCode(200) @Post('trades/:id/cancel') async cancelAgreement(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.cancelAgreement(await this.svc.actor(actor),parse(Id,id),parse(ExpectedVersion,body).expectedVersion)}
  @RateLimit('tradeCreate') @Post('trades/:id/closure/request') async requestClosure(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){const d=parse(UnverifiedClosureInput,body);return this.svc.changeClosure(await this.svc.actor(actor),parse(Id,id),'request',d.expectedVersion,d.confirmedNoOpenOffer)}
  @Post('trades/:id/closure/withdraw') async withdrawClosure(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){return this.svc.changeClosure(await this.svc.actor(actor),parse(Id,id),'withdraw',parse(ExpectedVersion,body).expectedVersion)}
  @Post('trades/:id/closure/confirm') async confirmClosure(@Actor()actor:string,@Param('id')id:string,@Body()body:unknown){const d=parse(UnverifiedClosureInput,body);return this.svc.changeClosure(await this.svc.actor(actor),parse(Id,id),'confirm',d.expectedVersion,d.confirmedNoOpenOffer)}

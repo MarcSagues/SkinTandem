@@ -3,7 +3,7 @@
 import {tr} from './i18n';
 import {sum,hasEstimate} from './trade-view';
 
-import {CATEGORY_IDS,anyCategory,type ItemCategory} from './categories';
+import {CATEGORY_IDS,anyCategory,isSkinCategory,type ItemCategory} from './categories';
 /** Same categories the API accepts (packages/contracts Category). */
 export type RequestCategory=ItemCategory;
 const CATEGORIES:readonly RequestCategory[]=CATEGORY_IDS;
@@ -57,6 +57,8 @@ export function phasesOf(title:string):string[]{
  if(/\|\s*doppler$/i.test(title))return [tr('Phase 1'),tr('Phase 2'),tr('Phase 3'),tr('Phase 4'),'Ruby','Sapphire',tr('Black Pearl')];
  return [];
 }
+/** S25-A: only a painted weapon, knife or pair of gloves has a condition. A vanilla knife ("★ M9 Bayonet") does not. */
+export const hasCondition=(title:string,category:string|null|undefined)=>title.includes('|')&&isSkinCategory(category);
 /** What the "Skin I want" box shows for a skin and an optional phase: "★ M9 Bayonet | Doppler (Phase 2)". */
 export const skinLabel=(title:string,phase:string|null)=>phase?`${title} (${phase})`:title;
 /** S24-G: every skin a request wants, as one line: "★ M9 Bayonet | Doppler (Phase 1) + Sport Gloves | Vice". */

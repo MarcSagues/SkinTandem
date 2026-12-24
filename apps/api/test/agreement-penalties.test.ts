@@ -192,3 +192,15 @@ test('1000 skins are listed and taken off the Market in one request each', async
     assert.equal((await db.query("SELECT 1 FROM listings WHERE asset_id='b-gloves' AND status='closed'")).length, 0, 'never touches another trader');
   } finally { await db.close(); }
 });
+
+test('S26-A: an offer nobody answered in 14 days closes by itself and both are told; an agreement never does', async () => {
+  const { db, m } = await setup();
+  try {
+    const old = await m.send('charlie', { recipientId: 'bob', offeredAssetIds: ['c-knife'], requestedAssetIds: ['b-knife'] }), agreed = await agree(db, m);
+    await db.query("UPDATE trades SET updated_at=now()-interval '13 days'"); assert.equal(await m.expireOffers(), 0);
+    await db.query("UPDATE trades SET updated_at=now()-interval '15 days'"); assert.equal(await m.expireOffers(), 1); assert.equal(await m.expireOffers(), 0);
+    const status = async (id: string) => (await db.query<{ status: string }>('SELECT status FROM trades WHERE id=$1', [id]))[0]!.status;
+    assert.deepEqual([await status(old.id), await status(agreed.id)], ['EXPIRED', 'AGREED']);
+    for (const u of ['bob', 'charlie']) assert.equal((await db.query("SELECT 1 FROM notifications WHERE user_id=$1 AND kind='OFFER_EXPIRED'", [u])).length, 1);
+  } finally { await db.close(); }
+});

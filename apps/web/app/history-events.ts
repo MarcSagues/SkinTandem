@@ -20,7 +20,7 @@ const EVENTS:Record<string,Says>={
  STEAM_SEEN_CANCELED:all('Offer canceled on Steam'),
  STEAM_SEEN_COUNTERED:all('Counteroffer on Steam'),
  STEAM_SEEN_IN_ESCROW:all('Offer on hold by Steam'),
- STEAM_SEEN_EXPIRED:all('Offer expired on Steam'),
+ STEAM_SEEN_EXPIRED:all('Offer expired on Steam'),OFFER_EXPIRED:all('Offer closed: nobody answered in 14 days'),
  STEAM_SEEN_INVALID:all('Offer no longer valid on Steam'),
  AGREEMENT_CANCELED:by('You canceled the trade','{0} canceled the trade'),
  AGREEMENT_NOT_SENT:by('You canceled: the offer never arrived','{0} canceled: the offer was never sent'),

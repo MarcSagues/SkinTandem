@@ -7,7 +7,7 @@ import { assertTradeReady } from './trading-setup.ts';
 import { createTrade, reviseTrade, acceptTrade, declineTrade, withdrawTrade, linkSteamOffer, supersedeTrade, applySteamObservation, requestUnverifiedClosure, withdrawUnverifiedClosure, confirmUnverifiedClosure, CLOSURE_WAIT_MS, assertParticipant, type SteamObservation, type Trade, type TradeStatus, closeUnverifiedTrade } from '../../../packages/trade-domain/src/index.ts';
 import type { CreateTradeDto, ReviseTradeDto, ListingDto, BulkListingDto, SettingsDto, RequestDto, MarketQueryDto } from '../../../packages/contracts/src/index.ts';
 import { searchCatalog, catalogItem } from './item-catalog.ts';
-import { fuzzyMatches, marketHaystack, weaponOf, specialOf, skinKey } from './market-search.ts';
+import { MarketIndex, findListings, type Found, type IndexRow } from './market-index.ts';
 
 type Asset=Row & {stickers?:string[]|null;id:string;owner_id:string;title:string;category:string;wear:string;phase:string|null;price_minor:number;tradable:boolean;listed:boolean;float:string|number|null;paint_seed?:number|null;paint_index?:number|null;inspect_link?:string|null;float_source?:string|null;seed_source?:string|null;finish_source?:string|null};
 type Listing=Asset & {listing_id:string;wanted_kind:string;wanted_category:string|null;wanted_title:string|null;wanted_min_minor:number|null;wanted_max_minor:number|null;owner_name:string};
@@ -54,8 +54,8 @@ const currentInventory=`(i.source<>'steam' OR EXISTS(
  JOIN users iu ON iu.id=sis.user_id
  WHERE sis.user_id=i.owner_id AND sis.last_result='OK' AND sis.last_success_at>=now()-interval '24 hours'
  AND ss.inventory_visibility='PUBLIC' AND iu.identity_verified AND iu.steam_id=ss.bound_steam_id))`;
-const MARKET_SCAN=5000;
 // S25-A (ADR-017). The web shows the same numbers (apps/web/app/handed-phase.ts).
+const OFFER_DAYS=14;
 const CANCEL_GRACE_MINUTES=15,SEND_WITHIN_HOURS=24,CLAIM_CHECK_MINUTES=60,PENALTY_DAYS=[0,2,7,30];
 /** S16-D: who says the exchange is done (button for the current revision, or their browser saw the offer accepted). */
 const SAID_DONE=`ARRAY(SELECT e.actor_id FROM trade_events e WHERE e.trade_id=t.id AND e.kind='EXCHANGE_CONFIRMED' AND e.payload->>'revision'=t.current_revision::text UNION SELECT o.observer_id FROM steam_offer_observations o WHERE o.trade_id=t.id AND o.state='ACCEPTED')`;
@@ -67,7 +67,11 @@ const publicListing=(x:Record<string,unknown>):Row=>({...Object.fromEntries(PUBL
 const eligible=`(i.tradable AND i.removed_at IS NULL AND ${currentInventory})`;
 const inventoryColumns='i.id,i.owner_id,i.catalog_key,i.title,i.category,i.wear,i.float,i.phase,i.price_minor,i.currency,i.listed,i.source,i.sampled_at,i.price_known,i.price_source,i.price_observed_at,i.paint_seed,i.paint_index,i.inspect_link,i.float_source,i.seed_source,i.finish_source,i.float_observed_at,i.seed_observed_at,i.finish_observed_at,i.stickers,i.attachments,i.steam_asset_id,i.icon_path,i.removed_at,i.price_state,i.quote_listings,i.accessory_prices';
 const MARKET_SELECT=`SELECT i.*, l.id AS listing_id,l.wanted_kind,l.wanted_category,l.wanted_title,l.wanted_min_minor,l.wanted_max_minor,l.ask_margin_pct::float8 AS ask_margin_pct,l.max_discount_pct::float8 AS max_discount_pct,u.display_name AS owner_name,u.avatar_hash AS owner_avatar FROM listings l JOIN valued_inventory_items i ON i.id=l.asset_id JOIN users u ON u.id=l.owner_id WHERE l.status='active' AND i.listed=TRUE AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id) AND NOT ${RESTRICTED_NOW('l.owner_id')}`;
-const includeWants=(listing:Listing,assets:Asset[])=>{
+// The same rules, only what the index needs. $1 null: everybody's.
+const INDEX_SELECT=MARKET_SELECT.replace(/^SELECT .*? FROM listings l/s,`SELECT l.id AS listing_id,i.id,i.owner_id,u.display_name AS owner_name,i.title,i.category,i.wear,i.phase,i.float::float8 AS float,i.price_minor,i.price_known,i.icon_path,i.rarity_color,i.catalog_key,
+ l.ask_margin_pct::float8 AS margin,(extract(epoch FROM l.created_at)*1000)::float8 AS listed_ms,l.wanted_kind,l.wanted_category,l.wanted_title,l.wanted_min_minor,l.wanted_max_minor,i.stickers,i.attachments FROM listings l`)+' AND ($1::text[] IS NULL OR l.owner_id=ANY($1::text[]))';
+type Wants=Pick<IndexRow,'wanted_kind'|'wanted_category'|'wanted_title'|'wanted_min_minor'|'wanted_max_minor'>;type Mine={category:string;title:string;price_minor:number;price_known?:unknown};
+const includeWants=(listing:Wants,assets:Mine[])=>{
  if(listing.wanted_kind==='open')return assets.length>0;
  if(listing.wanted_kind==='category')return assets.some(x=>x.category===listing.wanted_category);
  if(listing.wanted_kind==='item')return assets.some(x=>x.title.toLowerCase()===listing.wanted_title?.toLowerCase());
@@ -80,7 +84,20 @@ const distance=(a:string,b:string)=>{let prev=Array.from({length:b.length+1},(_,
 function searchScore(title:string,query:string){const normalized=tokenize(title).join(' '),q=tokenize(query).join(' ');if(!q)return 0;if(normalized.includes(q))return 0;const words=tokenize(title);let score=0;for(const term of tokenize(query)){const costs=words.map(word=>word.includes(term)?0:term.length>=4?distance(word,term):Infinity);const best=Math.min(...costs);if(best>(term.length>=7?2:term.length>=4?1:0))return Infinity;score+=best}return score}
 const fullPhases=(title:string)=>/\|\s*gamma doppler$/i.test(title)?['Phase 1','Phase 2','Phase 3','Phase 4','Emerald']:/\|\s*doppler$/i.test(title)?['Phase 1','Phase 2','Phase 3','Phase 4','Ruby','Sapphire','Black Pearl']:[];
 export class MarketplaceService {
- constructor(readonly db:Database,private readonly profiles?:{refresh(actor:string):Promise<boolean>},private readonly identityHash?:(steamId:string)=>string){}
+ constructor(readonly db:Database,private readonly profiles?:{refresh(actor:string):Promise<boolean>},private readonly identityHash?:(steamId:string)=>string,marketMaxAgeMs=0){
+  this.index=new MarketIndex(owners=>this.db.query<IndexRow>(INDEX_SELECT,[owners]),marketMaxAgeMs);this.seenFor=marketMaxAgeMs?300_000:0;this.ownedFor=marketMaxAgeMs?20_000:0;
+ }
+ private readonly index:MarketIndex;private readonly seenFor:number;private readonly ownedFor:number;
+ /** S26-A: this person changed something the Market shows. */
+ touchMarket(owner:string){this.index.touch(owner);this.owned.delete(owner)}
+ private readonly owned=new Map<string,{at:number;rows:Promise<(Mine&Row)[]>}>();
+ /** What this person could trade, to say which listings accept it. Remembered for 20 s: the Market asks for it on every page. */
+ private ownedBy(actor:string){
+  const hit=this.owned.get(actor),now=Date.now();if(hit&&now-hit.at<this.ownedFor)return hit.rows;
+  if(this.owned.size>=2000)for(const [k,v] of this.owned)if(now-v.at>=this.ownedFor||this.owned.size>=2000)this.owned.delete(k);
+  const rows=this.db.query<Mine&Row>(`SELECT i.category,i.title,i.price_minor,i.price_known FROM valued_inventory_items i WHERE owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id)`,[actor]);
+  this.owned.set(actor,{at:now,rows});rows.catch(()=>this.owned.delete(actor));return rows;
+ }
  // Which accounts may sign in is decided by SessionService per mode (demo fixtures or verified Steam users).
  async actor(id:string|undefined){if(!id)fail(401,'AUTH_REQUIRED','Sign in first');const [u]=await this.db.query('SELECT id,display_name,identity_verified FROM users WHERE id=$1',[id]);if(!u)fail(401,'AUTH_REQUIRED','Unknown demo identity');return String(u.id)}
  async me(actor:string){
@@ -115,7 +132,15 @@ export class MarketplaceService {
  }
  /** S24-H: every CS2 item, whether or not a trader here has had it. Without a query, only what traders have. */
  async catalog(query=''){return searchCatalog(query.slice(0,100),await this.seenItems()).map(({rarity_color,...row})=>({...row,phases:fullPhases(row.title)}))}
- private async seenItems(){
+ private seen:{at:number;rows:ReturnType<MarketplaceService['readSeenItems']>}|null=null;
+ /** Grouping every inventory for each search did not scale: remembered for five minutes. */
+ private seenItems(){
+  const old=this.seen;if(old&&Date.now()-old.at<this.seenFor)return old.rows;
+  // Nobody waits for the new one while there is an old one.
+  const rows=this.readSeenItems();if(old&&this.seenFor){old.at=Date.now();rows.then(()=>{this.seen={at:Date.now(),rows}},()=>{});return old.rows}
+  this.seen={at:Date.now(),rows};rows.catch(()=>{this.seen=null});return rows;
+ }
+ private async readSeenItems(){
   // S10-T (Marc): each Doppler phase shows its own picture. Steam's icon differs per phase, so the catalogue keeps one
   // public icon per (skin, phase) seen in any synced inventory; '' is the skin without a phase.
   const rows=await this.db.query<{catalog_key:string;title:string;category:string;wears:string[];icons:Record<string,string>|null}>(`SELECT i.catalog_key,i.title,i.category,array_agg(DISTINCT i.wear ORDER BY i.wear) AS wears,
@@ -138,9 +163,9 @@ export class MarketplaceService {
  /** Landing: the most valuable skins on the Market, varied. One query a minute for everybody. */
  publicListings(){
   if(!this.shop||Date.now()-this.shop.at>60_000){
-   const read=async()=>{const rows=await this.db.query<Listing>(MARKET_SELECT+` ORDER BY i.price_known DESC,i.price_minor DESC,l.id LIMIT ${MARKET_SCAN}`);
+   const read=async()=>{await this.index.ready();const rows=this.index.by('value-high');
     const seen=new Set<string>(),per:Record<string,number>={};
-    const one=rows.filter(x=>(x as {price_known?:boolean}).price_known!==false&&x.price_minor>0&&!seen.has(x.title)&&(per[x.category]??0)<4&&!!seen.add(x.title)&&!!(per[x.category]=(per[x.category]??0)+1)).slice(0,12) as Row[];
+    const one=rows.filter(x=>x.price_known!==false&&x.price_minor>0&&!seen.has(x.title)&&(per[x.category]??0)<4&&!!seen.add(x.title)&&!!(per[x.category]=(per[x.category]??0)+1)).slice(0,12);
     return {total:rows.length,items:one.map(x=>({listing_id:x.listing_id,title:x.title,category:x.category,wear:x.wear,phase:x.phase,price_minor:x.price_minor,icon_path:x.icon_path??null,rarity_color:x.rarity_color??null,catalog_key:x.catalog_key}))}};
    const data=read();data.catch(()=>{this.shop=null});this.shop={at:Date.now(),data};
   }
@@ -170,45 +195,28 @@ export class MarketplaceService {
   const mine=await this.db.query<Asset>(`SELECT i.* FROM valued_inventory_items i WHERE owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id)`,[actor]),own=row!.owner_id===actor;
   return {...row!,mine:own,accepts_items_i_own:!own&&includeWants(row!,mine)};
  }
- /** S10-J: one page of the Market. Filters, search and sort cover every active listing (up to MARKET_SCAN), then one
-  * page goes to the browser. Category counts ignore the category filter, so the rail shows what each tab holds. */
+ private readonly found=new Map<string,Found>();private foundVersion=-1;
+ /** S10-J: one page of the Market. Filters, search and sort cover every active listing (S26-A: over market-index.ts), then the
+  * page is read from the database, so what was sold or reserved a moment ago is never shown. Category counts ignore the
+  * category filter, so the rail shows what each tab holds. */
  async marketPage(actor:string|undefined,f:MarketQueryDto){
-  const order={'value-low':'i.price_known DESC,i.price_minor ASC','value-high':'i.price_known DESC,i.price_minor DESC','float':'i.float ASC NULLS LAST,i.price_minor DESC',
-   'name':'i.title ASC','newest':'l.created_at DESC','best-deal':'i.price_known DESC,l.ask_margin_pct ASC NULLS LAST,i.price_minor DESC'}[f.sort];
-  const rows=await this.db.query<Listing & {listed_at:string}>(MARKET_SELECT.replace(' FROM listings l',',l.created_at AS listed_at FROM listings l')+
-   ` AND (cardinality($1::text[])=0 OR i.wear=ANY($1::text[])) AND ($2::text IS NULL OR (l.wanted_kind='category' AND l.wanted_category=$2)) AND ($3::text IS NULL OR l.owner_id=$3)
-    ORDER BY ${order},l.id LIMIT ${MARKET_SCAN}`,[f.wear,f.acceptsCategory??null,f.owner??null]);
-  const mine=actor?await this.db.query<Asset>(`SELECT i.* FROM valued_inventory_items i WHERE owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id)`,[actor]):[];
-  const q=f.q?.trim()??'';
-  const priced=(x:Listing)=>(x as {price_known?:boolean}).price_known!==false&&x.price_minor>0;
-  const names=(list:unknown)=>Array.isArray(list)?list.map(v=>typeof v==='string'?v:(v as {name?:string})?.name??'').filter(Boolean):[];
-  const hidden=await this.hiddenFrom(actor);
-  const matched=rows.filter(x=>!hidden.has(String(x.owner_id))).map(x=>{const own=x.owner_id===actor;return {...x,mine:own,accepts_items_i_own:!own&&includeWants(x,mine)}})
-   .filter(x=>(!f.acceptsOwn||x.accepts_items_i_own)&&(!q||fuzzyMatches(marketHaystack(actor?x:{...x,owner_name:''}),q))
-    // S10-N: price and float filters leave out items without that value; special, sticker and charm match the item itself.
-    &&(f.minPrice===undefined||(priced(x)&&x.price_minor>=f.minPrice))&&(f.maxPrice===undefined||(priced(x)&&x.price_minor<=f.maxPrice))
-    &&(f.minFloat===undefined||(x.float!=null&&Number(x.float)>=f.minFloat))&&(f.maxFloat===undefined||(x.float!=null&&Number(x.float)<=f.maxFloat))
-    &&(!f.special.length||f.special.includes(specialOf(x.title)))
-    &&(!f.sticker||names(x.stickers).some(n=>fuzzyMatches(n,f.sticker!)))
-    &&(!f.charm||names((x as {attachments?:{charms?:unknown}}).attachments?.charms).some(n=>fuzzyMatches(n,f.charm!))));
-  const counts:Record<string,number>={},icons:Record<string,string>={},weapons:Record<string,Record<string,number>>={};
-  for(const x of matched){counts[x.category]=(counts[x.category]??0)+1;const icon=(x as {icon_path?:string|null}).icon_path;if(icon)icons[x.category]??=icon;
-   const w=weaponOf(x.title);(weapons[x.category]??={})[w]=(weapons[x.category]![w]??0)+1}
-  const weapon=f.weapon?.toLowerCase(),skin=f.skin?.toLowerCase();
-  const inTab=matched.filter(x=>(!f.category||x.category===f.category)&&(!weapon||weaponOf(x.title).toLowerCase()===weapon));
-  // S10-Q: with a category open, the skins it holds (lowest price overall and per wear) for the card strip.
-  type SkinCard={name:string;weapon:string;count:number;minPrice:number|null;icon:string|null;color:string|null;wears:Record<string,number>};
-  const groups=new Map<string,SkinCard>();
-  if(f.category)for(const x of inTab){
-   const name=skinKey(x.title,x.phase),g=groups.get(name)??{name,weapon:weaponOf(x.title),count:0,minPrice:null,icon:null,color:null,wears:{}};
-   g.count++;g.icon??=(x as {icon_path?:string|null}).icon_path??null;g.color??=(x as {rarity_color?:string|null}).rarity_color??null;
-   if(priced(x)){g.minPrice=g.minPrice===null?x.price_minor:Math.min(g.minPrice,x.price_minor);if(x.wear&&x.wear!=='No wear')g.wears[x.wear]=Math.min(g.wears[x.wear]??Infinity,x.price_minor)}
-   groups.set(name,g);
+  const [hidden]=await Promise.all([this.hiddenFrom(actor),this.index.ready()]);
+  const readMine=()=>actor?this.ownedBy(actor):Promise.resolve([]);
+  let mine:Mine[]|null=null,found:Found|undefined;
+  const {cursor,limit,...what}=f,rows=this.index.by(f.sort);
+  if(!hidden.size&&!f.acceptsOwn){
+   // The same question from anybody has the same answer until a listing changes.
+   if(this.foundVersion!==this.index.version||this.found.size>=200){this.found.clear();this.foundVersion=this.index.version}
+   const key=(actor?'1':'0')+JSON.stringify(what);found=this.found.get(key);
+   if(!found)this.found.set(key,found=findListings(rows,f,!!actor));
+  }else{
+   if(f.acceptsOwn)mine=await readMine();
+   found=findListings(rows,f,!!actor,x=>!hidden.has(x.owner_id)&&(!f.acceptsOwn||(x.owner_id!==actor&&includeWants(x,mine!))));
   }
-  const skins=[...groups.values()].sort((a,b)=>(b.minPrice??-1)-(a.minPrice??-1)||b.count-a.count||a.name.localeCompare(b.name)).slice(0,30);
-  const all=inTab.filter(x=>!skin||skinKey(x.title,x.phase).toLowerCase()===skin);
-  const items=all.slice(f.cursor,f.cursor+f.limit);
-  return {items,total:all.length,counts,icons,weapons,skins,nextCursor:f.cursor+items.length<all.length?String(f.cursor+items.length):null,truncated:rows.length>=MARKET_SCAN};
+  const {ids:all,counts,icons,weapons,skins}=found,slice=all.slice(cursor,cursor+limit);
+  const [full,own]=await Promise.all([slice.length?this.db.query<Listing&{listed_at:string}>(MARKET_SELECT.replace(' FROM listings l',',l.created_at AS listed_at FROM listings l')+' AND l.id=ANY($1::text[])',[slice.map(x=>x.listing_id)]):[],mine??(slice.length?readMine():[])]);
+  const byId=new Map(full.map(x=>[x.listing_id,x])),items=slice.flatMap(x=>{const r=byId.get(x.listing_id);if(!r)return [];const isMine=r.owner_id===actor;return [{...r,mine:isMine,accepts_items_i_own:!isMine&&includeWants(r,own)}]});
+  return {items,total:all.length,counts,icons,weapons,skins,nextCursor:cursor+slice.length<all.length?String(cursor+slice.length):null,truncated:false};
  }
  private async assets(q:SQL,owner:string,ids:string[],lock=true){
   if(!ids.length||new Set(ids).size!==ids.length)fail(422,'INVALID_ASSETS','Select distinct assets');
@@ -509,6 +517,16 @@ export class MarketplaceService {
     FROM revision_assets a LEFT JOIN inventory_items i ON i.id=a.asset_id LEFT JOIN steam_inventory_sync s ON s.user_id=a.snapshot_owner_id WHERE a.trade_id=$1 AND a.revision=$2`,[t.id,t.revision.number]);
   return {moved:!!n?.moved,home:!!n?.total&&n.home===n.total};
  }
+ /** S26-A: an offer nobody answered in OFFER_DAYS is closed, so old ones do not pile up or hold out hope. Nothing was reserved. */
+ async expireOffers():Promise<number>{return this.db.transaction(async q=>{
+  const old=await q.query<{id:string;initiator_id:string}>("SELECT id,initiator_id FROM trades WHERE status IN ('SENT','COUNTERED') AND updated_at<now()-make_interval(days=>$1::int) ORDER BY updated_at LIMIT 200 FOR UPDATE SKIP LOCKED",[OFFER_DAYS]);
+  for(const {id,initiator_id} of old){
+   const t=await this.load(q,id,initiator_id,true),closed={...t,status:'EXPIRED' as const,version:t.version+1};
+   await q.query("UPDATE trades SET status='EXPIRED',version=$2,updated_at=now() WHERE id=$1 AND version=$3",[id,closed.version,t.version]);
+   await this.event(q,closed,null,'OFFER_EXPIRED','Offer closed: nobody answered in 14 days');
+  }
+  return old.length;
+ })}
  /** S25-C: does someone's word need checking against the inventories before canceling? (TradeCompletion.cancel) */
  async hasClaim(id:string){return !!(await this.db.query("SELECT 1 FROM trade_events WHERE trade_id=$1 AND kind='EXCHANGE_CONFIRMED' LIMIT 1",[id])).length}
  /**

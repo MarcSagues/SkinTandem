@@ -76,6 +76,7 @@ export class TradeCompletion {
   /** Steam's public inventory can lag, so trades with one word are looked at again for two days. */
   async sweep() {
     await this.market.remindAgreements();
+    await this.market.expireOffers();
     for (const [id, at] of this.checked) if (this.now() - at > GIVE_UP_HOURS * 3_600_000) this.checked.delete(id);
     const open = await this.db.query<{ id: string }>(`SELECT t.id FROM trades t WHERE t.status IN ('AGREED','PENDING_ON_STEAM') AND (
         EXISTS(SELECT 1 FROM steam_offer_observations o WHERE o.trade_id=t.id AND o.state='ACCEPTED' AND o.seen_at>now()-make_interval(hours=>$1::int))

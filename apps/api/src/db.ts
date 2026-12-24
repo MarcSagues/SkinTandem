@@ -34,6 +34,9 @@ export async function connectDb(config:Config):Promise<Database>{
   // pg emits an unhandled 'error' and the whole process exits. The pool discards that client and reconnects
   // on demand. Log only the SQLSTATE: messages may contain connection details.
   pool.on('error',(e:Error&{code?:string})=>{const code=e.code||e.name;config.onPoolError?.(code);if(!config.onPoolError)console.error('PostgreSQL idle client error:',code)});
+  // S26-A: the pool stops listening while a client is in use, so losing the database in the middle of a transaction also ended
+  // the process. The query in progress rejects by itself; this only keeps the event from being unhandled.
+  pool.on('connect',c=>{c.on('error',()=>{})});
   const query:SQL['query']=async <T extends Row>(text:string,params:unknown[]=[]) => (await pool.query(text,params)).rows as T[];
   return {query,exec:async sql=>{await pool.query(sql)},close:()=>pool.end(),transaction:async fn=>{const c=await pool.connect();let released=false;try{await c.query('BEGIN');const value=await fn({query:async <T extends Row>(text:string,params:unknown[]=[]) => (await c.query(text,params)).rows as T[],exec:async sql=>{await c.query(sql)}});await c.query('COMMIT');return value}catch(e){let broken=false;try{await c.query('ROLLBACK')}catch{broken=true}c.release(broken);released=true;throw e}finally{if(!released)c.release()}}};
  }

@@ -110,7 +110,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S25-C | P1 | DONE | Claude | S25-B | apps/api/src (service, trade-completion, web-push, auto-list, account), infra/db/migrations/031, apps/web/app, apps/web/public/sw.js | Marc (2026-12-24): arreglar lo que salió en las pruebas locales (penalización, límites, retención de skins, avisos del plazo y del navegador, rendimiento), perfil en móvil, ocultar perfil de Steam, publicar solas las skins nuevas y bienvenida. |
 | S26-A | P0 | DONE | Claude | S25-C | apps/api/src (market-index, service, db, trader-directory), scripts/load, docs/launch | Fase 1 del lanzamiento: el mercado sin tope de 5.000 anuncios, sobrevivir a caídas de la base, ofertas que caducan y pruebas de carga. |
 | S26-B | P0 | DONE | Claude | S26-A | apps/api/src (observability, analytics, alerts), .github/workflows/uptime.yml | Fase 1: avisos cuando algo falla y medición del lanzamiento sin cookies ni servicios de pago. |
-| S26-C | P1 | ACTIVE | Claude | S26-A | apps/web/app | Fase 1: SEO, página «Cómo funciona» con seguridad y preguntas, y enlaces de campaña. |
+| S26-C | P1 | DONE | Claude | S26-A | apps/web/app | Fase 1: SEO, página «Cómo funciona» con seguridad y preguntas, y enlaces de campaña. |
 | S26-D | P1 | WAIT | Claude | S26-B, S26-C | docs/launch | Fase 1: informes finales y decisión Go / No-Go. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.

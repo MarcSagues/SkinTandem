@@ -21,7 +21,7 @@
 | 500 activas (cada 3 s) | 200 peticiones/s, mercado 32 ms de mediana y 1,5 s en el percentil 95 |
 | 1.000 activas (cada 3 s) | Saturado en unas 270 peticiones/s: 1,9 s de mediana, sin errores |
 | 1.500 a ritmo más normal (cada 10 s), llegando todas en 3 s | 52 ms de mediana; 6 s en el percentil 95 durante la avalancha inicial |
-| 300 visitantes sin cuenta | 1 ms de mediana, 3 ms en el percentil 95 |
+| 300 visitantes sin cuenta | 1 ms de mediana, 7 ms en el percentil 99 |
 
 ## Caídas
 
@@ -35,7 +35,7 @@
 
 ## Web
 
-Móvil lento simulado (4G lento, procesador cuatro veces más lento): portada 2,9 s y mercado 2,7 s hasta ver lo principal (Google recomienda 2,5), sin saltos de contenido. 423 KB. En vivo, una página del mercado responde en unos 60 ms.
+Móvil lento simulado (4G lento, procesador cuatro veces más lento): portada 2,9 s y mercado 2,7 s hasta ver lo principal (Google recomienda 2,5), sin saltos de contenido. En vivo, una página del mercado responde en unos 60 ms.
 
 ## Límites reales y cuándo crecer
 

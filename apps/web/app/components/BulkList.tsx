@@ -7,7 +7,8 @@ import './bulk-list.css';
 import {type Item,money,LocalModal} from './Market';
 import {Pic} from './Swap';
 import {DEFAULT_MARGIN_PCT} from '../listing-terms';
-import {bulkPreview,bulkResultText,bulkSelection,bulkCategories,parseEuros} from '../bulk-list';
+import {bulkPreview,bulkResultText,bulkSelection,bulkCategories} from '../bulk-list';
+import {currencySymbol,toEuroCents} from '../currency';
 import {ITEM_CATEGORIES} from '../categories';
 import type {Api} from '../api-types';
 import type {ListingDefaults} from './Settings';
@@ -20,7 +21,7 @@ export function BulkList({items,api,onClose,onDone,defaults}:{items:Item[];api:A
  const m=Number(margin.replace(',','.')),d=discount.trim()===''?null:Number(discount.replace(',','.'));
  const valid=margin.trim()!==''&&Number.isFinite(m)&&m>=-90&&m<=500&&(d===null||(Number.isFinite(d)&&d>=0&&d<=95));
  const [skipCategories,setSkipCategories]=useState<string[]>([]),[skipUnpriced,setSkipUnpriced]=useState(false),[minText,setMinText]=useState(''),[skipIds,setSkipIds]=useState<string[]>([]);
- const minEstimate=parseEuros(minText),minValid=minEstimate!==undefined;
+ const minEstimate=toEuroCents(minText),minValid=minEstimate!==undefined;
  const sel=useMemo(()=>bulkSelection(items,{skipCategories,skipUnpriced,minEstimateMinor:minValid?minEstimate:null,skipIds}),[items,skipCategories,skipUnpriced,minEstimate,minValid,skipIds]);
  const reasons=useMemo(()=>new Map(sel.skipped.map(x=>[x.item.id,x.reason])),[sel]);
  const types=useMemo(()=>bulkCategories(items),[items]);
@@ -47,8 +48,8 @@ export function BulkList({items,api,onClose,onDone,defaults}:{items:Item[];api:A
      <button type="button" className="iconbtn" disabled={!!why&&!byHand} aria-label={(why?tr('List {0}',x.title):tr('Leave out {0}',x.title))} title={why?tr('Put back'):tr('Leave out')} onClick={()=>toggle(x.id)}>{why?'+':'×'}</button></li>})}</ul>
    <details className="bulk-more"><summary>{tr('More options')}</summary><div>
     <label className="bulk-line"><span>{tr('Largest discount you accept')}</span><span className="bulk-pct"><input className="input" inputMode="decimal" placeholder={tr('No minimum')} aria-label={tr('Maximum discount (%)')} value={discount} onChange={e=>setDiscount(e.target.value)}/>%</span></label>
-    <label className="bulk-line"><span>{tr('Leave out skins worth less than')}</span><span className="bulk-pct"><input className="input" inputMode="decimal" placeholder="0" aria-label={tr('Skip items with an estimate below this value in euros')} value={minText} onChange={e=>setMinText(e.target.value)}/>€</span></label>
-    {!minValid&&<div className="mi-feedback red" role="alert">{tr('Enter a value in euros, for example 1.50.')}</div>}
+    <label className="bulk-line"><span>{tr('Leave out skins worth less than')}</span><span className="bulk-pct"><input className="input" inputMode="decimal" placeholder="0" aria-label={tr('Leave out skins worth less than')} value={minText} onChange={e=>setMinText(e.target.value)}/>{currencySymbol}</span></label>
+    {!minValid&&<div className="mi-feedback red" role="alert">{tr('Enter an amount, for example 1.50.')}</div>}
     <label className="bulk-line"><span>{tr('Leave out skins without a price')}</span><input type="checkbox" checked={skipUnpriced} onChange={e=>setSkipUnpriced(e.target.checked)}/></label>
     {types.length>1&&<div className="bulk-types" role="group" aria-label={tr('Skip items')}>{types.map(t=>{const off=skipCategories.includes(t.id);return <button type="button" key={t.id} className={off?'off':''} aria-pressed={!off} onClick={()=>setSkipCategories(old=>off?old.filter(x=>x!==t.id):[...old,t.id])}>{typeName(t.id)} {t.count}</button>})}</div>}
    </div></details>

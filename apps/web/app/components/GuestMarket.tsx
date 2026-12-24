@@ -11,6 +11,7 @@ import {pageTitle} from '../routes';
 import {useFocusTrap} from '../focus-trap';
 import Market,{type MarketMemory} from './Market';
 import LanguagePicker from './LanguagePicker';
+import CurrencyPicker from './CurrencyPicker';
 import SiteFooter from './SiteFooter';
 import {SignInOptions,type SignInProps} from './SignIn';
 import './guest-market.css';
@@ -33,7 +34,7 @@ export default function GuestMarket({base,...options}:SignInProps&{base:string})
  const api:Api=useMemo(()=>async<T,>(path:string)=>{const {ok,data}=await requestJson(base+publicPath(path),{credentials:'omit'});if(!ok)throw Error(friendlyError(data.error,data.message));return data as T},[base]);
  useEffect(()=>{document.documentElement.lang=locale;document.title=pageTitle({tab:'Market'},0)},[]);
  return <><a className="skip" href="#content">{tr('Skip to content')}</a>
-  <header className="topbar"><a className="brand" href="/" aria-label={tr('SkinTandem home')}><span className="brandmark"><i/><i/></span><span className="wordmark">SKIN<em>TANDEM</em></span></a><div className="topright"><LanguagePicker/><button className="btn primary" onClick={ask}>{tr('Sign in')}</button></div></header>
+  <header className="topbar"><a className="brand" href="/" aria-label={tr('SkinTandem home')}><span className="brandmark"><i/><i/></span><span className="wordmark">SKIN<em>TANDEM</em></span></a><div className="topright"><CurrencyPicker short/><LanguagePicker/><button className="btn primary" onClick={ask}>{tr('Sign in')}</button></div></header>
   <main id="content" className="main">
    <Market api={api} onSignIn={ask} onMakeOffer={ask} onProfile={ask} onNewRequest={ask} onInventory={ask} memory={memory}/>
   </main><SiteFooter/>

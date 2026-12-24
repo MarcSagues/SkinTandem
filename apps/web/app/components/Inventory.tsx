@@ -6,6 +6,7 @@ import {compareEstimate} from '../trade-view';
 import {useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
 import {askingPrice,minimumOffer,DEFAULT_MARGIN_PCT} from '../listing-terms';
 import {BulkList} from './BulkList';
+import {currencySymbol,fromEuroCents,toEuroCents} from '../currency';
 import type {ListingDefaults} from './Settings';
 import {lookupMessage,type LookupResult} from '../inventory-lookup';
 import {bulkEligible} from '../bulk-list';
@@ -65,8 +66,8 @@ type ListingForm={kind:WantKind;category:string;title:string;min:string;max:stri
 const formFor=(item:Item,defaults:ListingDefaults={defaultMarginPct:DEFAULT_MARGIN_PCT,defaultMaxDiscountPct:null}):ListingForm=>({
  kind:(['open','category','item','range'].includes(item.wanted_kind??'')?item.wanted_kind:'open') as WantKind,
  category:item.wanted_category??'knife',title:item.wanted_title??'',
- min:item.wanted_min_minor!=null?(item.wanted_min_minor/100).toFixed(2):Math.round(item.price_minor*.9/100).toString(),
- max:item.wanted_max_minor!=null?(item.wanted_max_minor/100).toFixed(2):Math.round(item.price_minor*1.1/100).toString(),
+ min:item.wanted_min_minor!=null?fromEuroCents(item.wanted_min_minor):Math.round(Number(fromEuroCents(item.price_minor*.9))).toString(),
+ max:item.wanted_max_minor!=null?fromEuroCents(item.wanted_max_minor):Math.round(Number(fromEuroCents(item.price_minor*1.1))).toString(),
  // S09-A: +8 % and no minimum unless this listing already set its own terms.
  // S06-A: a new listing starts from the account defaults (Settings); an existing one keeps its own terms.
  margin:String(item.listing_id?item.ask_margin_pct??DEFAULT_MARGIN_PCT:defaults.defaultMarginPct),discount:item.listing_id?(item.max_discount_pct!=null?String(item.max_discount_pct):''):(defaults.defaultMaxDiscountPct!=null?String(defaults.defaultMaxDiscountPct):''),
@@ -88,7 +89,7 @@ function MissingItemCheck({title,api,refresh}:{title:string;api:Api;refresh:()=>
   <p role="status">{message}</p>
  </div>;
 }
-function fieldCents(input:string){const value=Number(input);return input.trim()&&Number.isFinite(value)?Math.round(value*100):NaN}
+const fieldCents=(input:string)=>toEuroCents(input)??NaN;
 
 const savedView=()=>{try{return sessionStorage.getItem('skintandem.inventory')}catch{return null}};
 export default function Inventory({inventory,api,refresh,onOpenSetup,toList}:InventoryProps){
@@ -188,7 +189,7 @@ export default function Inventory({inventory,api,refresh,onOpenSetup,toList}:Inv
      ].map(([kind,label,description])=><label key={kind} className={`mi-wants-choice${form.kind===kind?' selected':''}`}><input type="radio" name="wants-kind" checked={form.kind===kind} onChange={()=>patch({kind:kind as WantKind})}/><span><strong>{label}</strong><small>{description}</small></span></label>)}</div>
     {form.kind==='category'&&<label className="field">{tr('Accepted category')}<select className="select" value={form.category} onChange={e=>patch({category:e.target.value})}>{categories.filter(c=>c.id!=='all').map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
     {form.kind==='item'&&<label className="field">{tr('Exact skin name')}<input list="mi-catalog-list" className="input full" placeholder={tr('e.g. AK-47 | Vulcan')} value={form.title} maxLength={160} minLength={2} onChange={e=>patch({title:e.target.value})} required/><datalist id="mi-catalog-list">{[...new Set([...catalog,...inventory.map(i=>i.title)])].map(title=><option key={title} value={title}/>)}</datalist></label>}
-    {form.kind==='range'&&<><div className="rangefields"><label className="field">{tr('Minimum (€)')}<input type="number" min="0" step=".01" className="input" value={form.min} onChange={e=>patch({min:e.target.value})} required/></label><label className="field">{tr('Maximum (€)')}<input type="number" min=".01" step=".01" className="input" value={form.max} onChange={e=>patch({max:e.target.value})} required/></label></div><small>{tr('These are estimated item values, not cash payments.')}</small></>}
+    {form.kind==='range'&&<><div className="rangefields"><label className="field">{tr('Minimum ({0})',currencySymbol)}<input type="number" min="0" step=".01" className="input" value={form.min} onChange={e=>patch({min:e.target.value})} required/></label><label className="field">{tr('Maximum ({0})',currencySymbol)}<input type="number" min=".01" step=".01" className="input" value={form.max} onChange={e=>patch({max:e.target.value})} required/></label></div><small>{tr('These are estimated item values, not cash payments.')}</small></>}
     <ListingTermsFields form={form} item={editing} patch={patch}/>
     {error&&<div className="mi-feedback red" role="alert">{error}</div>}
    </form>

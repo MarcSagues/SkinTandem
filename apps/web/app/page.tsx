@@ -22,6 +22,9 @@ import TradeRoom,{type Room} from './components/TradeRoom';
 import Trades from './components/Trades';
 import Traders,{type TradersMemory} from './components/Traders';
 import Profile from './components/Profile';
+import {apiBase} from './api-base';
+import {refreshRate} from './currency';
+import {readRates} from './components/CurrencyPicker';
 import Moderation from './components/Moderation';
 import {AccountNotices} from './components/ModerationDialogs';
 import {TradingSetupDialog} from './components/TradingSetup';
@@ -32,7 +35,6 @@ const keepReturnPath=()=>{try{sessionStorage.setItem(RETURN_KEY,window.location.
 function takeReturnPath(){try{const path=sessionStorage.getItem(RETURN_KEY)||'/';sessionStorage.removeItem(RETURN_KEY);return path}catch{return '/'}}
 const baseTabs:Tab[]=['Market','Looking for','Inventory','Trades','Traders'];
 const DEMO_ACCOUNTS=['alice','bob','charlie','mod','mod2'];
-const apiBase=()=>process.env.NEXT_PUBLIC_API_BASE_URL||(typeof window!=='undefined'&&window.location.hostname==='localhost'?'http://localhost:4000/api/v1':'http://127.0.0.1:4000/api/v1');
 type SessionInfo={actor:string;csrfToken:string;expiresAt:string;mode:'local-demo'|'steam'};
 const LOGIN_ERRORS:Record<string,string>={STEAM_CHALLENGE_INVALID:tr('The Steam sign-in expired or was opened in another browser. Try again.'),STEAM_ASSERTION_INVALID:tr('Steam could not confirm the sign-in. Try again.'),STEAM_ASSERTION_REPLAY:tr('That Steam sign-in was already used. Try again.'),STEAM_VERIFICATION_UNAVAILABLE:tr('Steam is not answering right now. Try again in a few minutes.'),STEAM_ACCOUNT_CONFLICT:tr('This Steam account needs a manual review. Contact support.'),RATE_LIMITED:tr('Too many attempts. Wait a minute and try again.')};
 const icons:Record<string,string>={Market:'M3 4h18l-2 15H5L3 4zm4 0 2-2m8 2-2-2M9 10h6', 'Looking for':'M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16m6 14 4 4',Inventory:'M3 6l9-4 9 4v13l-9 3-9-3V6zm0 0 9 4 9-4M12 10v12',Trades:'M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4',Traders:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 10c0-4 3-6 7-6s7 2 7 6M16 3.5a4 4 0 0 1 0 7M18 15.5c2.5 .7 4 2.5 4 5.5',Moderation:'M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3zm-3 10 2 2 4-4',bell:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',settings:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L14.5 3h-4l-.4 2.6a7.6 7.6 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z',help:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M9 8a3 3 0 1 1 5 2c-2 1-2 2-2 3m0 4h.01'};
@@ -114,6 +116,7 @@ function Workspace({session,onActor,onLogout,authBusy,onInvalid}:{session:Sessio
 export default function Page(){
  // S06-A: appearance is applied before anything else renders; 'System' follows the OS setting live.
  useEffect(()=>{const a=loadAppearance();applyAppearance(a);if(typeof matchMedia!=='function')return;const q=matchMedia('(prefers-color-scheme: light)'),on=()=>applyAppearance(loadAppearance());q.addEventListener('change',on);return()=>q.removeEventListener('change',on)},[]);
+ useEffect(()=>{void refreshRate(readRates)},[]);
  const [loginError,setLoginError]=useState('');
  // After a failed Steam sign-in the API redirects with ?login=failed&reason=CODE. Show it once, then clean the URL.
  useEffect(()=>{const p=new URLSearchParams(window.location.search);if(p.get('login')!=='failed')return;setLoginError(LOGIN_ERRORS[p.get('reason')??'']??tr('Steam sign-in failed. Try again.'));window.history.replaceState(window.history.state,'',window.location.pathname)},[]);

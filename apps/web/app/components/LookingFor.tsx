@@ -1,5 +1,6 @@
 'use client';
-import {tr,moneyLocale} from '../i18n';
+import {tr} from '../i18n';
+import {money} from '../currency';
 import Avatar from './Avatar';
 import {Pic,Pics,SwapMark,EmptySwap,type Picture} from './Swap';
 import {CardSkeleton,RowSkeleton} from './Skeleton';
@@ -23,7 +24,6 @@ type Bundle={ownerId:string;ownerName:string;items:Match[];valueMinor:number;del
 type Matches={offeredValueMinor:number;openRequest?:boolean;matches:Match[];nearMatches:Match[];offerUnavailable?:boolean;valuationUnavailable?:boolean;bundles?:Bundle[];nearBundles?:Bundle[]};
 type API=<T>(path:string,method?:string,body?:unknown)=>Promise<T>;
 export type LookingForProps={actor:string;inventory:LFItem[];api:API;initialNewRequest?:boolean;onMakeOffer:(prefill:DraftPrefill)=>void;onRefresh?:()=>void|Promise<void>};
-const currency=new Intl.NumberFormat(moneyLocale,{style:'currency',currency:'EUR'}),money=(n:number)=>currency.format(n/100);
 const norm=(s:string)=>s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const closeWord=(a:string,b:string)=>{
  if(Math.abs(a.length-b.length)>1||Math.min(a.length,b.length)<4)return false;

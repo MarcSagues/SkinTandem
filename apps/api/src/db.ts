@@ -18,6 +18,7 @@ export type Config={demo:boolean;databaseUrl?:string;dataDir?:string;seed?:boole
  // Test seam only (never from env): replaces the HTTP client used to reach Steam's OpenID endpoint.
  steamFetch?:import('../../../packages/steam-adapter/src/openid.ts').ProviderFetch;
  // Steam inventory sync (0.10): injectable for tests; defaults to the runtime fetch and 60 s / 300 s cooldowns.
+ /** S25-B: replaced in tests. */ratesFetch?:()=>Promise<string>;
  inventoryFetch?:import('../../../packages/steam-adapter/src/inventory.ts').InventoryFetch;inventorySync?:Partial<import('./inventory-sync.ts').SyncOptions>;
  // S06-G: public Steam name and avatar. Off unless main.ts (or a test) provides the HTTP client.
  profileFetch?:import('../../../packages/steam-adapter/src/inventory.ts').InventoryFetch;

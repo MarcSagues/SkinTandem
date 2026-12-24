@@ -20,8 +20,6 @@ export function setLocale(next:Locale){try{window.localStorage.setItem(KEY,next)
 /** For dates and numbers. */
 export const intl=locale==='es'?'es-ES':'en-GB';
 export const moneyLocale=locale==='es'?'es-ES':'en-GB';
-/** Whole euros, for tiny labels. */
-export const moneyRound=(cents:number)=>new Intl.NumberFormat(moneyLocale,{style:'currency',currency:'EUR',maximumFractionDigits:0,useGrouping:true}).format(Math.round(cents/100));
 const fill=(text:string,values:readonly unknown[])=>text.replace(/\{(\d)\}/g,(_,i:string)=>String(values[Number(i)]??''));
 export function translate(to:Locale,text:string,...values:unknown[]):string{
  if(to==='en')return fill(text,values);

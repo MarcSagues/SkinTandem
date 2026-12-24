@@ -45,10 +45,3 @@ export function bulkCategories(items:readonly {category:string}[]):{id:string;co
  const counts=new Map<string,number>();for(const x of items)counts.set(x.category,(counts.get(x.category)??0)+1);
  return [...counts].map(([id,count])=>({id,count})).sort((a,b)=>b.count-a.count||a.id.localeCompare(b.id));
 }
-/** "2.50" or "2,50" euros → cents; empty → no minimum; anything else → undefined (invalid). */
-export function parseEuros(text:string):number|null|undefined{
- const t=text.trim().replace(',','.');
- if(!t)return null;
- if(!/^\d{1,6}(\.\d{1,2})?$/.test(t))return undefined;
- return Math.round(Number(t)*100);
-}

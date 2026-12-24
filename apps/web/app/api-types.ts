@@ -1,4 +1,4 @@
-import {tr,intl,moneyLocale} from './i18n';
+import {tr,intl} from './i18n';
 import {fadeLabel} from './fade';
 import {missingPriceReason} from './pricing-status';
 export type Api = <T>(path:string,method?:string,body?:unknown)=>Promise<T>;
@@ -38,7 +38,8 @@ export interface TradeDetail {id:string;initiatorId:string;recipientId:string;st
 export interface Message {id:string;sender_id:string;body:string|null;hidden?:boolean;created_at:string}
 export interface Notification {id:string;trade_id:string;kind:string;message:string;created_at:string;read_at:string|null}
 export interface Profile {id:string;display_name:string;avatar_hash?:string|null;identity_verified:boolean;listed_count:number;listed_estimate_minor:number|null;completed_trades:number;reversals_last_90_days:number|null;steam_account_age_days:number|null;member_since:string|null;steam_profile_url?:string|null;blocked_by_me?:boolean}
-export const money=(n:number)=>new Intl.NumberFormat(moneyLocale,{style:'currency',currency:'EUR'}).format(n/100);
+export {money} from './currency';
+import {money} from './currency';
 // Display names come from the API (owner_name, counterparty_name, /me…). Demo IDs fall back to their capitalized form;
 // opaque real IDs never become a name.
 const knownNames=new Map<string,string>();

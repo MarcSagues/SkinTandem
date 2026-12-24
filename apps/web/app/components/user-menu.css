@@ -14,3 +14,4 @@
 .user-menu-item.separated::before{content:"";position:absolute;left:-6px;right:-6px;top:-3px;border-top:1px solid var(--border,var(--hairline))}
 .user-menu-item.danger{color:var(--red,#e0645c)}
 .user-menu-item:disabled{opacity:.5}
+.user-menu-currency{padding:4px 10px 8px;border-bottom:1px solid var(--border,var(--hairline));margin-bottom:4px}.user-menu-currency .field.currency-picker{max-width:none;flex-direction:row;display:flex;align-items:center;justify-content:space-between;margin:0;font-size:14px!important;color:var(--text)}.user-menu-currency .select{width:auto;min-height:36px;font-size:14px}

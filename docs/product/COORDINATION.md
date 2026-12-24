@@ -116,7 +116,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-F | P1 | DONE | Claude | S26-E | apps/web/app | Nombre en la etiqueta del filtro por grupos y margen personalizado desde 0 % al publicar. |
 | S26-G | P1 | DONE | Claude | S26-F | apps/api/src/service.ts, docs/launch | Tope de 5 ofertas sin responder por destinatario, cortafuegos y DMARC. |
 | S26-H | P0 | DONE | Claude | S26-G | apps/web/app/extension.ts, apps/web/app/push.ts, apps/web/public/sw.js | Primera prueba real: la web no reconocía la extensión si otra tocaba la página, y avisos que Windows oculta. |
-| S26-I | P1 | ACTIVE | Claude | S26-H | apps/api/src/service.ts, packages/trade-domain, apps/web/app/handed-phase.ts, infra/db | Cualquiera de los dos envía la oferta acordada en Steam: el primero que la abre. Migración 033. |
+| S26-I | P1 | DONE | Claude | S26-H | apps/api/src/service.ts, packages/trade-domain, apps/web/app/handed-phase.ts, infra/db | Cualquiera de los dos envía la oferta acordada en Steam: el primero que la abre. Migración 033. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

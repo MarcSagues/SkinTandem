@@ -46,16 +46,11 @@
 .lf-composer-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.lf-composer-head h2{font-size:18px}.lf-composer-head .iconbtn{font-size:22px}
 .lf-composer-sides{display:grid;grid-template-columns:minmax(320px,460px) minmax(0,1fr);gap:16px;align-items:start}
 .lf-side-panel{padding:18px;display:grid;gap:16px;overflow:visible}.lf-side-panel h3{font-size:16px}.lf-side-panel h3 small{color:var(--muted);font-weight:500;font-size:13px}
-.lf-want-now{display:flex;gap:14px;align-items:center}.lf-want-now>div{display:grid;gap:3px;min-width:0}.lf-want-now strong{font-size:17px;line-height:1.3;overflow-wrap:anywhere}.lf-want-now small{color:var(--muted);font-size:13px}.lf-want-now .swap-pic{flex:none;--w:112px}
 .lf-field{display:grid;gap:8px;position:relative;font-size:13px;font-weight:600}.lf-field .input{width:100%}
 .lf-chips{display:flex;flex-wrap:wrap;gap:6px}
 .lf-chip{min-height:34px;padding:5px 12px;border:1px solid var(--border-light);border-radius:8px;background:none;color:var(--text);font-size:13px;font-weight:600}.lf-chip:hover{border-color:var(--accent)}.lf-chip[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .lf-autocomplete{display:grid;max-height:330px;overflow-y:auto;border:1px solid var(--border-light);border-radius:9px;background:var(--surface-2);padding:4px}.lf-autocomplete .lf-hint{padding:12px}
-.lf-search{position:relative}.lf-search .lf-autocomplete{position:absolute;inset:calc(100% + 5px) 0 auto;z-index:10;box-shadow:0 14px 34px #0007}
 .lf-suggestion{display:flex;gap:12px;align-items:center;text-align:left;padding:5px 8px;border-radius:7px;color:var(--text);font-size:14px;font-weight:500}.lf-suggestion:hover,.lf-suggestion:focus-visible{background:var(--surface-3)}.lf-suggestion .swap-pic{flex:none}
-.lf-also{display:grid;gap:8px;justify-items:start}.lf-also-item{display:flex;gap:12px;align-items:center;width:100%}.lf-also-item>span:nth-child(2){flex:1;min-width:0;font-size:14px}.lf-also-item small{display:block;color:var(--muted);font-size:12px}.lf-also-item .swap-pic{flex:none}
-.lf-also-add{display:grid;gap:8px;width:100%}.lf-also-row{display:flex;gap:8px}.lf-also-row .input{flex:1;min-width:0}
-.lf-more summary{cursor:pointer;color:var(--muted);font-size:13px;width:fit-content}.lf-more[open] summary{margin-bottom:10px}.lf-more .input{max-width:160px}
 .lf-picker-tools{display:flex;gap:8px}.lf-picker-tools .input{flex:1;min-width:0}.lf-picker-tools .select{max-width:160px}
 .lf-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:8px;max-height:min(520px,58dvh);overflow-y:auto;padding:3px;margin:-3px}
 .lf-item-option{position:relative;display:grid;gap:3px;padding:8px;border:1px solid var(--hairline);border-radius:9px;background:var(--surface-2);cursor:pointer;min-width:0;align-content:start}
@@ -84,3 +79,13 @@
  .lf-side-panel{padding:14px}.lf-picker{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));max-height:44dvh}
  .lf-composer-foot{position:static;padding:10px 12px;gap:8px}.lf-estimate{flex-basis:100%}.lf-estimate small{font-size:12px}.lf-tolerance{width:100%}.lf-form-actions{width:100%}.lf-form-actions .btn{flex:1}
 }
+
+/* S25-A: one wanted skin at a time. */
+.lf-wanted{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 0}.lf-wanted+.lf-wanted{border-top:1px solid var(--border-light)}
+.lf-wanted strong{display:block;font-size:15.5px;font-weight:600;line-height:1.3}.lf-wanted .textbtn{padding:2px 0;font-size:14px}
+.lf-step{display:grid;gap:14px}.lf-step-search{display:flex;gap:8px}.lf-step-search .input{flex:1;min-width:0}.lf-wanted+.lf-step{padding-top:12px;border-top:1px solid var(--border-light)}
+.lf-step .lf-autocomplete{position:static;box-shadow:none;max-height:min(46dvh,380px)}
+.lf-step-skin{display:grid;justify-items:center;gap:8px;text-align:center}.lf-step-skin strong{font-size:17px}
+.lf-step .lf-chips{gap:8px}.lf-step-skin+.lf-chips{display:grid;grid-template-columns:1.5fr repeat(5,1fr);gap:6px}.lf-step-skin+.lf-chips .lf-chip{padding-inline:4px;text-align:center;justify-content:center}
+.lf-step-float{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font-size:14px}.lf-step-float .input{width:110px;text-align:right}
+.lf-step-actions{display:flex;gap:8px}.lf-step-actions .btn{flex:1}.lf-add-skin{margin-top:10px;width:100%}

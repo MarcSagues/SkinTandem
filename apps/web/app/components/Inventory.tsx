@@ -9,13 +9,14 @@ import {BulkList} from './BulkList';
 import type {ListingDefaults} from './Settings';
 import {lookupMessage,type LookupResult} from '../inventory-lookup';
 import {bulkEligible} from '../bulk-list';
-import {EmptySwap} from './Swap';
-import {type Item,categories,fuzzyMatches,money,wantsText,SkinVisual,SkinInfo,CardHead,AppliedStickers,LocalModal,Availability,PriceTag,rarityStyle} from './Market';
+import {EmptySwap,Pics} from './Swap';
+import {type Item,categories,fuzzyMatches,money,SkinVisual,SkinInfo,CardHead,AppliedStickers,LocalModal,Availability,PriceTag,rarityStyle} from './Market';
 
 type Api=<T>(path:string,method?:string,body?:unknown)=>Promise<T>;
 type InventoryProps={inventory:Item[];api:Api;refresh:()=>Promise<void>;onOpenSetup?:()=>void;toList?:{current:boolean}};
-import {priceNotice,priceCoverage,coverageNotice,type PricingStatus,type PriceNotice} from '../pricing-status';
-type SyncStatus={pricing?:PricingStatus|null;available:boolean;detailsProviderAvailable?:boolean;reason:string|null;message:string|null;inventoryVisibility:string;lastAttemptAt:string|null;lastResult:string|null;lastSuccessAt:string|null;itemCount:number|null;nextSyncAt:string|null;inProgress:boolean;fresh:boolean};
+import {priceCoverage} from '../pricing-status';
+import './inventory.css';
+type SyncStatus={available:boolean;detailsProviderAvailable?:boolean;reason:string|null;message:string|null;inventoryVisibility:string;lastAttemptAt:string|null;lastResult:string|null;lastSuccessAt:string|null;itemCount:number|null;nextSyncAt:string|null;inProgress:boolean;fresh:boolean};
 type SyncResult={inspectionResult?:'OK'|'UNAVAILABLE'|'RATE_LIMITED'|'COOLDOWN';result:'OK'|'PRIVATE'|'RATE_LIMITED'|'UNAVAILABLE';itemCount:number|null;removedCount:number;notTradableCount:number;notVisibleCount?:number};
 const SYNC_TEXT:Record<Exclude<SyncResult['result'],'OK'>,string>={
  PRIVATE:tr('Your Steam inventory is private. In Steam, set Edit Profile › Privacy Settings › Inventory to Public, then sync again.'),
@@ -24,10 +25,6 @@ const SYNC_TEXT:Record<Exclude<SyncResult['result'],'OK'>,string>={
 };
 const when=(iso:string|null)=>iso?new Date(iso).toLocaleString(intl,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):tr('never');
 
-/** S10-B: player text + action; technical detail on its own line, labelled for the operator. */
-function Notice({n}:{n:PriceNotice}){
- return <><small className={'price-notice '+n.tone}>{n.text}{n.action?' '+n.action:''}</small>{n.operator&&<small className="price-operator">{tr('Operator detail:')}{' '}{n.operator}</small>}</>;
-}
 /**
  * S10-C: a single inventory action. «Sync with Steam» already reloads the inventory afterwards, so «Refresh inventory»
  * only appears when Steam sync is not usable (demo mode, no Trade URL, status unavailable). Nothing while the status loads.
@@ -38,7 +35,7 @@ export function inventoryAction(mode:string,syncAvailable:boolean|null):'sync'|'
 }
 
 /** Steam inventory sync (0.10): on demand, after the Trade URL, from the Public Steam inventory. */
-function SteamSync({api,refresh,onOpenSetup,inventory,onAvailability}:{api:Api;refresh:()=>Promise<void>;onOpenSetup?:()=>void;inventory:Item[];onAvailability?:(available:boolean)=>void}){
+function SteamSync({api,refresh,onOpenSetup,onAvailability}:{api:Api;refresh:()=>Promise<void>;onOpenSetup?:()=>void;onAvailability?:(available:boolean)=>void}){
  const [s,setS]=useState<SyncStatus|null>(null),[busy,setBusy]=useState(false),[msg,setMsg]=useState<{tone:'green'|'red';text:string}|null>(null);
  const load=async()=>{try{setS(await api<SyncStatus>('/me/inventory/sync'))}catch{setS(null)}};
  useEffect(()=>{if(s)onAvailability?.(s.available)},[s,onAvailability]);
@@ -49,11 +46,9 @@ function SteamSync({api,refresh,onOpenSetup,inventory,onAvailability}:{api:Api;r
   void check();const timer=setInterval(()=>{if(!document.hidden)void check()},30000);
   return()=>{active=false;clearInterval(timer)};
  },[api]);
- async function sync(withDetails=false){setBusy(true);setMsg(null);
-  try{const r=await api<SyncResult>(withDetails?'/me/inventory/sync-details':'/me/inventory/sync','POST');
-   if(r.result==='OK'){await refresh();setMsg({tone:'green',text:tr('Synced {0} tradable {1} from Steam.{2}{3}{4}{5}',r.itemCount,r.itemCount===1?tr('item'):tr('items'),r.notTradableCount?tr(' {0} not tradable (trade hold or never tradable) left out.',r.notTradableCount):'',r.notVisibleCount?tr(' {0} {1} not visible in the public inventory.',r.notVisibleCount,r.notVisibleCount===1?tr('item was'):tr('items were')):'',r.removedCount?tr(' {0} no longer available.',r.removedCount):'',withDetails?(r.inspectionResult==='OK'?tr(' Phase lookup finished; coverage may be partial.'):tr(' Phase lookup unavailable or limited; existing verified details kept where consistent.')) : '')})}
-   else {await refresh();setMsg({tone:'red',text:SYNC_TEXT[r.result]})};
-  }catch(e){setMsg({tone:'red',text:e instanceof Error?e.message:tr('Could not sync your inventory.')})}
+ async function sync(){setBusy(true);setMsg(null);
+  try{const r=await api<SyncResult>('/me/inventory/sync','POST');await refresh();if(r.result!=='OK')setMsg({tone:'red',text:SYNC_TEXT[r.result]})}
+  catch(e){setMsg({tone:'red',text:e instanceof Error?e.message:tr('Could not sync your inventory.')})}
   finally{setBusy(false);void load()}
  }
  // S06-K: the first visit after adding the Trade URL brings the skins by itself; later it is always the person's choice.
@@ -61,20 +56,9 @@ function SteamSync({api,refresh,onOpenSetup,inventory,onAvailability}:{api:Api;r
  useEffect(()=>{if(s?.available&&!s.lastAttemptAt&&!s.inProgress&&!first.current){first.current=true;void sync()}});
  if(!s)return null;
  if(!s.available)return <div className="safety-notice sync-panel" role="status"><span>{trServer(s.message??'')}</span>{s.reason==='TRADE_URL_REQUIRED'&&onOpenSetup&&<button className="btn sm primary" onClick={onOpenSetup}>{tr('Add Trade URL')}</button>}</div>;
- // S06-I: one line and one button. What needs attention stays in view; the rest waits under "Details".
- const price=priceNotice(s.pricing,when),coverage=coverageNotice(priceCoverage(inventory),Boolean(s.detailsProviderAvailable)),stale=!!s.lastSuccessAt&&!s.fresh;
- return <div className="sync-line" aria-live="polite">
-  <div className="sync-now"><span>{tr('Last synced:')}{' '}<strong>{when(s.lastSuccessAt)}</strong>{s.itemCount!=null?tr(' · {0} items',s.itemCount):''}</span><button className={'btn sm'+(stale||!s.lastSuccessAt?' primary':'')} disabled={busy} onClick={()=>void sync()}>{busy?tr('Syncing…'):tr('Sync with Steam')}</button></div>
-  {s.inventoryVisibility==='NOT_PUBLIC'&&<p className="sync-warn">{SYNC_TEXT.PRIVATE}</p>}
-  {stale&&<p className="sync-warn">{s.lastResult==='REFRESH_REQUIRED'?tr('A trade changed. Sync with Steam before trading again.'):tr('Sync again before trading.')}</p>}
-  {price.tone==='warn'&&<p className="sync-warn">{price.text}{price.action?' '+price.action:''}</p>}
-  <details><summary>{tr('About prices and sync')}</summary><div>
-   <small>{tr('Only tradable items are imported. Float, pattern, stickers and charms appear when Steam supplies them.')}</small>
-   {price.tone!=='warn'?<Notice n={price}/>:price.operator&&<small className="price-operator">{tr('Operator detail:')}{' '}{price.operator}</small>}{coverage&&<Notice n={coverage}/>}
-   {s.detailsProviderAvailable&&<><small>{tr('Optional phase lookup sends your public SteamID to CS2.SPACE. Only use it if you agree.')}</small><button className="btn outline sm" disabled={busy} onClick={()=>void sync(true)}>{tr('Sync with Steam + phase lookup')}</button></>}
-  </div></details>
-  {msg&&<div className={`mi-feedback ${msg.tone}`} role={msg.tone==='red'?'alert':'status'}>{msg.text}</div>}
- </div>;
+ // S25-A (Marc): no explanations here. The date is in the button's tooltip; text only when the person has to do something.
+ return <><button className="btn outline sm sync-btn" disabled={busy} title={tr('Last synced:')+' '+when(s.lastSuccessAt)} onClick={()=>void sync()}><svg className={'icon'+(busy?' spin':'')} aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4"/></svg>{busy?tr('Syncing…'):tr('Sync with Steam')}</button>
+  {(s.inventoryVisibility==='NOT_PUBLIC'||msg?.tone==='red')&&<p className="sync-warn" role="alert">{msg?.tone==='red'?msg.text:SYNC_TEXT.PRIVATE}</p>}</>;
 }
 type WantKind='open'|'category'|'item'|'range';
 type ListingForm={kind:WantKind;category:string;title:string;min:string;max:string;margin:string;discount:string};
@@ -106,19 +90,26 @@ function MissingItemCheck({title,api,refresh}:{title:string;api:Api;refresh:()=>
 }
 function fieldCents(input:string){const value=Number(input);return input.trim()&&Number.isFinite(value)?Math.round(value*100):NaN}
 
+const savedView=()=>{try{return sessionStorage.getItem('skintandem.inventory')}catch{return null}};
 export default function Inventory({inventory,api,refresh,onOpenSetup,toList}:InventoryProps){
  // S06-N: "List my skins" lands on the ones that are not listed yet.
  useEffect(()=>{if(toList)toList.current=false},[toList]);
  const [syncAvailable,setSyncAvailable]=useState<boolean|null>(null);
- // S10-E: bulk listing — selection mode, selected ids and the confirmation dialog.
- const [selecting,setSelecting]=useState(false),[selected,setSelected]=useState<string[]>([]),[bulk,setBulk]=useState(false);
+ // S10-E/S25-A: tick cards, then list them (items) or take them off the Market (stall).
+ const [selected,setSelected]=useState<string[]>([]),[bulk,setBulk]=useState(false),[unlisting,setUnlisting]=useState(false);
  const [defaults,setDefaults]=useState<ListingDefaults>({defaultMarginPct:DEFAULT_MARGIN_PCT,defaultMaxDiscountPct:null});
  useEffect(()=>{let live=true;api<ListingDefaults>('/me/settings').then(d=>{if(live)setDefaults(d)}).catch(()=>{});return()=>{live=false}},[api]);
  const mode=useMode();
- const [query,setQuery]=useState(''),[status,setStatus]=useState<'all'|'listed'|'hidden'|'locked'>(()=>toList?.current&&inventory.some(i=>!i.listed)?'hidden':'all'),[order,setOrder]=useState<'value-high'|'value-low'|'name'>('value-high');
+ const [query,setQuery]=useState(''),[view,setViewState]=useState<'items'|'stall'>(()=>!toList?.current&&typeof sessionStorage!=='undefined'&&savedView()==='stall'?'stall':'items'),[order,setOrder]=useState<'value-high'|'value-low'|'name'>('value-high');
  const [editing,setEditing]=useState<Item|null>(null),[form,setForm]=useState<ListingForm|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[feedback,setFeedback]=useState(''),[catalog,setCatalog]=useState<string[]>([]);
- const listed=inventory.filter(x=>x.listed),tradable=inventory.filter(x=>x.tradable&&!x.reserved),locked=inventory.filter(x=>!x.tradable||x.reserved);
- const filtered=useMemo(()=>inventory.filter(i=>fuzzyMatches(`${i.title} ${i.category} ${i.wear} ${i.phase??''} ${(i.stickers??[]).concat(i.attachments?.charms.map(c=>c.name)??[]).join(' ')}`,query)&&(status==='all'||(status==='listed'?i.listed:status==='hidden'?!i.listed:!i.tradable||i.reserved))).sort((a,b)=>order==='name'?a.title.localeCompare(b.title):order==='value-low'?compareEstimate(a,b):compareEstimate(a,b,true)),[inventory,query,status,order]);
+ // S25-A (Marc, like CSFloat): what is on the Market is only in the stall, never in both places.
+ const stall=useMemo(()=>inventory.filter(x=>x.listed),[inventory]),items=useMemo(()=>inventory.filter(x=>!x.listed),[inventory]),shown=view==='stall'?stall:items;
+ const filtered=useMemo(()=>shown.filter(i=>fuzzyMatches(`${i.title} ${i.category} ${i.wear} ${i.phase??''} ${(i.stickers??[]).concat(i.attachments?.charms.map(c=>c.name)??[]).join(' ')}`,query)).sort((a,b)=>order==='name'?a.title.localeCompare(b.title):order==='value-low'?compareEstimate(a,b):compareEstimate(a,b,true)),[shown,query,order]);
+ const setView=(v:'items'|'stall')=>{setViewState(v);setSelected([]);setFeedback('');try{sessionStorage.setItem('skintandem.inventory',v)}catch{/* private mode */}};
+ const selectable=useMemo(()=>view==='stall'?filtered.filter(x=>!x.reserved):bulkEligible(filtered),[filtered,view]),chosen=useMemo(()=>{const ids=new Set(selected);return shown.filter(x=>ids.has(x.id))},[shown,selected]),value=(list:Item[])=>money(priceCoverage(list).subtotal);
+ async function unlist(){setBusy(true);setError('');
+  try{const r=await api<{closed:string[]}>('/listings/bulk-close','POST',{assetIds:chosen.slice(0,1000).map(x=>x.id)});await refresh();setSelected([]);setUnlisting(false);setFeedback(r.closed.length===1?tr('1 skin is off the Market.'):tr('{0} skins are off the Market.',r.closed.length))}
+  catch(e){setUnlisting(false);setError(e instanceof Error?e.message:tr('Could not hide your listing.'))}finally{setBusy(false)}}
 
  // Catalog is public demo data, not a third-party lookup. Only suggestions; titles remain explicit.
  useEffect(()=>{
@@ -157,49 +148,36 @@ export default function Inventory({inventory,api,refresh,onOpenSetup,toList}:Inv
   if(!item.listing_id||busy)return;setError('');setFeedback('');setBusy(true);
   try{await api('/listings/'+encodeURIComponent(item.listing_id),'DELETE');await refresh();setFeedback(tr('Skin hidden from the Market.'))}catch(err){setError(err instanceof Error?err.message:tr('Could not hide your listing.'))}finally{setBusy(false)}
  }
- const estimateStat=(items:Item[],label:string)=>{
-  // Subtotal of priced items only (S10-B): unknown prices are never counted as zero.
-  const c=priceCoverage(items),partial=c.priced>0&&c.priced<c.total;
-  return <div className="stat"><small>{label}{partial?tr(' · Partial'):''}</small><strong>{c.priced?money(c.subtotal):'—'}</strong>{c.priced<c.total&&<small>{c.priced} {' '}{tr('of')}{' '}{c.total} {' '}{tr('priced')}</small>}</div>;
- };
  return <section className="inventory-page">
-  <div className="pagehead"><div><h1>{tr('Inventory')}</h1><p>{tr('Choose which skins are available to trade.')}</p></div><div className="actions">{inventoryAction(mode,syncAvailable)==='refresh'&&<button className="btn" onClick={()=>{setBusy(true);setFeedback('');setError('');void refresh().then(()=>setFeedback(tr('Inventory refreshed.'))).catch(err=>setError(err instanceof Error?err.message:tr('Unable to refresh.'))).finally(()=>setBusy(false))}} disabled={busy}>{tr('Refresh inventory')}</button>}</div></div>
-  {mode==='steam'&&<SteamSync api={api} refresh={refresh} onOpenSetup={onOpenSetup} inventory={inventory} onAvailability={setSyncAvailable}/>}
-  {!inventory.length?<EmptySwap title={tr('Your skins will be here')}><p>{mode==='steam'&&syncAvailable===false?tr('Add your Steam Trade URL first. Then your tradable skins come from Steam by themselves.'):tr('Only tradable CS2 items from your public Steam inventory are shown. Items in trade hold appear when Steam releases them.')}</p></EmptySwap>:<><div className="invstats">
-   {estimateStat(inventory,tr('Inventory estimate'))}
-   {estimateStat(listed,tr('Listed estimate'))}
-   <div className="stat"><small>{tr('Tradable skins')}</small><strong>{tradable.length}</strong></div>
-   <div className="stat"><small>{tr('Locked / reserved')}</small><strong>{locked.length}</strong></div>
-  </div>
+  <div className="pagehead inv-head"><h1>{tr('Inventory')}</h1><div className="actions">{mode==='steam'&&<SteamSync api={api} refresh={refresh} onOpenSetup={onOpenSetup} onAvailability={setSyncAvailable}/>}{inventoryAction(mode,syncAvailable)==='refresh'&&<button className="btn" onClick={()=>{setBusy(true);setFeedback('');setError('');void refresh().then(()=>setFeedback(tr('Inventory refreshed.'))).catch(err=>setError(err instanceof Error?err.message:tr('Unable to refresh.'))).finally(()=>setBusy(false))}} disabled={busy}>{tr('Refresh inventory')}</button>}</div></div>
+  {!inventory.length?<EmptySwap title={tr('Your skins will be here')}><p>{mode==='steam'&&syncAvailable===false?tr('Add your Steam Trade URL first. Then your tradable skins come from Steam by themselves.'):tr('Only tradable CS2 items from your public Steam inventory are shown. Items in trade hold appear when Steam releases them.')}</p></EmptySwap>:<>
+  <div className="inv-views" role="tablist" aria-label={tr('Inventory visibility')}>{([['items',tr('My skins'),items],['stall',tr('My stall'),stall]] as const).map(([id,label,list])=><button key={id} type="button" role="tab" aria-selected={view===id} className={view===id?'active':''} onClick={()=>setView(id)}><strong>{label} <span>{list.length}</span></strong><small>{value(list)}</small></button>)}</div>
   {feedback&&<div className="mi-feedback green" role="status">{feedback}</div>}{error&&!editing&&<div className="mi-feedback red" role="alert">{error}</div>}
   <div className="toolbar inventory-toolbar">
    <label className="search"><svg className="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input aria-label={tr('Search my inventory')} type="search" placeholder={tr('Search skins or stickers')} value={query} onChange={e=>setQuery(e.target.value)}/></label>
-   <div className="segment" aria-label={tr('Inventory visibility')}>{[
-    ['all',tr('All'),inventory.length],['listed',tr('Listed'),listed.length],['hidden',tr('Hidden'),inventory.length-listed.length],['locked',tr('Locked'),locked.length]
-   ].map(([value,label,count])=><button key={value} aria-pressed={status===value} className={status===value?'active':''} onClick={()=>setStatus(value as typeof status)}>{label} <small>{count}</small></button>)}</div>
    <select className="select sort" aria-label={tr('Sort inventory')} value={order} onChange={e=>setOrder(e.target.value as typeof order)}><option value="value-high">{tr('Highest value')}</option><option value="value-low">{tr('Lowest value')}</option><option value="name">{tr('Name')}</option></select>
+   <button type="button" className="btn outline inv-all" disabled={!selectable.length} onClick={()=>setSelected(chosen.length>=selectable.length?[]:selectable.map(x=>x.id))}>{chosen.length&&chosen.length>=selectable.length?tr('Clear selection'):tr('Select all ({0})',selectable.length)}</button>
   </div>
-  <div className="resultbar"><span><span className="count">{filtered.length}</span> {filtered.length===1?tr('skin'):tr('skins')}</span><button type="button" className={'btn sm'+(selecting?' primary':'')} aria-pressed={selecting} onClick={()=>{setSelecting(v=>!v);setSelected([])}}>{selecting?tr('Done selecting'):tr('Select to list')}</button></div>
-  {selecting&&(()=>{const eligible=bulkEligible(filtered),chosen=inventory.filter(x=>selected.includes(x.id));return <div className="bulk-bar" role="region" aria-label={tr('Bulk listing')}>
-   <span><strong>{chosen.length}</strong> {' '}{tr('selected ·')}{' '}{eligible.length} {' '}{tr('can be listed')}</span>
-   <button type="button" className="btn sm" onClick={()=>setSelected(eligible.map(x=>x.id))} disabled={!eligible.length}>{tr('Select all')}</button>
-   <button type="button" className="btn sm" onClick={()=>setSelected([])} disabled={!chosen.length}>{tr('Clear')}</button>
-   <button type="button" className="btn sm primary" onClick={()=>setBulk(true)} disabled={!chosen.length}>{tr('List')}{' '}{chosen.length}</button>
-  </div>})()}
-  {bulk&&<BulkList defaults={defaults} items={inventory.filter(x=>selected.includes(x.id))} api={api} onClose={()=>setBulk(false)} onDone={async message=>{setBulk(false);setSelecting(false);setSelected([]);await refresh();setFeedback(message)}}/>}
-  {filtered.length?<div className="invgrid">{filtered.map(item=><article key={item.id} style={rarityStyle(item)} className={'item invitem'+(selected.includes(item.id)?' bulk-selected':'')}>
-   {selecting&&bulkEligible([item]).length>0&&<label className="bulk-check"><input type="checkbox" checked={selected.includes(item.id)} onChange={e=>setSelected(ids=>e.target.checked?[...ids,item.id]:ids.filter(id=>id!==item.id))} aria-label={tr('Select ')+item.title}/></label>}
+  {bulk&&<BulkList defaults={defaults} items={chosen.slice(0,1000)} api={api} onClose={()=>setBulk(false)} onDone={async message=>{setBulk(false);setSelected([]);await refresh();setFeedback(message)}}/>}
+  {unlisting&&<LocalModal title={chosen.length===1?tr('Take 1 skin off the Market?'):tr('Take {0} skins off the Market?',chosen.length)} onClose={()=>{if(!busy)setUnlisting(false)}} footer={<><button className="btn" onClick={()=>setUnlisting(false)} disabled={busy}>{tr('Cancel')}</button><button className="btn primary" onClick={()=>void unlist()} disabled={busy}>{busy?tr('Saving…'):tr('Take off the Market')}</button></>}><div className="inv-confirm"><Pics items={chosen.slice(0,5)} size="md"/><p>{tr('They go back to My skins. Offers you already received stay open.')}</p></div></LocalModal>}
+  {filtered.length?<div className="invgrid">{filtered.map(item=>{const on=selected.includes(item.id),can=!item.reserved&&(view==='stall'||bulkEligible([item]).length>0);return <article key={item.id} style={rarityStyle(item)} className={'item invitem'+(on?' bulk-selected':'')}>
+   {can&&<label className="bulk-check"><input type="checkbox" checked={on} onChange={e=>setSelected(ids=>e.target.checked?[...ids,item.id]:ids.filter(id=>id!==item.id))} aria-label={tr('Select ')+item.title}/></label>}
    <CardHead item={item}/>
    <SkinVisual item={item}/>
-   <SkinInfo item={item}/>{/* S10-H: what a listing asks for is in Edit and in the tooltip of the Listed badge. */}
+   <SkinInfo item={item}/>{/* S10-H: what a listing asks for is in Edit. */}
    <div className="itemfoot mi-inv-card-actions">
-    <span className={`listing-state${item.reserved?' reserved':item.listed?' listed':''}`} title={item.listed&&!item.reserved?tr('Wants: ')+wantsText(item):undefined}>{item.reserved?tr('Reserved in agreement'):item.listed?tr('Listed'):tr('Hidden')}</span>
-    {item.listed?<div className="mi-listing-actions"><button className="btn sm" disabled={busy||!item.tradable||!!item.reserved} onClick={()=>open(item)} aria-label={tr('Edit listing for {0}',item.title)}>{tr('Edit')}</button><button className="btn sm" disabled={busy||!item.listing_id} onClick={()=>void hide(item)} aria-label={tr('Hide {0}',item.title)}>{tr('Hide')}</button></div>:<button className="offer" disabled={busy||!item.tradable||!!item.reserved} onClick={()=>open(item)}>{item.reserved?tr('Reserved'):item.sync_required?tr('Sync required'):item.tradable?tr('List skin'):tr('Trade locked')}</button>}
+    {item.reserved?<span className="listing-state reserved">{tr('Reserved in agreement')}</span>:item.listed?<div className="mi-listing-actions"><button className="btn sm" disabled={busy||!item.tradable} onClick={()=>open(item)} aria-label={tr('Edit listing for {0}',item.title)}>{tr('Edit')}</button><button className="btn sm" disabled={busy||!item.listing_id} onClick={()=>void hide(item)} aria-label={tr('Hide {0}',item.title)}>{tr('Remove')}</button></div>:<button className="offer" disabled={busy||!item.tradable} onClick={()=>open(item)}>{item.sync_required?tr('Sync required'):item.tradable?tr('List skin'):tr('Trade locked')}</button>}
    </div>
-  </article>)}</div>:<div className="empty"><h3>{tr('No skins found')}</h3>
-   {mode==='steam'&&status==='all'&&query.trim().length>=3&&query.trim().length<=100&&
+  </article>})}</div>:query.trim()?<div className="empty"><h3>{tr('No skins found')}</h3>
+   {mode==='steam'&&view==='items'&&query.trim().length>=3&&query.trim().length<=100&&
     <MissingItemCheck key={query.trim()} title={query.trim()} api={api} refresh={refresh}/>}
-   <button className="btn" onClick={()=>{setQuery('');setStatus('all')}}>{tr('Clear filters')}</button></div>}</>}
+   <button className="btn" onClick={()=>setQuery('')}>{tr('Clear filters')}</button></div>
+  :view==='stall'?<EmptySwap title={tr('Your stall is empty')}><p>{tr('List skins and other traders will send you offers.')}</p><button className="btn primary" onClick={()=>setView('items')}>{tr('Choose skins to list')}</button></EmptySwap>:<EmptySwap title={tr('Everything is on the Market')}><button className="btn" onClick={()=>setView('stall')}>{tr('See my stall')}</button></EmptySwap>}
+  {chosen.length>0&&<div className="inv-dock" role="region" aria-label={view==='stall'?tr('Selected in your stall'):tr('Bulk listing')}>
+   <div><strong>{chosen.length===1?tr('1 selected'):tr('{0} selected',chosen.length)}</strong><small>{value(chosen)}{chosen.length>1000?' · '+tr('1000 at a time'):''}</small></div>
+   <button type="button" className="iconbtn" aria-label={tr('Clear selection')} title={tr('Clear selection')} onClick={()=>setSelected([])}>×</button>
+   {view==='stall'?<button type="button" className="btn primary" onClick={()=>setUnlisting(true)}>{tr('Remove {0}',Math.min(chosen.length,1000))}</button>:<button type="button" className="btn primary" onClick={()=>setBulk(true)}>{tr('List {0}',Math.min(chosen.length,1000))}</button>}
+  </div>}</>}
   {editing&&form&&<LocalModal title={editing.listed?tr('Edit listing'):tr('List a skin')} onClose={close} footer={<><button className="btn" onClick={close} disabled={busy}>{tr('Cancel')}</button><button type="submit" form="mi-listing-form" className="btn primary" disabled={busy}>{busy?tr('Saving…'):editing.listed?tr('Save listing'):tr('List skin')}</button></>}>
    <div className="mi-listing-preview"><div className="mi-preview-visual"><SkinVisual item={editing}/></div><div><h3>{editing.title}</h3><p className="price"><PriceTag item={editing}/></p><AppliedStickers item={editing} expanded/><Availability item={editing}/></div></div>
    <form id="mi-listing-form" onSubmit={e=>void save(e)} className="mi-listing-form">

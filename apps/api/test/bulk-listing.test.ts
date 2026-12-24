@@ -44,5 +44,5 @@ test('bulk input is bounded and has the single-listing defaults', () => {
   assert.equal(v.marginPct, 8); assert.equal(v.maxDiscountPct, null);
   assert.throws(() => BulkListingInput.parse({ assetIds: [], wants: { kind: 'open' } }));
   assert.throws(() => BulkListingInput.parse({ assetIds: ['a1', 'a1'], wants: { kind: 'open' } }));
-  assert.throws(() => BulkListingInput.parse({ assetIds: Array.from({ length: 201 }, (_, i) => 'a' + i), wants: { kind: 'open' } }));
+  assert.throws(() => BulkListingInput.parse({ assetIds: Array.from({ length: 1001 }, (_, i) => 'a' + i), wants: { kind: 'open' } }));
 });

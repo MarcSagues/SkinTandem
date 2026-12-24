@@ -172,7 +172,8 @@ export class ModerationService {
   }
 
   // ---- Sanctions and appeals (0.6, ADR-006) ----
-  // The moderator picks the sanction; there is no automatic penalty table. Sanctions are private
+  // The moderator picks the sanction. The only automatic ones are for broken agreements (ADR-017, service.ts penalize): they have
+  // no issuer and are appealed and lifted here like the rest. Sanctions are private
   // moderation records: never shown on public profiles and never turned into reputation.
 
   async issueSanction(actor: string, dto: SanctionDto) {
@@ -263,13 +264,13 @@ export class ModerationService {
   async sanctionsOverview(actor: string) {
     await this.requireModerator(this.db, actor);
     const appeals = await this.db.query(
-      `SELECT a.id,a.note,a.created_at,a.user_id,u.display_name AS user_name,s.id AS sanction_id,s.kind,s.note AS sanction_note,s.ends_at,s.issued_by,iu.display_name AS issued_by_name
-         FROM appeals a JOIN sanctions s ON s.id=a.sanction_id JOIN users u ON u.id=a.user_id JOIN users iu ON iu.id=s.issued_by
+      `SELECT a.id,a.note,a.created_at,a.user_id,u.display_name AS user_name,s.id AS sanction_id,s.kind,s.note AS sanction_note,s.ends_at,s.issued_by,COALESCE(iu.display_name,'SkinTandem (automatic)') AS issued_by_name
+         FROM appeals a JOIN sanctions s ON s.id=a.sanction_id JOIN users u ON u.id=a.user_id LEFT JOIN users iu ON iu.id=s.issued_by
         WHERE a.status='OPEN' ORDER BY a.created_at,a.id LIMIT 100`);
     const sanctions = await this.db.query(
-      `SELECT s.id,s.user_id,u.display_name AS user_name,s.kind,s.note,s.created_at,s.ends_at,s.issued_by,iu.display_name AS issued_by_name,
+      `SELECT s.id,s.user_id,u.display_name AS user_name,s.kind,s.note,s.created_at,s.ends_at,s.issued_by,COALESCE(iu.display_name,'SkinTandem (automatic)') AS issued_by_name,
               EXISTS(SELECT 1 FROM appeals a WHERE a.sanction_id=s.id AND a.status='OPEN') AS appeal_open
-         FROM sanctions s JOIN users u ON u.id=s.user_id JOIN users iu ON iu.id=s.issued_by
+         FROM sanctions s JOIN users u ON u.id=s.user_id LEFT JOIN users iu ON iu.id=s.issued_by
         WHERE s.revoked_at IS NULL AND (s.kind<>'RESTRICTED' OR s.ends_at>now()) ORDER BY s.created_at DESC,s.id LIMIT 100`);
     return {
       appeals: appeals.map(a => ({ ...a, created_at: iso(a.created_at), ends_at: iso(a.ends_at), canResolve: a.issued_by !== actor && a.user_id !== actor })),

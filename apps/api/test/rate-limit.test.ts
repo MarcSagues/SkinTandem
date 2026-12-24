@@ -88,7 +88,7 @@ test('HTTP: oversized and malformed JSON bodies get 4xx, never 500', async () =>
     const r = await fetch(url + '/requests', {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin, cookie: alice.cookie, 'x-csrf-token': alice.data.csrfToken },
-      body: JSON.stringify({ target: { kind: 'any' }, offeredAssetIds: ['a-knife'], pad: 'x'.repeat(40_000) }),
+      body: JSON.stringify({ target: { kind: 'any' }, offeredAssetIds: ['a-knife'], pad: 'x'.repeat(100_000) }),
     });
     assert.equal(r.status, 413);
     const text = await r.text();

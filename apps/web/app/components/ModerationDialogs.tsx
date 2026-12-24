@@ -1,5 +1,5 @@
 'use client';
-import {tr,intl} from '../i18n';
+import {tr,trServer,intl} from '../i18n';
 import {useCallback,useEffect,useState} from 'react';
 import {type Api,type Dispute,type MySanction,nameOf} from '../api-types';
 
@@ -85,7 +85,7 @@ export function AccountNotices({api,onClose,onChanged}:{api:Api;onClose:()=>void
   {!items?<p>{tr('Loading…')}</p>:!items.length?<p>{tr('No moderation notices on your account.')}</p>:items.map(s=><article key={s.id} className="notice-item">
    <div className="mod-card-head"><span className={'status '+(s.active?'warning':'')}>{SANCTION_LABELS[s.kind]}{s.revoked_at?tr(' · lifted'):s.active?'':tr(' · ended')}</span><small>{new Date(s.created_at).toLocaleDateString(intl)}{s.ends_at?` → ${new Date(s.ends_at).toLocaleString(intl)}`:''}</small></div>
    {s.listing_title&&<p className="small">{tr('Listing:')}{' '}{s.listing_title}</p>}
-   <p>{s.note}</p>
+   <p>{trServer(s.note)}</p>
    {s.revoked_at&&<p className="small">{tr('Lifted:')}{' '}{s.revoke_note}</p>}
    {s.appeal_status?<p className="small">{tr('Appeal:')}{' '}{s.appeal_status==='OPEN'?tr('under review by another moderator'):s.appeal_status==='REVOKED'?tr('accepted'):tr('reviewed, sanction kept')}{s.appeal_resolution?` · ${s.appeal_resolution}`:''}</p>
     :!s.revoked_at&&(appealing===s.id?<div className="decision"><label className="field">{tr('Why should this be reconsidered? (required)')}<textarea rows={3} maxLength={1000} value={note} onChange={e=>setNote(e.target.value)}/></label><div className="decision-actions"><button className="btn sm primary" disabled={busy||!note.trim()} onClick={()=>void appeal(s.id)}>{tr('Send appeal')}</button><button className="btn sm outline" onClick={()=>setAppealing(null)}>{tr('Cancel')}</button></div><small>{tr('You can appeal each sanction once.')}</small></div>

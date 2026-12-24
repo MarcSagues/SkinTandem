@@ -22,6 +22,8 @@ const EVENTS:Record<string,Says>={
  STEAM_SEEN_IN_ESCROW:all('Offer on hold by Steam'),
  STEAM_SEEN_EXPIRED:all('Offer expired on Steam'),
  STEAM_SEEN_INVALID:all('Offer no longer valid on Steam'),
+ AGREEMENT_CANCELED:by('You canceled the trade','{0} canceled the trade'),
+ AGREEMENT_NOT_SENT:by('You canceled: the offer never arrived','{0} canceled: the offer was never sent'),
  EXCHANGE_CONFIRMED:by('You confirmed that you have your skins','{0} confirmed having their skins'),
  STEAM_ACCEPTED_BY_BOTH:all('Exchange completed'),
  EXCHANGE_COMPLETED:all('Exchange completed'),
@@ -32,6 +34,6 @@ const EVENTS:Record<string,Says>={
 };
 export const eventText=(e:Pick<EventItem,'kind'|'actor_id'|'status'>,actor:string,nameOf:(id:string)=>string)=>EVENTS[e.kind]?.(e.actor_id===actor,e.actor_id?nameOf(e.actor_id):tr('The other trader'))??statusLabel(e.status);
 /** good: done or moving on; bad: it stopped there. */
-export const eventTone=(kind:string)=>/COMPLETED|ACCEPTED|AGREEMENT_REACHED/.test(kind)?'good':/DECLINED|WITHDRAWN_WEB|CANCELED|EXPIRED|INVALID|SUPERSEDED|CLOSED/.test(kind)?'bad':'';
+export const eventTone=(kind:string)=>/COMPLETED|ACCEPTED|AGREEMENT_REACHED/.test(kind)?'good':/DECLINED|WITHDRAWN_WEB|CANCELED|EXPIRED|INVALID|SUPERSEDED|CLOSED|NOT_SENT/.test(kind)?'bad':'';
 /** Events that put a version of the offer on the table: its skins are shown there. */
 export const offersVersion=(kind:string)=>['OFFER_SENT','REVISION_SENT'].includes(kind);

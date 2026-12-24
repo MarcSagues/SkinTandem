@@ -55,6 +55,8 @@ const currentInventory=`(i.source<>'steam' OR EXISTS(
  WHERE sis.user_id=i.owner_id AND sis.last_result='OK' AND sis.last_success_at>=now()-interval '24 hours'
  AND ss.inventory_visibility='PUBLIC' AND iu.identity_verified AND iu.steam_id=ss.bound_steam_id))`;
 const MARKET_SCAN=5000;
+// S25-A (ADR-017). The web shows the same numbers (apps/web/app/handed-phase.ts).
+const CANCEL_GRACE_MINUTES=15,SEND_WITHIN_HOURS=24,PENALTY_DAYS=[0,2,7,30];
 /** S16-D: who says the exchange is done (button for the current revision, or their browser saw the offer accepted). */
 const SAID_DONE=`ARRAY(SELECT e.actor_id FROM trade_events e WHERE e.trade_id=t.id AND e.kind='EXCHANGE_CONFIRMED' AND e.payload->>'revision'=t.current_revision::text UNION SELECT o.observer_id FROM steam_offer_observations o WHERE o.trade_id=t.id AND o.state='ACCEPTED')`;
 /** S20-E: the only fields of a listing a visitor gets. An allowlist: owner, SteamID, asset id and the inspect link (it
@@ -224,14 +226,30 @@ export class MarketplaceService {
  })}
  /** S10-E: one listing per asset, each in its own transaction, so one locked or reserved skin does not stop the rest.
   * Account-level refusals (restriction, missing Trade URL) are not per-skin: they stop the whole request. */
- async createListings(actor:string,dto:BulkListingDto){
-  const listed:string[]=[],skipped:{assetId:string;code:string}[]=[];
-  for(const assetId of dto.assetIds){
-   try{await this.createListing(actor,{assetId,marginPct:dto.marginPct,maxDiscountPct:dto.maxDiscountPct,wants:dto.wants});listed.push(assetId)}
-   catch(e){if(e instanceof ApiError&&['ASSET_UNAVAILABLE','ASSET_RESERVED','INVALID_ASSETS'].includes(e.code))skipped.push({assetId,code:e.code});else throw e}
+ async createListings(actor:string,dto:BulkListingDto){return this.db.transaction(async q=>{
+  // S25-A: up to 1000 skins, so it works on the whole set instead of one transaction per skin. Same checks as createListing.
+  await assertCanTrade(q,actor);await assertTradeReady(q,actor);
+  const ids=[...dto.assetIds],w=dto.wants;
+  await q.query('SELECT id FROM inventory_items WHERE id=ANY($1::text[]) AND owner_id=$2 ORDER BY id FOR UPDATE',[ids,actor]);
+  const usable=new Set((await q.query<{id:string}>(`SELECT i.id FROM valued_inventory_items i WHERE i.id=ANY($1::text[]) AND i.owner_id=$2 AND ${eligible}`,[ids,actor])).map(r=>r.id));
+  const reserved=new Set((await q.query<{asset_id:string}>('SELECT asset_id FROM trade_reservations WHERE asset_id=ANY($1::text[])',[ids])).map(r=>r.asset_id));
+  const listed=ids.filter(id=>usable.has(id)&&!reserved.has(id)),skipped=ids.filter(id=>!usable.has(id)||reserved.has(id)).map(assetId=>({assetId,code:usable.has(assetId)?'ASSET_RESERVED':'ASSET_UNAVAILABLE'}));
+  if(listed.length){
+   await q.query(`INSERT INTO listings(id,owner_id,asset_id,wanted_kind,wanted_category,wanted_title,wanted_min_minor,wanted_max_minor,status,ask_margin_pct,max_discount_pct)
+     SELECT x.id,$1,x.asset_id,$4,$5,$6,$7::int,$8::int,'active',$9::numeric,$10::numeric FROM unnest($2::text[],$3::text[]) AS x(id,asset_id)
+     ON CONFLICT(asset_id) DO UPDATE SET wanted_kind=EXCLUDED.wanted_kind,wanted_category=EXCLUDED.wanted_category,wanted_title=EXCLUDED.wanted_title,wanted_min_minor=EXCLUDED.wanted_min_minor,wanted_max_minor=EXCLUDED.wanted_max_minor,status='active',ask_margin_pct=EXCLUDED.ask_margin_pct,max_discount_pct=EXCLUDED.max_discount_pct`,
+    [actor,listed.map(()=>uuid()),listed,w.kind,w.kind==='category'?w.category:null,w.kind==='item'?w.title:null,w.kind==='range'?w.minMinor:null,w.kind==='range'?w.maxMinor:null,dto.marginPct??8,dto.maxDiscountPct??null]);
+   await q.query('UPDATE inventory_items SET listed=true WHERE id=ANY($1::text[]) AND owner_id=$2',[listed,actor]);
   }
   return {listed,skipped};
- }
+ })}
+ /** S25-A: takes many skins off the Market at once. Skins that are not listed are ignored. */
+ async closeListings(actor:string,ids:string[]){return this.db.transaction(async q=>{
+  await q.query('SELECT id FROM inventory_items WHERE id=ANY($1::text[]) AND owner_id=$2 ORDER BY id FOR UPDATE',[ids,actor]);
+  const closed=await q.query<{asset_id:string}>("UPDATE listings SET status='closed' WHERE asset_id=ANY($1::text[]) AND owner_id=$2 AND status='active' RETURNING asset_id",[ids,actor]);
+  await q.query('UPDATE inventory_items SET listed=false WHERE id=ANY($1::text[]) AND owner_id=$2',[closed.map(r=>r.asset_id),actor]);
+  return {closed:closed.map(r=>r.asset_id)};
+ })}
  /** S06-A: defaults for new listings; +8 % and no minimum until the player changes them. */
  async settings(actor:string){
   const [row]=await this.db.query<{m:number;d:number|null}>('SELECT default_margin_pct::float8 AS m,default_max_discount_pct::float8 AS d FROM user_settings WHERE user_id=$1',[actor]);
@@ -382,6 +400,7 @@ export class MarketplaceService {
  (SELECT count(*)::int FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='offered') AS offered_count,
  (SELECT jsonb_build_object('state',o.state,'observerId',o.observer_id,'offerId',o.steam_offer_id,'seenAt',o.seen_at) FROM steam_offer_observations o WHERE o.trade_id=t.id ORDER BY o.seen_at DESC,o.observer_id LIMIT 1) AS steam_seen,
  EXISTS(SELECT 1 FROM trade_events e WHERE e.trade_id=t.id AND e.kind IN ('STEAM_ACCEPTED_BY_BOTH','EXCHANGE_COMPLETED')) AS steam_accepted_both,
+ EXISTS(SELECT 1 FROM trade_events e WHERE e.trade_id=t.id AND e.kind IN ('AGREEMENT_CANCELED','AGREEMENT_NOT_SENT')) AS canceled,
  ${SAID_DONE} AS said_done,
  (SELECT count(*)::int FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='requested') AS requested_count,
  (SELECT CASE WHEN bool_or(a.snapshot_price_minor<=0) THEN NULL ELSE COALESCE(sum(a.snapshot_price_minor),0)::text END FROM revision_assets a WHERE a.trade_id=t.id AND a.revision=t.current_revision AND a.side='offered') AS offered_minor,
@@ -478,6 +497,42 @@ export class MarketplaceService {
   await this.completeTrade(q,t,'EXCHANGE_COMPLETED','Exchange completed: the agreed skins have left both Steam inventories.',offers.size===1?[...offers][0]!:null,{source:'PUBLIC_INVENTORIES'});
   return true;
  })}
+ /** Minutes since the agreement. The events are append-only, so tests replace this. */
+ agreementMinutes=async(q:SQL,id:string)=>Number((await q.query<{minutes:number}>("SELECT extract(epoch FROM clock_timestamp()-max(created_at))/60 AS minutes FROM trade_events WHERE trade_id=$1 AND kind='AGREEMENT_REACHED'",[id]))[0]?.minutes??0);
+ /**
+  * S25-A (ADR-017): either trader cancels an agreement while no offer waits on Steam. The skins are free at once. Who broke it:
+  * the one who cancels, or the sender when a whole day went by without sending. Nobody in the first 15 minutes, nor when
+  * Steam showed that the offer was sent and did not go through.
+  */
+ async cancelAgreement(actor:string,id:string,expectedVersion:number):Promise<Trade>{return this.db.transaction(async q=>{
+  await this.lockTradeWrites(q);
+  const t=await this.load(q,id,actor,true);
+  if(!this.canComplete(t)||t.closureRequest)fail(409,'INVALID_TRADE_STATUS','This agreement can no longer be canceled');
+  if(t.version!==expectedVersion)fail(409,'VERSION_CONFLICT','Trade changed; reload');
+  if((await this.saidDone(q,t)).pressed.length)fail(409,'INVALID_TRADE_STATUS','This agreement can no longer be canceled');
+  const [seen]=await q.query<{state:string}>('SELECT state FROM steam_offer_observations WHERE trade_id=$1 ORDER BY seen_at DESC LIMIT 1',[t.id]);
+  const failed=!!seen&&['DECLINED','CANCELED','EXPIRED','INVALID','COUNTERED'].includes(seen.state);
+  if((seen||t.steamOfferId)&&!failed)fail(409,'OFFER_ON_STEAM','There is an offer on Steam for this agreement. Cancel or decline it there first.');
+  const minutes=await this.agreementMinutes(q,t.id);
+  const late=!seen&&minutes>=SEND_WITHIN_HOURS*60,fault=minutes<CANCEL_GRACE_MINUTES?null:seen?(seen.state==='CANCELED'?t.initiatorId:null):late&&actor===t.recipientId?t.initiatorId:actor;
+  const closed=closeUnverifiedTrade(t,t.version);
+  const changed=await q.query('UPDATE trades SET status=$1,version=$2,updated_at=now() WHERE id=$3 AND version=$4 RETURNING id',[closed.status,closed.version,t.id,t.version]);
+  if(!changed.length)fail(409,'VERSION_CONFLICT','Trade changed; reload');
+  await q.query('DELETE FROM trade_reservations WHERE trade_id=$1',[t.id]);
+  const unsent=late&&actor===t.recipientId;
+  await this.event(q,closed,actor,unsent?'AGREEMENT_NOT_SENT':'AGREEMENT_CANCELED',unsent?'{0} canceled the agreement because the offer was never sent on Steam.':'{0} canceled the agreement. Your skins are free again.',{source:'USER_REPORTED'});
+  if(fault)await this.penalize(q,fault,t.id,unsent||fault!==actor);
+  return closed;
+ })}
+ /** First time a warning, then 2, 7 and 30 days without trading. Counts the last 90 days; what a moderator lifted does not count. */
+ private async penalize(q:SQL,user:string,tradeId:string,unsent:boolean){
+  await q.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE',[user]);
+  const [n]=await q.query<{n:number}>("SELECT count(*)::int AS n FROM sanctions WHERE user_id=$1 AND issued_by IS NULL AND revoked_at IS NULL AND created_at>now()-interval '90 days'",[user]);
+  const days=PENALTY_DAYS[Math.min(n?.n??0,PENALTY_DAYS.length-1)]!,id=uuid(),note=unsent?'You accepted a trade and did not send the offer on Steam.':'You canceled a trade you had accepted.';
+  const added=await q.query("INSERT INTO sanctions(id,user_id,kind,trade_id,note,issued_by,ends_at) VALUES($1,$2,$3,$4,$5,NULL,CASE WHEN $6::int=0 THEN NULL ELSE now()+make_interval(days=>$6::int) END) ON CONFLICT DO NOTHING RETURNING id",[id,user,days?'RESTRICTED':'WARNING',tradeId,note,days]);
+  if(added.length)await q.query("INSERT INTO notifications(id,user_id,trade_id,kind,message,sanction_id) VALUES($1,$2,NULL,'SANCTION_ISSUED',$3,$4)",[uuid(),user,
+   !days?`${note} This is a warning; next time you will not be able to trade for ${PENALTY_DAYS[1]} days.`:`${note} You cannot trade for ${days} days. You can appeal.`,id]);
+ }
  async tradeByCode(actor:string,code:string):Promise<string|null>{
   const rows=await this.db.query<{id:string}>("SELECT id FROM trades WHERE (initiator_id=$1 OR recipient_id=$1) AND status IN ('AGREED','PENDING_ON_STEAM') AND 'ST-'||left(upper(regexp_replace(id,'[^A-Za-z0-9]','','g'))||'00000000',8)=$2",[actor,code]);
   return rows.length===1?rows[0]!.id:null;
@@ -533,6 +588,8 @@ export class MarketplaceService {
     await q.query('DELETE FROM trade_reservations WHERE trade_id=$1',[id]);
    }
    const eventKind=kind==='request'?'CLOSURE_REQUESTED':kind==='withdraw'?'CLOSURE_WITHDRAWN':old.closureRequest?.requestedBy===actor?'CLOSED_UNVERIFIED_AFTER_WAIT':'CLOSED_UNVERIFIED_BY_BOTH';
+   // S25-A: waiting 48 hours alone is not a way around the penalty when the offer was never sent.
+   if(eventKind==='CLOSED_UNVERIFIED_AFTER_WAIT'&&!old.steamOfferId&&!(await q.query('SELECT 1 FROM steam_offer_observations WHERE trade_id=$1 LIMIT 1',[id])).length)await this.penalize(q,actor===old.initiatorId?actor:old.initiatorId,id,true);
    const message=kind==='request'?'A trader requested closure in SkinTandem. Check Steam before confirming.':kind==='withdraw'?'Closure request withdrawn. The agreement remains active.':'Agreement closed in SkinTandem only. Steam result unverified; sync inventory before trading again.';
    await this.event(q,t,actor,eventKind,message,{source:'USER_REPORTED',confirmedNoOpenOffer:kind==='withdraw'?null:true,closureRequestedBy:(t.closureRequest??old.closureRequest)?.requestedBy??null,closureRequestedAt:(t.closureRequest??old.closureRequest)?.requestedAt??null});
    return t;

@@ -12,6 +12,8 @@ export default function Spanish(){return <>
   <li>«Visto por tu navegador» y otros resultados marcados «sin verificar» son avisos de los traders, no confirmaciones de Steam.</li></ul>
  <h2>No está permitido</h2>
  <p>Estafar o intentar mover un intercambio a otro destinatario, enlaces de phishing, suplantar a alguien, acosar, hacer spam, denunciar en falso, extraer datos de forma automática, atacar el servicio e intercambiar objetos robados o que no controlas.</p>
+ <h2>Cumplir lo acordado</h2>
+ <p>Cuando los dos aceptáis, quien envía tiene 24 horas para mandar la oferta en Steam. Cancelar pasados 15 minutos del acuerdo, o no enviar la oferta a tiempo si la otra persona cancela por eso, cuenta como romper el acuerdo: la primera vez en 90 días es un aviso; después, 2, 7 y 30 días sin intercambiar. Se aplica de forma automática. Puedes apelar y lo revisa una persona.</p>
  <h2>Moderación</h2>
  <p>Los moderadores pueden retirar anuncios o mensajes, avisarte o impedirte intercambiar hasta 90 días cada vez. Se te dice el motivo y puedes apelar una vez; la apelación la revisa otro moderador.</p>
  <h2>Disponibilidad y responsabilidad</h2>

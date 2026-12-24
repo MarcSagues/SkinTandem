@@ -72,7 +72,10 @@ export const MarketQuery=z.object({
  limit:z.string().regex(/^\d{1,3}$/).optional().transform(v=>v?Number(v):48).pipe(z.number().int().min(1).max(100)),
 }).strict();
 export type MarketQueryDto=z.output<typeof MarketQuery>;
-export const BulkListingInput=z.object({assetIds:z.array(Id).min(1).max(200).refine(ids=>new Set(ids).size===ids.length,'Duplicate asset ID'),marginPct:z.number().min(-90).max(500).default(8),maxDiscountPct:z.number().min(0).max(95).nullable().default(null),wants:Wants}).strict()
+// S25-A: a whole inventory at once.
+export const BULK_MAX=1000;
+export const BulkUnlistInput=z.object({assetIds:z.array(Id).min(1).max(BULK_MAX)}).strict();
+export const BulkListingInput=z.object({assetIds:z.array(Id).min(1).max(BULK_MAX).refine(ids=>new Set(ids).size===ids.length,'Duplicate asset ID'),marginPct:z.number().min(-90).max(500).default(8),maxDiscountPct:z.number().min(0).max(95).nullable().default(null),wants:Wants}).strict()
  .superRefine((v,ctx)=>{if(v.wants.kind==='range'&&v.wants.maxMinor<v.wants.minMinor)ctx.addIssue({code:'custom',path:['wants','maxMinor'],message:'Maximum must be at least minimum'})});
 export type BulkListingDto=z.input<typeof BulkListingInput>;
 // S06-A: per-account defaults for new listings.

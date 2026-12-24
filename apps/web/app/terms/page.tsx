@@ -17,6 +17,8 @@ export default async function Page(props:LegalProps){
   <li>“Seen by your browser” and other results marked “not verified” are reports by traders, not confirmations by Steam.</li></ul>
  <h2>Not allowed</h2>
  <p>Scams or attempts to move a trade to another recipient, phishing links, impersonation, harassment, spam, false reports, automated scraping, attacks on the service, and trading stolen items or items you do not control.</p>
+ <h2>Keeping an agreement</h2>
+ <p>Once both accept, the sender has 24 hours to send the offer on Steam. Canceling later than 15 minutes after agreeing, or not sending the offer in time when the other trader cancels for that reason, counts as breaking the agreement: the first time in 90 days is a warning, then 2, 7 and 30 days without trading. This is applied automatically. You can appeal, and a person reviews it.</p>
  <h2>Moderation</h2>
  <p>Moderators can remove listings or messages, warn you, or stop you from trading for up to 90 days at a time. You are told the reason and can appeal once; a different moderator reviews the appeal.</p>
  <h2>Availability and liability</h2>

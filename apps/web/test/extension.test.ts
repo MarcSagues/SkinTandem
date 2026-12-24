@@ -40,3 +40,14 @@ test('S26-H: an extension that lost its mark on <html> is still recognised by it
  const only=extensionSeen(null,null,true);assert.ok(only,'it answered');assert.equal(installedText(only!),'Installed');
  assert.equal(extensionSeen(only,'0.5.0',true),'0.5.0','the version when it is known');
 });
+
+test('S26-K: only an extension that waits for the press offers “Check on Steam”, and says how it went',async()=>{
+ const {readLink}=await import('../app/extension');const {checkText}=await import('../app/components/SteamCheck');
+ const at=Date.UTC(2027,0,12,10,0),answer=(x:object)=>readLink({source:'skintandem-ext',type:'LINK',on:true,account:'u-1',...x})!;
+ assert.equal(answer({}).canCheck,false,'0.5 and older checked Steam by themselves: no button');
+ const link=answer({canCheck:true,lastCheck:{at,result:'OK',looked:true}});
+ assert.equal(link.canCheck,true);assert.equal(link.lastCheck?.looked,true);
+ assert.match(checkText({at,result:'OK',looked:true}),/^Checked at /);
+ assert.match(checkText({at,result:'STEAM_SIGNED_OUT',looked:true}),/not signed in to Steam/);
+ assert.match(checkText({at,result:'STEAM_BUSY',looked:true}),/limiting requests/);
+});

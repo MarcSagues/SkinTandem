@@ -12,7 +12,7 @@ export default async function Page(props:LegalProps){
  <p className="lead">SkinTandem is where CS2 players agree to swap skins with each other. You negotiate here and exchange on Steam. We never hold your skins or your money, and it is free.</p>
  <p><a className="btn primary" href="/market">See the Market</a></p>
  <h2>A swap, step by step</h2>
- <ol className="steps"><li><strong>Sign in with Steam and add your Trade URL.</strong> Your inventory has to be public on Steam: that is how your skins get here.</li>
+ <ol className="steps"><li><strong>Sign in with Steam and add your Trade URL.</strong> You have to be 18 or over. Your inventory has to be public on Steam: that is how your skins get here.</li>
   <li><strong>List your skins, or look for one.</strong> Each listing shows an estimated price, the wear, the pattern and what its owner accepts.</li>
   <li><strong>Make an offer.</strong> Pick your skins and theirs. Counter and chat until both of you accept the same items.</li>
   <li><strong>Exchange on Steam.</strong> Either of you sends the offer on Steam, whoever gets there first. The other one checks the items there and accepts. You have 24 hours.</li></ol>
@@ -27,9 +27,9 @@ export default async function Page(props:LegalProps){
  <h3>What does it cost?</h3><p>Nothing. There are no fees, deposits, balance or purchases.</p>
  <h3>Can I sell skins for money?</h3><p>No. Here you only trade skins for skins.</p>
  <h3>Where do the prices come from?</h3><p>They are estimates from other markets, to compare both sides. They are not offers to buy, and rare patterns, floats and stickers can be worth more or less.</p>
- <h3>What if I agree and the other person does not send it?</h3><p>After 24 hours you can cancel at no cost to you, and it counts against them: a warning first, then 2, 7 and 30 days without trading. It works the same for everybody, and it can be appealed.</p>
+ <h3>What if I agree and the other person does not send it?</h3><p>After 24 hours you can cancel at no cost to you. A person looks at what happened and hears the other trader before deciding. If they confirm it: a warning first, then 2, 7 and 30 days without trading. No penalty is automatic, and every one can be appealed.</p>
  <h3>Can you undo a trade?</h3><p>No. It happens on Steam, so only Steam can. For seven days after a trade, Steam lets each side reverse it.</p>
- <h3>Do I need the Chrome extension?</h3><p>No, it is optional. It adds the agreed skins to the Steam offer window and notices when the trade is done. It never sends or accepts anything for you.</p>
+ <h3>Do I need the Chrome extension?</h3><p>No, it is optional. When you press its button, it adds the agreed skins to the Steam window or looks once at how your offer is going. It never opens Steam by itself, and never sends or accepts anything for you. Valve has not authorised or reviewed it, and Steam can restrict accounts that use third-party tools: you can do the same by hand without it.</p>
  <h3>Is this from Valve?</h3><p>No. SkinTandem is independent, with no relation to Valve or Steam.</p>
 </LegalPage>;
 }

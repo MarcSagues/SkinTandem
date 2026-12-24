@@ -1,7 +1,7 @@
 'use client';
 import {tr,trServer,intl} from '../i18n';
 import {useCallback,useEffect,useState} from 'react';
-import {type Api,type Dispute,type MySanction,nameOf} from '../api-types';
+import {type AgreementReason,type Api,type Dispute,type MyAgreementCase,type MySanction,nameOf} from '../api-types';
 
 export const REPORT_REASONS:Record<string,string>={SCAM_ATTEMPT:tr('Scam attempt'),PHISHING_LINK:tr('Phishing or suspicious link'),IMPERSONATION:tr('Impersonation'),HARASSMENT:tr('Harassment'),SPAM:tr('Spam'),MISLEADING_LISTING:tr('Misleading listing'),OTHER:tr('Other')};
 export const DISPUTE_REASONS:Record<string,string>={ITEMS_NOT_RECEIVED:tr('Items not received'),WRONG_ITEMS:tr('Wrong items in Steam'),TRADE_REVERSED:tr('Trade reversed'),COUNTERPARTY_UNRESPONSIVE:tr('Other trader not responding'),OTHER:tr('Other')};
@@ -74,15 +74,32 @@ export function SanctionDialog({api,userId,userName,reportId,disputeId,listingId
  </Dialog>;
 }
 
-/** The signed-in trader's own sanctions, with the single appeal each one allows. */
+/** S26-K (ADR-019): said to the trader the case is about. None of them is a decision yet. */
+const CASE_REASONS:Record<AgreementReason,string>={CANCELED:tr('You canceled a trade you had agreed.'),NOT_SENT:tr('The offer of a trade you had agreed was not sent on Steam in time.'),WITHDRAWN:tr('An offer you had sent was canceled on Steam.'),FALSE_CLAIM:tr('You said the exchange was done and the skins had not moved.'),CLOSED_ALONE:tr('You closed a trade you had agreed on your own.')};
+const CASE_STATUS:Record<MyAgreementCase['status'],string>={OPEN:tr('Under review'),CONFIRMED:tr('Confirmed'),DISMISSED:tr('Closed · no consequences'),EXPIRED:tr('Closed · no consequences')};
+function MyCase({api,c,onSaved}:{api:Api;c:MyAgreementCase;onSaved:()=>void}){
+ const [text,setText]=useState(c.statement??''),[busy,setBusy]=useState(false),[saved,setSaved]=useState(false),[err,setErr]=useState('');
+ async function send(){setBusy(true);setErr('');try{await api(`/me/agreement-cases/${c.id}/statement`,'POST',{note:text.trim()});setSaved(true);onSaved()}catch(e){setErr(e instanceof Error?e.message:tr('Could not save'))}finally{setBusy(false)}}
+ return <article className="notice-item"><div className="mod-card-head"><span className={'status '+(c.status==='OPEN'?'warning':'')}>{CASE_STATUS[c.status]}</span><small>{new Date(c.created_at).toLocaleDateString(intl)}</small></div>
+  <p>{CASE_REASONS[c.reason]}</p>
+  {c.status==='OPEN'?<div className="decision"><p className="small">{tr('A moderator will look at it. Nothing changes in your account until they decide. You have at least 24 hours to explain what happened.')}</p>
+    <label className="field">{tr('What happened?')}<textarea rows={3} maxLength={1000} value={text} onChange={e=>{setText(e.target.value);setSaved(false)}}/></label>
+    <div className="decision-actions"><button className="btn sm primary" disabled={busy||!text.trim()||text.trim()===c.statement} onClick={()=>void send()}>{busy?tr('Saving…'):tr('Send to the moderator')}</button>{(saved||c.statement===text.trim()&&!!c.statement)&&<small role="status">{tr('Sent. You can change it until they decide.')}</small>}</div>{err&&<small className="red" role="alert">{err}</small>}</div>
+   :c.statement&&<p className="small">{tr('You said:')} “{c.statement}”</p>}
+ </article>;
+}
+
+/** The signed-in trader's own cases and sanctions, with the single appeal each sanction allows. */
 export function AccountNotices({api,onClose,onChanged}:{api:Api;onClose:()=>void;onChanged:()=>void}){
- const [items,setItems]=useState<MySanction[]|null>(null),[err,setErr]=useState(''),[appealing,setAppealing]=useState<string|null>(null),[note,setNote]=useState(''),[busy,setBusy]=useState(false);
- const load=useCallback(async()=>{try{setItems(await api<MySanction[]>('/me/sanctions'));setErr('')}catch(e){setErr(e instanceof Error?e.message:'Unavailable')}},[api]);
+ const [items,setItems]=useState<MySanction[]|null>(null),[cases,setCases]=useState<MyAgreementCase[]>([]),[err,setErr]=useState(''),[appealing,setAppealing]=useState<string|null>(null),[note,setNote]=useState(''),[busy,setBusy]=useState(false);
+ const load=useCallback(async()=>{try{const [s,c]=await Promise.all([api<MySanction[]>('/me/sanctions'),api<MyAgreementCase[]>('/me/agreement-cases')]);setItems(s);setCases(c);setErr('')}catch(e){setErr(e instanceof Error?e.message:'Unavailable')}},[api]);
  useEffect(()=>{void load()},[load]);
  async function appeal(id:string){setBusy(true);setErr('');try{await api(`/me/sanctions/${id}/appeal`,'POST',{note:note.trim()});setAppealing(null);setNote('');await load();onChanged()}catch(e){setErr(e instanceof Error?e.message:tr('Appeal failed'))}finally{setBusy(false)}}
  return <Dialog label={tr('Account notices')} title={tr('Account notices')} onClose={onClose} footer={<button className="btn primary" onClick={onClose}>{tr('Close')}</button>}>
   {err&&<div className="safety-notice" role="alert">{err}</div>}
-  {!items?<p>{tr('Loading…')}</p>:!items.length?<p>{tr('No moderation notices on your account.')}</p>:items.map(s=><article key={s.id} className="notice-item">
+  {/* A confirmed case is shown by its sanction, where it can be appealed. */}
+  {items&&cases.filter(c=>c.status!=='CONFIRMED').map(c=><MyCase key={c.id} api={api} c={c} onSaved={()=>void load()}/>)}
+  {!items?<p>{tr('Loading…')}</p>:!items.length?!cases.length&&<p>{tr('No moderation notices on your account.')}</p>:items.map(s=><article key={s.id} className="notice-item">
    <div className="mod-card-head"><span className={'status '+(s.active?'warning':'')}>{SANCTION_LABELS[s.kind]}{s.revoked_at?tr(' · lifted'):s.active?'':tr(' · ended')}</span><small>{new Date(s.created_at).toLocaleDateString(intl)}{s.ends_at?` → ${new Date(s.ends_at).toLocaleString(intl)}`:''}</small></div>
    {s.listing_title&&<p className="small">{tr('Listing:')}{' '}{s.listing_title}</p>}
    <p>{trServer(s.note)}</p>

@@ -55,7 +55,7 @@ export const validSighting=(x:unknown):x is SteamSightingItem=>{const o=x as Ste
 
 /**
  * While signed in, asks the extension (if installed) for pending sightings, records them with the user's own session
- * and tells the extension which ones were processed. (Since S16-D the background check does this by itself.)
+ * and tells the extension which ones were processed. (Connected, the extension also does it by itself.)
  */
 /** Fired after new sightings are recorded, so an open trade room reloads. */
 export const SIGHTINGS_EVENT='skintandem-sightings';
@@ -80,17 +80,20 @@ export function useExtensionSync(post:(items:SteamSightingItem[])=>Promise<{acce
  },[post,enabled,onRecorded]);
 }
 
-// ── S16-D (ADR-016): the extension's background check, connected with its own limited token ──
-export type ExtensionLink={on:boolean;account:string|null;lastCheck:{at:number;result:string}|null};
+// ── S16-D (ADR-016), S26-K (ADR-019): the extension's link to this account, with its own limited token ──
+/** `canCheck`: a version that opens Steam only when asked (0.6 or later). `looked`: that check did open it. */
+export type ExtensionLink={on:boolean;account:string|null;canCheck:boolean;lastCheck:{at:number;result:string;looked:boolean}|null};
 const LINK_EVENT='skintandem-link';
 const tell=(message:Record<string,unknown>)=>window.postMessage({source:'skintandem-web',...message},window.location.origin);
+/** Asks the extension to look at the person's own Steam offers now, once. Only from a button. */
+export const checkOnSteam=()=>tell({type:'CHECK_NOW'});
 export const setBackgroundCheck=(on:boolean)=>tell({type:on?'LINK_ON':'LINK_OFF'});
 /** On signing out, the extension forgets this account too. */
 export const disconnectExtension=()=>tell({type:'LINK_SIGN_OUT'});
-export const readLink=(d:unknown):ExtensionLink|null=>{const x=d as {source?:string;type?:string;on?:unknown;account?:unknown;lastCheck?:{at?:unknown;result?:unknown}|null};
+export const readLink=(d:unknown):ExtensionLink|null=>{const x=d as {source?:string;type?:string;on?:unknown;account?:unknown;canCheck?:unknown;lastCheck?:{at?:unknown;result?:unknown;looked?:unknown}|null};
  if(!x||x.source!=='skintandem-ext'||x.type!=='LINK'||typeof x.on!=='boolean')return null;
- return {on:x.on,account:typeof x.account==='string'?x.account:null,lastCheck:x.lastCheck&&typeof x.lastCheck.at==='number'?{at:x.lastCheck.at,result:String(x.lastCheck.result)}:null}};
-/** While signed in: if the extension is here, its check is on and it is not connected to this account, connects it. */
+ return {on:x.on,account:typeof x.account==='string'?x.account:null,canCheck:x.canCheck===true,lastCheck:x.lastCheck&&typeof x.lastCheck.at==='number'?{at:x.lastCheck.at,result:String(x.lastCheck.result),looked:x.lastCheck.looked===true}:null}};
+/** While signed in: if the extension is here, its notices are on and it is not connected to this account, connects it. */
 export function useExtensionLink(actor:string,token:()=>Promise<{token:string}>,enabled:boolean){
  useEffect(()=>{
   if(!enabled)return;

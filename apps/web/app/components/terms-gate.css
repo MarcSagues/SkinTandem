@@ -1,0 +1,7 @@
+.terms-gate .modalbody{display:grid;gap:14px}.terms-gate p{margin:0;line-height:1.5}
+.terms-check{display:grid;grid-template-columns:20px minmax(0,1fr);gap:12px;align-items:start;padding:12px 14px;border:1px solid var(--border);border-radius:10px;line-height:1.45;cursor:pointer}
+.terms-check input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--accent)}.terms-check:has(input:checked){border-color:var(--accent)}
+.terms-gate .modalbody a{color:var(--text);text-decoration:underline;text-underline-offset:3px}
+.terms-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.terms-foot span{display:flex;gap:16px;flex-wrap:wrap}
+.terms-leave{padding:12px 14px;border-left:3px solid var(--red);background:var(--surface-2)}.terms-leave p{margin:0 0 10px}
+.signin-remember{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.4;cursor:pointer}.signin-remember input{width:17px;height:17px;margin:1px 0 0;accent-color:var(--accent)}.signin-remember small{display:block;color:var(--muted);font-size:13px}

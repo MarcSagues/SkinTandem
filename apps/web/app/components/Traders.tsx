@@ -22,9 +22,13 @@ export default function Traders({api,onProfile,memory}:{api:Api;onProfile:(id:st
    setPage(old=>offset&&old?{...p,items:[...old.items,...p.items.filter(x=>!old.items.some(y=>y.id===x.id))]}:p)}
   catch(e){if(mine===turn.current)setError(e instanceof Error?e.message:tr('Traders unavailable'))}finally{if(mine===turn.current)setMore(false)}
  },[api]);
+ const [listed,setListed]=useState<boolean|null>(null),[joining,setJoining]=useState(false);
+ useEffect(()=>{let live=true;api<{visible:boolean}>('/me/directory').then(r=>{if(live)setListed(r.visible)}).catch(()=>{});return()=>{live=false}},[api]);
+ async function join(){setJoining(true);try{await api('/me/directory','PATCH',{visible:true});setListed(true);await load(query.trim(),0)}catch(e){setError(e instanceof Error?e.message:tr('Could not save'))}finally{setJoining(false)}}
  useEffect(()=>{if(skip.current){skip.current=false;return}const t=setTimeout(()=>void load(query.trim(),0),query?250:0);return()=>clearTimeout(t)},[query,load]);
  return <section className="traders-page">
-  <div className="pagehead"><div><h1>{tr('Traders')}</h1><p>{tr('Everyone on SkinTandem, by the estimated value of their skins.')}</p></div></div>
+  <div className="pagehead"><div><h1>{tr('Traders')}</h1><p>{tr('Traders who chose to appear, by the estimated value of their skins.')}</p></div></div>
+  {listed===false&&<div className="restriction-banner setup-banner" role="note"><div><strong>{tr('You are not on this list.')}</strong><p>{tr('If you turn it on, anyone signed in sees your name and the estimated total value of your inventory. You can leave whenever you like in Settings.')}</p></div><button type="button" className="btn sm outline" disabled={joining} onClick={()=>void join()}>{tr('Show me here')}</button></div>}
   <label className="search traders-search"><svg className="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" value={query} maxLength={64} aria-label={tr('Search traders')} placeholder={tr('Search by name or SteamID')} onChange={e=>setQuery(e.target.value)}/></label>
   {error&&<div className="safety-notice" role="alert">{error} <button className="btn sm" onClick={()=>void load(query.trim(),0)}>{tr('Retry')}</button></div>}
   {!page?!error&&<RowSkeleton label={tr('Loading traders…')}/>:page.items.length?<>
@@ -36,6 +40,6 @@ export default function Traders({api,onProfile,memory}:{api:Api;onProfile:(id:st
    </button></li>)}</ol>
    {page.nextOffset!==null&&<div className="market-more"><button className="btn" disabled={more} onClick={()=>void load(query.trim(),page.nextOffset!)}>{more?tr('Loading…'):tr('Load more')}</button></div>}
    <p className="small muted trader-note">{tr('Estimates of each public inventory the last time it was synced. A high value does not mean a trader is trustworthy.')}</p>
-  </>:<div className="empty"><h3>{tr('No trader matches that search')}</h3></div>}
+  </>:<div className="empty"><h3>{query.trim()?tr('No trader matches that search'):tr('Nobody has chosen to appear yet')}</h3></div>}
  </section>;
 }

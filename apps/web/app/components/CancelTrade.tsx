@@ -17,8 +17,8 @@ export default function CancelTrade({trade,actor,name,busy,onSteam,checking,onCl
  </LocalModal>;
  return <LocalModal title={tr('Cancel the trade?')} onClose={()=>{if(!busy)onClose()}} footer={<><button className="btn danger" disabled={busy} onClick={onCancel}>{busy?tr('Saving…'):tr('Cancel trade')}</button><button className="btn primary" disabled={busy} onClick={onClose}>{tr('Keep the trade')}</button></>}>
   <div className="cancel-trade">
-   {cost==='penalty'?<><p>{tr('{0} is counting on this trade. If you cancel now, it counts as breaking the agreement:',name)}</p>
-     <ol className="cancel-ladder"><li><strong>{tr('1st time')}</strong>{tr('Warning')}</li><li><strong>{tr('2nd')}</strong>{tr('2 days without trading')}</li><li><strong>{tr('3rd')}</strong>{tr('7 days')}</li><li><strong>{tr('4th')}</strong>{tr('30 days')}</li></ol><small>{tr('Only the last 90 days count. You can appeal.')}</small></>
+   {cost==='penalty'?<><p>{tr('{0} is counting on this trade. If you cancel now, a moderator will look at it. You can explain what happened. If they confirm that you broke the agreement:',name)}</p>
+     <ol className="cancel-ladder"><li><strong>{tr('1st time')}</strong>{tr('Warning')}</li><li><strong>{tr('2nd')}</strong>{tr('2 days without trading')}</li><li><strong>{tr('3rd')}</strong>{tr('7 days')}</li><li><strong>{tr('4th')}</strong>{tr('30 days')}</li></ol><small>{tr('Only what a moderator confirmed in the last 90 days counts. You can appeal.')}</small></>
     :<p>{cost==='grace'?tr('You have just agreed it, so canceling has no penalty.'):cost==='claimed'?tr('{0} said the exchange was done. If the skins have not moved, canceling has no penalty for you.',name):cost==='not-sent'?tr('{0} had a day to send the offer and did not. Canceling has no penalty for you.',name):tr('The offer on Steam did not go through. Canceling has no penalty.')}</p>}
    <p>{tr('The skins of both of you are free again.')}</p>
    {sender&&<small>{tr('If you already sent the offer on Steam, cancel it there too.')}</small>}

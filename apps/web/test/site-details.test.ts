@@ -36,3 +36,15 @@ test('S26-C: public pages are in the map, private ones are not, and every page s
  // The promise made in public is the one the API keeps.
  assert.match(readFileSync(new URL('app/how-it-works/page.tsx',web),'utf8'),/After 24 hours you can cancel[\s\S]*2, 7 and 30 days/);
 });
+
+test('S26-K: the texts, the version people accept and what the API does say the same',async()=>{
+ const {LEGAL_VERSION,legalDate}=await import('../app/site'),read=(p:string)=>readFileSync(new URL(p,web),'utf8');
+ assert.equal(/TERMS_VERSION\s*=\s*'([^']+)'/.exec(read('../../packages/contracts/src/index.ts'))?.[1],LEGAL_VERSION,'change both together: a new version asks everybody again');
+ assert.equal(legalDate('es'),'12 de enero de 2027');assert.equal(legalDate('en'),'12 January 2027');
+ for(const p of ['terms','privacy']){
+  const [en,es]=[read(`app/${p}/page.tsx`),read(`app/${p}/es.tsx`)],count=(t:string,tag:string)=>t.split('<'+tag+'>').length;
+  for(const tag of ['h2','h3','tr','li'])assert.equal(count(es,tag),count(en,tag),`${p}: as many <${tag}> in both languages`);
+  for(const t of [en,es])assert.doesNotMatch(t,/\[[A-ZÁÉÍÓÚÑ ]{4,}\]|\*\*|mailto:/,p+': no gaps to fill, no Markdown left, the address comes from the installation');
+ }
+ assert.match(read('app/terms/page.tsx'),/18/);assert.match(read('app/terms/page.tsx'),/No penalty|no penalty|applied automatically|by itself/);
+});

@@ -114,6 +114,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-D | P1 | DONE | Claude | S26-B, S26-C | docs/launch | Fase 1: informes finales y decisión Go / No-Go. |
 | S26-E | P1 | DONE | Claude | S26-D | infra/deploy, apps/api/src/trade-completion.ts, apps/web/app | Más traders al día, www, y mapas de calor de Microsoft Clarity solo con permiso. |
 | S26-F | P1 | DONE | Claude | S26-E | apps/web/app | Nombre en la etiqueta del filtro por grupos y margen personalizado desde 0 % al publicar. |
+| S26-G | P1 | DONE | Claude | S26-F | apps/api/src/service.ts, docs/launch | Tope de 5 ofertas sin responder por destinatario, cortafuegos y DMARC. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

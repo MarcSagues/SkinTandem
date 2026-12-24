@@ -8,7 +8,8 @@
 - [ ] **[M]** Copias fuera del servidor: Hetzner › servidor › Backups › Enable Backups. 20 % del plan (1,45 € al mes con el actual). Copia el disco entero, así que incluye la base, sus volcados y `.env.production`.
 - [ ] **[M]** Recomendable, por si se pierde la cuenta de Hetzner: `scp root@skintandem.com:/opt/skintandem/infra/deploy/.env.production .` desde tu ordenador y guardarlo en un gestor de contraseñas.
 - [x] Dos moderadores: Marc y Forsa (24-12).
-- [ ] **[M]** Segundo factor en Hetzner, GitHub, dominio y correo; cortafuegos solo con 80, 443 y SSH con clave.
+- [x] Segundo factor en Hetzner y cortafuegos (24-12).
+- [ ] **[M]** Segundo factor en GitHub, Cloudflare y el correo; SSH solo con clave.
 - [ ] **[M]** Avisos de GitHub por correo activados (Settings › Notifications › Actions) y, mejor, un webhook de Discord.
 - [ ] **[M]** Un intercambio real completo entre dos personas con la versión que se va a lanzar, y uno rechazado en Steam.
 
@@ -16,9 +17,10 @@
 
 - [ ] **[M]** Revisión legal de condiciones, privacidad y penalizaciones automáticas (restringen a personas sin que intervenga nadie), y edad mínima.
 - [ ] **[M]** Contestar a CSFloat o decidir seguir solo con Skinport, y confirmar que sus condiciones permiten enseñar los precios.
-- [ ] **[C]** `www.skintandem.com`: DNS creado; desplegar la redirección (S26-E).
+- [x] `www.skintandem.com` redirige.
 - [ ] **[M]** Mapas de calor: crear el proyecto en clarity.microsoft.com y pasar su identificador (no es secreto). Va en `NEXT_PUBLIC_CLARITY_ID` y hay que reconstruir `web`.
-- [ ] **[M]** Decidir un tope de ofertas sin responder por destinatario (spam).
+- [x] Tope de 5 ofertas sin responder por destinatario (S26-G).
+- [x] DMARC en `_dmarc.skintandem.com` (`p=quarantine`, 24-12).
 - [ ] **[M]** Extensión 0.5.0 aprobada en la tienda de Chrome.
 - [ ] **[C]** Dar de alta `sitemap.xml` en Google Search Console (**[M]** inicia sesión).
 

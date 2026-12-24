@@ -32,9 +32,9 @@ Sin fallos críticos conocidos. `pnpm audit`: 0 vulnerabilidades. Sin claves en 
 
 | Riesgo | Prioridad | Qué hacer |
 | --- | --- | --- |
-| **Spam de ofertas:** por decisión de Marc no hay límite propio, solo 300 escrituras por minuto. Una cuenta puede mandar muchas ofertas a mucha gente | P1 | Bloquear, denunciar y sancionar ya funciona. Recomiendo un tope de ofertas sin responder por persona destinataria |
+| **Spam de ofertas:** como mucho 5 sin responder a la misma persona (`unanswered-cap.test.ts`), sin límite de personas; además, 300 escrituras por minuto. Una cuenta aún puede escribir a mucha gente | P2 | Bloquear, denunciar y sancionar |
 | **Avistamientos de la extensión falsificables:** los envía el navegador de cada uno | P2 | No crean reputación ni completan un intercambio solos (ADR-016) |
 | **Rechazar en Steam lo acordado** no se penaliza: no se ve si la oferta era la acordada | P2 | Denuncia y moderación |
-| **Acceso al servidor:** falta confirmar segundo factor en Hetzner y GitHub, SSH solo con clave y cortafuegos con 80 y 443 | P1 | Marc |
+| **Acceso al servidor:** segundo factor en Hetzner y cortafuegos `web-y-ssh` (22, 80, 443 y ping) desde el 24-12. Falta confirmar SSH solo con clave y el segundo factor en GitHub y Cloudflare | P2 | Marc |
 | **Sin auditoría externa** | P2 | Valorarla si crece; mientras, `/.well-known/security.txt` da un contacto |
 | **CSP con estilos en línea** (`unsafe-inline` solo en estilos) | P3 | Aceptado |

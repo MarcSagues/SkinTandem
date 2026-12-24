@@ -1165,7 +1165,6 @@ export const ES:Record<string,string>={
  "List {0} skins":"Publicar {0} skins",
  "You ask for":"Pides",
  "Estimate {0}":"Estimación {0}",
- "Another margin (%)":"Otro margen (%)",
  "Leave out {0}":"Dejar fuera {0}",
  "Put back":"Volver a incluir",
  "Leave out":"Dejar fuera",
@@ -1318,4 +1317,6 @@ export const ES:Record<string,string>={
  "Yes, you can":"Sí, podéis",
  "Microsoft Clarity records clicks and movements to improve the site, with your text hidden. In this browser only.":"Microsoft Clarity graba clics y movimientos para mejorar la web, con tu texto oculto. Solo en este navegador.",
  "No":"No",
+ "Custom":"Personalizado",
+ "Your own margin (%)":"Tu propio margen (%)",
 };

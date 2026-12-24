@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {ITEM_CATEGORIES,CATEGORY_IDS,railCategories,isSkinCategory,categorySingular} from '../app/categories';
+import {topBarCategories,categoryName,ITEM_CATEGORIES,CATEGORY_IDS,railCategories,isSkinCategory,categorySingular} from '../app/categories';
 import {itemDetailText} from '../app/api-types';
 
 // The web = contract check lives in apps/api/test/item-categories.test.ts: the web Docker image contains only
@@ -23,4 +23,9 @@ test('non-skin items read cleanly',()=>{
  assert.equal(categorySingular('container'),'case or capsule');assert.equal(categorySingular(null),'item');
  assert.equal(itemDetailText({title:'Sealed Graffiti | Bling (Wire Blue)',wear:'No wear'}),'');
  assert.equal(itemDetailText({title:'MP7 | Fade',wear:'FT',paint_seed:298}),'FT · Pattern #298 · Fade 93.5%');
+});
+
+test('S26-F: the filter tag has a name for every tab, also those that join several categories',()=>{
+ for(const c of topBarCategories())assert.equal(categoryName(c.id),c.name);
+ assert.equal(categoryName('rifles'),'Rifles');assert.equal(categoryName('sniper'),'Snipers');
 });

@@ -14,11 +14,13 @@ import {ITEM_CATEGORIES} from '../categories';
 import type {Api} from '../api-types';
 import type {ListingDefaults} from './Settings';
 
-const MARGINS=[0,5,8,12,20];
+const MARGINS=[5,8,12,20];
 const signed=(n:number)=>(n>0?'+':n<0?'−':'')+Math.abs(n)+' %';
 export function BulkList({items,api,onClose,onDone,defaults}:{items:Item[];api:Api;onClose:()=>void;onDone:(message:string)=>void;defaults?:ListingDefaults}){
  // S06-A: starts from the account defaults (Settings).
- const [margin,setMargin]=useState(String(defaults?.defaultMarginPct??DEFAULT_MARGIN_PCT)),[discount,setDiscount]=useState(defaults?.defaultMaxDiscountPct!=null?String(defaults.defaultMaxDiscountPct):''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const start=defaults?.defaultMarginPct??DEFAULT_MARGIN_PCT;
+ // S26-F (Marc): your own margin goes first, from 0 % and up to you; the others are shortcuts.
+ const [preset,setPreset]=useState<number|null>(MARGINS.includes(start)?start:null),[own,setOwn]=useState(preset===null?String(start):'0'),margin=preset===null?own:String(preset),[discount,setDiscount]=useState(defaults?.defaultMaxDiscountPct!=null?String(defaults.defaultMaxDiscountPct):''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const m=Number(margin.replace(',','.')),d=discount.trim()===''?null:Number(discount.replace(',','.'));
  const valid=margin.trim()!==''&&Number.isFinite(m)&&m>=-90&&m<=500&&(d===null||(Number.isFinite(d)&&d>=0&&d<=95));
  const [skipCategories,setSkipCategories]=useState<string[]>([]),[skipUnpriced,setSkipUnpriced]=useState(false),[minText,setMinText]=useState(''),[skipIds,setSkipIds]=useState<string[]>([]);
@@ -41,8 +43,8 @@ export function BulkList({items,api,onClose,onDone,defaults}:{items:Item[];api:A
  return <LocalModal title={n===1?tr('List 1 skin'):tr('List {0} skins',n)} onClose={()=>{if(!busy)onClose()}} footer={<><button className="btn" onClick={onClose} disabled={busy}>{tr('Cancel')}</button><button className="btn primary bulk-go" onClick={()=>void confirm()} disabled={busy||!valid||!minValid||!n}>{busy?tr('Listing…'):tr('List {0}',n)}</button></>}>
   <div className="bulk">
    <div className="bulk-hero" aria-live="polite"><small>{tr('You ask for')}</small><strong>{money(p.totalAsking)}</strong><span>{tr('Estimate {0}',money(estimate))}{valid&&m!==0?<b className={m>0?'up':'down'}>{signed(m)}</b>:null}</span></div>
-   <div className="bulk-margins" role="group" aria-label={tr('Asking margin (%)')}>{MARGINS.map(x=><button type="button" key={x} aria-pressed={valid&&m===x} onClick={()=>setMargin(String(x))}>{x===0?tr('Estimate'):signed(x)}</button>)}
-    <label><input inputMode="decimal" aria-label={tr('Another margin (%)')} value={margin} onChange={e=>setMargin(e.target.value)}/><span aria-hidden="true">%</span></label></div>
+   <div className="bulk-margins" role="group" aria-label={tr('Asking margin (%)')}><label className={preset===null?'on':undefined}><span>{tr('Custom')}</span><span className="bulk-own"><input inputMode="text" aria-label={tr('Your own margin (%)')} value={own} onFocus={e=>{setPreset(null);e.target.select()}} onChange={e=>setOwn(e.target.value)}/>%</span></label>
+    {MARGINS.map(x=><button type="button" key={x} aria-pressed={preset===x} onClick={()=>setPreset(x)}>{signed(x)}</button>)}</div>
    {!valid&&<div className="mi-feedback red" role="alert">{tr('Margin must be between −90 % and 500 %, and the discount between 0 % and 95 % (or empty).')}</div>}
    <ul className="bulk-rows" aria-label={tr('Listing preview')}>{items.slice(0,more.shown).map(x=>{const r=rows.get(x.id)!,why=reasons.get(x.id),byHand=why==='unticked';
     return <li key={x.id} className={why?'off':undefined}><Pic size="sm" item={x}/><span className="bulk-name"><b>{x.title}</b><small>{[x.wear,x.phase].filter(Boolean).join(' · ')||typeName(x.category)}</small></span>

@@ -37,6 +37,8 @@ export const GROUPS:Readonly<Record<string,readonly ItemCategory[]>>={rifles:['r
 export const inGroup=(tab:string|null|undefined):readonly string[]=>tab?GROUPS[tab]??[tab]:[];
 /** S10-R (Marc): the top bar always shows every category, whatever the search or filters, in this order. Short names: it has to fit. */
 export const topBarCategories=():{id:string;name:string}[]=>[['rifles',tr('Rifles')],['pistol',tr('Pistols')],['smg',tr('SMGs')],['heavy',tr('Heavy')],['knife',tr('Knives')],['glove',tr('Gloves')],['agent',tr('Agents')],['container',tr('Cases')],['sticker',tr('Stickers')],['charm',tr('Charms')],['patch',tr('Patches')],['collectible',tr('Collectibles')],['musickit',tr('Music')],['more',tr('More')]].map(([id,name])=>({id:id!,name:name!}));
+/** The name of a category or of a tab that joins several. */
+export const categoryName=(id:string)=>topBarCategories().find(c=>c.id===id)?.name??ITEM_CATEGORIES.find(c=>c.id===id)?.name??id;
 /** Weapons of an open tab, whatever categories it joins. */
 export const tabWeapons=(tab:string,weapons:Readonly<Record<string,Record<string,number>>>|undefined)=>Object.assign({},...inGroup(tab).map(id=>weapons?.[id]??{})) as Record<string,number>;
 /** S06-I: «any knife». Gloves come in pairs in Spanish, so they have their own sentence. */

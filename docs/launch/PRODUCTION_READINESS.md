@@ -8,20 +8,69 @@ En vivo, sin sesión, sobre `aee0c2b`: 511 anuncios, 501 con precio, unos 60 ms 
 
 Ya estaba bien y no se toca: contenedores sin privilegios y con memoria limitada, solo Caddy publicado, base de datos sin salida a internet, copias diarias con restauración ensayada en la CI, migraciones transaccionales, sesiones, CSRF, límites por dirección y por cuenta, moderación con apelación, registros sin datos personales.
 
-## Problemas y plan
+## Problemas encontrados y cómo están
 
-| ID | Prioridad | Problema | Evidencia | Tarea |
-| --- | --- | --- | --- | --- |
-| R1 | P0 | El mercado solo ve 5.000 anuncios y cada visita los lee todos | 200 personas activas: 7,4 s de mediana y 700 MB, con un límite de 768 MB | S26-A |
-| R2 | P0 | La API entera se cae si PostgreSQL se corta durante una transacción | Prueba de caída en local: 0 procesos vivos | S26-A |
-| R3 | P0 | Nadie se entera si la web o los precios fallan | Hay reglas de alerta, pero ningún servicio las lee | S26-B |
-| R4 | P0 | Las copias viven en el mismo disco que la base | `compose.prod.yaml`, volumen `backups` | Marc |
-| R5 | P1 | No se mide visitas, registros, usuarios activos ni el efecto de la campaña | Solo hay contadores técnicos sin leer | S26-B |
-| R6 | P1 | Sin mapa del sitio, URL canónica ni página que explique el producto y la seguridad | `/sitemap.xml`, `/security` y `/help` responden 404 | S26-C |
-| R7 | P1 | Las ofertas sin respuesta no caducan nunca | Ningún proceso cierra `SENT` ni `COUNTERED` | S26-A |
-| R8 | P1 | El ranking de traders y el buscador de objetos recorren todos los inventarios | 3,3 s y 2,1 s con 600.000 objetos | S26-A |
-| R9 | P1 | CSFloat rechaza al servidor: todos los precios salen de Skinport | 0 de 511 precios de CSFloat | Marc, con el proveedor |
-| R10 | P1 | Textos legales sin revisar por un profesional; penalizaciones automáticas | ADR-017 | Marc |
-| R11 | P2 | Una sola API en memoria: no se puede repartir entre varios servidores | `rate-limit.ts`, `market-index.ts` | Tras el lanzamiento |
-| R12 | P2 | Leer inventarios de Steam va de uno en uno: unos 2.000 traders con anuncios al día | `trade-completion.ts` | Tras el lanzamiento |
-| R13 | P3 | App de iPhone | ADR y ficha listas | Tras el lanzamiento |
+| ID | Prioridad | Problema | Estado |
+| --- | --- | --- | --- |
+| R1 | P0 | El mercado solo veía 5.000 anuncios y cada visita los leía todos: 7,4 s con 200 personas activas | Corregido (#93) |
+| R2 | P0 | La API entera se caía si PostgreSQL se cortaba durante una transacción | Corregido (#93) |
+| R3 | P0 | Nadie se enteraba si la web o los precios fallaban | Corregido (#94); el correo y Discord dependen de Marc |
+| R4 | P0 | Las copias viven en el mismo disco que la base | **Abierto, Marc** |
+| R5 | P1 | No se medía el lanzamiento | Corregido (#94) |
+| R6 | P1 | Sin explicación pública, mapa del sitio ni dirección canónica | Corregido (#95) |
+| R7 | P1 | Las ofertas sin respuesta no caducaban | Corregido (#93), 14 días |
+| R8 | P1 | Ranking de traders y buscador recorrían todos los inventarios | Corregido (#93) |
+| R9 | P1 | CSFloat rechaza al servidor: todos los precios son de Skinport | **Abierto**: necesita permiso del proveedor |
+| R10 | P1 | Textos legales y penalizaciones automáticas sin revisión profesional | **Abierto, Marc** |
+| R14 | P1 | Trampas para librarse de la penalización o retener skins | Corregido (#92) |
+| R15 | P1 | Hacen falta dos moderadores reales | **Abierto, Marc** |
+| R16 | P1 | `www.skintandem.com` no responde | **Abierto, Marc** (DNS) |
+| R17 | P1 | Spam de ofertas sin tope propio | **Abierto**, decisión de Marc |
+| R11 | P2 | Una sola API en memoria | Tras el lanzamiento; aguanta unas 200 peticiones/s |
+| R12 | P2 | Inventarios de Steam de uno en uno: unos 2.000 traders con anuncios | Tras el lanzamiento |
+| R13 | P3 | App de iPhone | Tras el lanzamiento |
+
+## Infraestructura
+
+| Punto | Estado |
+| --- | --- |
+| HTTPS y certificado | Caddy, automático. En vivo con HSTS. `uptime.yml` avisa dos semanas antes de que caduque |
+| Staging y producción | Compose, base y claves distintas. Staging es local, no un segundo servidor |
+| Salud y reinicio | `live`, `ready` y `public/status`; `restart: unless-stopped` en todo |
+| Copias | Diarias, 14 días, restauración probada en la CI. **Mismo disco** |
+| Migraciones | En una transacción, al arrancar, solo añaden |
+| Conexiones | 10 por proceso, con tiempos máximos |
+| Memoria y registros | Límite por contenedor; registros de 5 × 10 MB |
+| Apagado | 1,4 s con carga |
+| Despliegue y vuelta atrás | A mano, por SHA, con imágenes anteriores etiquetadas. Unos 5 s de corte |
+| Caída del servidor | Vuelve solo al encender. Perderlo entero depende de R4 |
+
+## iPhone, más adelante
+
+La app existente (`apps/ios`) abre la web, así que hereda todo. La API está versionada (`/api/v1`) y tiene contratos en `packages/contracts`. Para una app nativa faltarían: acceso con un token propio (hoy es una cookie), enlaces que abran la app, avisos por Apple y una regla escrita de compatibilidad entre versiones. Nada de eso afecta a la web.
+
+## Costes adicionales
+
+Ninguno obligatorio en software. Opcional: copias de Hetzner (en torno al 20 % del servidor), un plan mayor si se llega al límite y la revisión legal.
+
+## Decisión: CONDITIONAL GO
+
+El producto aguanta el tráfico esperable de un lanzamiento pequeño o mediano, los fallos graves encontrados están corregidos y probados, y hay forma de enterarse y de volver atrás. **No es GO** porque lo que falta no se arregla con código y puede hacer daño de verdad.
+
+Se cumple cuando estén las cuatro cosas:
+
+1. `main` desplegado y funcionando en producción al menos una semana antes del 12 de enero.
+2. Copias fuera del servidor y `.env.production` a salvo.
+3. Dos moderadores reales.
+4. Un intercambio real completo y otro rechazado en Steam con esa versión.
+
+Sin la 2, un fallo de disco borra a todos los traders captados: ahí sería **NO-GO**. La revisión legal no la puedo valorar yo; recomiendo tenerla antes de invertir en publicidad.
+
+**Lo que no se ha podido probar:** carga sobre el servidor real, avisos entregados por Google y Apple, Sticker Slabs, precios de CSFloat y cualquier acción real en Steam.
+
+## Después del lanzamiento
+
+1. Tablón «Doy / Busco» y avisos cuando aparezca lo que buscas: es lo que más hace volver.
+2. Última actividad visible en cada anuncio.
+3. Redis y dos API si se pasa de 200 peticiones/s.
+4. App de iPhone con avisos propios.

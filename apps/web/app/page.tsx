@@ -6,6 +6,7 @@ import ExtensionPage from './components/ExtensionPage';
 import {useExtensionSync,useExtensionLink,disconnectExtension,type SteamSightingItem} from './extension';
 import UserMenu from './components/UserMenu';
 import SiteFooter from './components/SiteFooter';
+import HeatmapsPrompt from './components/HeatmapsPrompt';
 import SignIn,{type LoginCapabilities} from './components/SignIn';
 import GuestMarket from './components/GuestMarket';
 import './components/guest-market.css';
@@ -118,6 +119,7 @@ function Workspace({session,onActor,onLogout,authBusy,onInvalid}:{session:Sessio
  {/* S25-C: once per account and device. Never over a trade someone came to see. */}
  {welcome&&!loading&&me&&!me.is_moderator&&!room&&!setupOpen&&!guide&&<Welcome api={api} name={me.display_name} onTradeUrl={()=>setSetupOpen(true)} onExtension={()=>{markWelcome(actor);setWelcome(false);navigate('Extension')}} onClose={()=>{markWelcome(actor);setWelcome(false)}}/>}
  {setupOpen&&<TradingSetupDialog api={api} onClose={()=>setSetupOpen(false)} onChanged={()=>void refresh()}/>}
+ {me&&!me.is_moderator&&<HeatmapsPrompt/>}
  {notices&&<AccountNotices api={api} onClose={()=>setNotices(false)} onChanged={()=>void refresh()}/>}</ModeContext.Provider>
 }
 export default function Page(){

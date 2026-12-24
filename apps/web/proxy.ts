@@ -3,10 +3,11 @@
 // style props), so styles keep 'unsafe-inline'; scripts never do.
 import {NextResponse,type NextRequest} from 'next/server';
 import {contentSecurityPolicy} from './app/csp';
+import {CLARITY_ID} from './app/site';
 
 export function proxy(request:NextRequest){
  const nonce=btoa(crypto.randomUUID());
- const csp=contentSecurityPolicy(nonce,process.env.NODE_ENV==='development',process.env.NEXT_PUBLIC_API_BASE_URL);
+ const csp=contentSecurityPolicy(nonce,process.env.NODE_ENV==='development',process.env.NEXT_PUBLIC_API_BASE_URL,!!CLARITY_ID);
  const headers=new Headers(request.headers);
  headers.set('x-nonce',nonce);headers.set('Content-Security-Policy',csp);
  const response=NextResponse.next({request:{headers}});

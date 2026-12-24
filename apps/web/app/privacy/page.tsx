@@ -1,6 +1,7 @@
 import type {Metadata} from 'next';
 import LegalPage,{Operator,legalLocale,type LegalProps} from '../components/LegalPage';
 import {languages} from '../sitemap';
+import {CLARITY_ID} from '../site';
 import Spanish from './es';
 export async function generateMetadata(props:LegalProps):Promise<Metadata>{return {title:await legalLocale(props)==='es'?'Privacidad':'Privacy',alternates:{canonical:'/privacy',languages:languages('/privacy')}}}
 export default async function Page(props:LegalProps){
@@ -20,12 +21,13 @@ export default async function Page(props:LegalProps){
   <tr><td>Reports, disputes and moderation decisions</td><td>Safety</td><td>As long as needed to handle the case and prevent abuse</td></tr>
   <tr><td>Technical logs: route, result and duration, without your identity</td><td>To run and secure the service</td><td>Rotated automatically</td></tr>
  </tbody></table></div>
- <p>Your IP address is used in memory to limit abuse and is not written to our application logs. We never see your Steam password, API key or Steam Guard codes, and we use no advertising or analytics trackers.</p>
+ <p>Your IP address is used in memory to limit abuse and is not written to our application logs. We never see your Steam password, API key or Steam Guard codes. We use no advertising trackers{CLARITY_ID?', and analytics only if you say yes (below)':' and no analytics trackers'}.</p>
  <h2>What other people see</h2>
  <p>Anyone, without signing in, can see the skins you list on the Market: the item, its wear, pattern and stickers, its price and what you accept. They do not see who has them. Someone with the exact details of a skin could still look for its owner on other sites that index public Steam inventories.</p>
  <p>Signed-in traders can see your Steam name and avatar, a link to your Steam profile (you can hide it in Settings), your listings and requests, and the tradable skins in your public inventory once you have synced it. The Traders page also shows the estimated total value of your public inventory; you can leave that page in <strong>Settings › Account</strong>. Your Trade URL is shown only to the trader who must send you an agreed offer. Chat is visible to the two traders and, if reported, to moderators.</p>
  <h2>Cookies and storage in your browser</h2>
- <p>One essential session cookie (30 days) and, while you sign in, one that protects the sign-in (10 minutes). Your colour theme and language are saved in your browser. Nothing else, so there is no cookie banner.</p>
+ <p>One essential session cookie (30 days) and, while you sign in, one that protects the sign-in (10 minutes). Your colour theme and language are saved in your browser.{CLARITY_ID?'':' Nothing else, so there is no cookie banner.'}</p>
+ {CLARITY_ID&&<p><strong>Microsoft Clarity, only if you say yes.</strong> It records clicks, scrolling and movements on the site so we can see what is confusing. It saves cookies in your browser and Microsoft receives your IP address, your browser and those recordings, which may be processed outside the European Union. The text of your account, chats and trades is hidden before it leaves your browser. The legal basis is your consent: you can withdraw it in <strong>Settings › Account</strong>, or by clearing this site&apos;s data in your browser. More in <a href="https://www.microsoft.com/privacy/privacystatement" rel="noopener noreferrer" target="_blank">Microsoft&apos;s privacy statement</a>.</p>}
  <h2>Services involved</h2>
  <p>Steam confirms your sign-in and serves profiles, inventories and images; loading an image tells Steam&apos;s image network your IP address. Reference prices come from CSFloat and Skinport; they receive item names, never anything about you. If the operator enables phase details, the public inspect codes of your items are sent to the provider that decodes them when you ask for it. The server is run by a hosting provider on the operator&apos;s behalf.</p>
  <h2>The browser extension</h2>

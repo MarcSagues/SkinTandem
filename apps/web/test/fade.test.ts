@@ -30,7 +30,7 @@ test('item details show the Fade %, or say it is unavailable without a seed',()=
  assert.equal(fadeLabel('M4A1-S | Fade',436),'Fade 98.0%');
  assert.equal(fadeLabel('★ M9 Bayonet | Fade',763),'Fade 100.0%');
  assert.equal(fadeLabel('★ M9 Bayonet | Fade',575),'Fade 99.9%');            // rounded down, never shown as 100
- assert.equal(fadeLabel('M4A1-S | Fade',null),'Fade % unavailable');
+ assert.equal(fadeLabel('M4A1-S | Fade',null),'Fade % unknown');
  assert.equal(fadeLabel('AK-47 | Redline',12),null);
  assert.equal(fadeLabel(undefined,12),null);
  assert.equal(itemDetailText({title:'MP7 | Fade',wear:'FT',paint_seed:298}),'FT · Pattern #298 · Fade 93.5%');

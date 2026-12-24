@@ -1,7 +1,8 @@
 import type {Metadata} from 'next';
 import LegalPage,{Operator,legalLocale,type LegalProps} from '../components/LegalPage';
+import {languages} from '../sitemap';
 import Spanish from './es';
-export async function generateMetadata(props:LegalProps):Promise<Metadata>{return {title:await legalLocale(props)==='es'?'Privacidad':'Privacy'}}
+export async function generateMetadata(props:LegalProps):Promise<Metadata>{return {title:await legalLocale(props)==='es'?'Privacidad':'Privacy',alternates:{canonical:'/privacy',languages:languages('/privacy')}}}
 export default async function Page(props:LegalProps){
  if(await legalLocale(props)==='es')return <LegalPage title="Privacidad" lang="es" path="/privacy"><Spanish/></LegalPage>;
  return <LegalPage title="Privacy" lang="en" path="/privacy">

@@ -1,0 +1,24 @@
+export default function Spanish(){return <>
+ <p className="lead">SkinTandem es donde los jugadores de CS2 acuerdan cambiarse skins entre ellos. Aquí negociáis y el intercambio lo hacéis en Steam. Nunca guardamos tus skins ni tu dinero, y es gratis.</p>
+ <p><a className="btn primary" href="/market">Ver el mercado</a></p>
+ <h2>Un intercambio, paso a paso</h2>
+ <ol className="steps"><li><strong>Entra con Steam y añade tu Trade URL.</strong> Tu inventario tiene que estar en público en Steam: así llegan aquí tus skins.</li>
+  <li><strong>Publica tus skins o busca una.</strong> Cada anuncio enseña un precio estimado, el desgaste, el patrón y qué acepta su dueño.</li>
+  <li><strong>Haz una oferta.</strong> Elige tus skins y las suyas. Contraofertad y hablad por el chat hasta aceptar los dos lo mismo.</li>
+  <li><strong>Intercambiad en Steam.</strong> Quien empezó la oferta tiene 24 horas para enviarla en Steam. La otra persona revisa allí los objetos y acepta.</li></ol>
+ <h2 id="safety">Para ir seguro</h2>
+ <ul><li><strong>Solo cuenta lo que enseña Steam.</strong> Antes de aceptar allí, mira quién es y repasa los objetos uno por uno.</li>
+  <li><strong>Nunca te pedimos la contraseña de Steam, los códigos de Steam Guard ni la clave API.</strong> Nadie de SkinTandem te va a escribir por Steam o Discord para «verificar» tus skins. Quien lo haga, es un estafador.</li>
+  <li><strong>Inicia sesión solo en steamcommunity.com.</strong> Mira la dirección antes de escribir nada.</li>
+  <li><strong>No pagues ni envíes skins «por adelantado».</strong> Lo de los dos va en la misma oferta de Steam, o no hay intercambio.</li>
+  <li><strong>«Verificado con Steam»</strong> solo quiere decir que la cuenta ha entrado con Steam. No dice nada de si la persona es de fiar.</li>
+  <li><strong>¿Algo raro?</strong> Denuncia a la persona desde su perfil, o el mensaje desde el chat. Lo revisa una persona. También puedes bloquear a cualquiera.</li></ul>
+ <h2>Preguntas frecuentes</h2>
+ <h3>¿Cuánto cuesta?</h3><p>Nada. No hay comisiones, depósitos, saldo ni compras.</p>
+ <h3>¿Puedo vender skins por dinero?</h3><p>No. Aquí solo se cambian skins por skins.</p>
+ <h3>¿De dónde salen los precios?</h3><p>Son estimaciones de otros mercados, para comparar las dos partes. No son ofertas de compra, y un patrón, un float o unas pegatinas raras pueden valer más o menos.</p>
+ <h3>¿Y si acordamos y la otra persona no lo envía?</h3><p>Pasadas 24 horas puedes cancelar sin que te cueste nada y cuenta en su contra: primero un aviso; después, 2, 7 y 30 días sin intercambiar. Es igual para todo el mundo y se puede apelar.</p>
+ <h3>¿Podéis deshacer un intercambio?</h3><p>No. Pasa en Steam, así que solo Steam puede. Durante los siete días siguientes, Steam deja a cada parte revertirlo.</p>
+ <h3>¿Necesito la extensión de Chrome?</h3><p>No, es opcional. Añade las skins acordadas a la ventana de la oferta de Steam y detecta cuándo ha terminado. Nunca envía ni acepta nada por ti.</p>
+ <h3>¿Es de Valve?</h3><p>No. SkinTandem es independiente y no tiene relación con Valve ni con Steam.</p>
+</>}

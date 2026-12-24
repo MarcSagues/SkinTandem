@@ -1311,4 +1311,6 @@ export const ES:Record<string,string>={
  "Cases":"Cajas",
  "Music":"Música",
  "More":"Más",
+ "{0} % unknown":"{0} % desconocido",
+ "How it works and how to stay safe":"Cómo funciona y cómo ir seguro",
 };

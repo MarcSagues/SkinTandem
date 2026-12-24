@@ -13,7 +13,7 @@ export function Operator({lang}:{lang:Locale}){
  const mail=<a href={'mailto:'+CONTACT_EMAIL}>{CONTACT_EMAIL}</a>;
  return lang==='es'?<p>SkinTandem lo gestiona <strong>{OPERATOR_NAME}</strong>. Contacto: {mail}.</p>:<p>SkinTandem is run by <strong>{OPERATOR_NAME}</strong>. Contact: {mail}.</p>;
 }
-export default function LegalPage({title,lang,path,children}:{title:string;lang:Locale;path:string;children:ReactNode}){
+export default function LegalPage({title,lang,path,children,dated=true}:{title:string;lang:Locale;path:string;children:ReactNode;dated?:boolean}){
  return <><header className="topbar"><a className="brand" href="/" aria-label="SkinTandem"><span className="brandmark"><i/><i/></span><span className="wordmark">SKIN<em>TANDEM</em></span></a></header>
-  <main className="main legal" lang={lang}><p className="legal-lang">{lang==='es'?<a href={path+'?lang=en'} lang="en">English</a>:<a href={path+'?lang=es'} lang="es">Español</a>}</p><h1>{title}</h1><p className="muted">{lang==='es'?'Última actualización: 23 de diciembre de 2026':'Last updated: '+LEGAL_UPDATED}</p>{children}</main><SiteFooter lang={lang}/></>;
+  <main className="main legal" lang={lang}><p className="legal-lang">{lang==='es'?<a href={path+'?lang=en'} lang="en">English</a>:<a href={path+'?lang=es'} lang="es">Español</a>}</p><h1>{title}</h1>{dated&&<p className="muted">{lang==='es'?'Última actualización: 24 de diciembre de 2026':'Last updated: '+LEGAL_UPDATED}</p>}{children}</main><SiteFooter lang={lang}/></>;
 }

@@ -2,7 +2,7 @@
 // S06-E: what a visitor sees before signing in. Says what SkinTandem is in one screen; the demo keeps its account list.
 import LanguagePicker from './LanguagePicker';
 import CurrencyPicker from './CurrencyPicker';
-import {tr} from '../i18n';
+import {locale,tr} from '../i18n';
 import {nameOf} from '../api-types';
 import {useEffect,useState} from 'react';
 import {requestJson} from '../http';
@@ -24,7 +24,7 @@ export default function SignIn({capabilities,error,busy,demoAccounts,steamHref,o
   <main className="main landing">
    <section className="landing-copy"><h1>{tr('Trade CS2 skins, skin for skin')}</h1>
     <p>{tr('Agree a swap directly with another player and complete it on Steam. No deposits, no balance, no fees.')}</p>
-    <p className="landing-browse"><a className="btn" href={'/market'+from}>{tr('Browse the whole Market')}</a></p>
+    <p className="landing-browse"><a className="btn" href={'/market'+from}>{tr('Browse the whole Market')}</a> <a className="landing-how" href={'/how-it-works?lang='+locale}>{tr('How it works and how to stay safe')}</a></p>
     <ol>{STEPS.map(([t,d],i)=><li key={t}><span aria-hidden="true">{i+1}</span><div><h2>{t}</h2><p>{d}</p></div></li>)}</ol></section>
    <section className="panel landing-card" aria-labelledby="signin-title">
     <h2 id="signin-title">{tr('Sign in')}</h2>

@@ -20,16 +20,18 @@ type Searchable={title:string;phase?:string|null;category:string;wear:string;own
 /** What a Market search looks through: skin, phase, category, wear (code and name), trader, stickers and first charm. */
 export const marketHaystack=(l:Searchable)=>[l.title,l.phase,l.category,l.wear,WEAR_NAMES[l.wear],l.owner_name,...(Array.isArray(l.stickers)?l.stickers as string[]:[]),l.attachments?.charms?.[0]?.name].filter(Boolean).join(' ');
 
+/** Titles repeat: with 100 000 listings there are a few thousand different ones. */
+function memo<T>(f:(s:string)=>T){const seen=new Map<string,T>();return (s:string):T=>{let v=seen.get(s);if(v===undefined){if(seen.size>=50_000)seen.clear();seen.set(s,v=f(s))}return v}}
 /** S10-N: the weapon (or item kind) a title belongs to: "★ StatTrak™ Karambit | Fade (FN)" → "Karambit". */
-export function weaponOf(title:string):string{
+export const weaponOf=memo((title:string):string=>{
  const t=title.replace(/^★\s*/,'').replace(/^(StatTrak™|Souvenir)\s+/,'').replace(/^★\s*/,'');
  return (t.split(' | ')[0]??t).trim();
-}
+});
 /** StatTrak™, Souvenir or a normal item. */
-export function specialOf(title:string):'stattrak'|'souvenir'|'normal'{
+export const specialOf=memo((title:string):'stattrak'|'souvenir'|'normal'=>{
  const t=title.replace(/^★\s*/,'');
  return t.startsWith('StatTrak™')?'stattrak':t.startsWith('Souvenir ')?'souvenir':'normal';
-}
+});
 
 /** S10-Q: the skin a listing belongs to, whatever its StatTrak™/Souvenir/★ prefix: "★ StatTrak™ Karambit | Fade" → "Karambit | Fade". */
 export const skinOf=(title:string)=>title.replace(/^★\s*/,'').replace(/^(StatTrak™|Souvenir)\s+/,'').replace(/^★\s*/,'').trim();

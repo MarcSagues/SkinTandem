@@ -18,22 +18,30 @@ const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerC
 const matches = (t: Trader, q: string) => t.steam_id === q || plain(t.display_name).includes(plain(q)) || (/[a-z0-9]{3}/i.test(q) && /[a-z0-9]/i.test(t.display_name) && fuzzyMatches(t.display_name, q));
 
 export class TraderDirectory {
-  constructor(private readonly db: Database) {}
+  private every = FRESH_MS;
+  constructor(private readonly db: Database, private readonly background = false) {}
   private cache: { at: number; rows: Promise<Trader[]> } | null = null;
 
-  /** One query every 30 s for everybody, so typing in the search never recounts every inventory. */
+  /**
+   * One query for everybody, so typing in the search never recounts every inventory. S26-A: it recounts all of them (3 s with
+   * 600 000 skins), so in a real deployment the old ranking is served while the new one is read, at most a twentieth of the time.
+   */
   private ranking() {
-    if (!this.cache || Date.now() - this.cache.at > FRESH_MS) {
-      const rows = this.read(); rows.catch(() => { this.cache = null; });
-      this.cache = { at: Date.now(), rows };
+    const old = this.cache;
+    if (old && Date.now() - old.at <= this.every) return old.rows;
+    const started = Date.now(), rows = this.read();
+    if (old && this.background) {
+      old.at = started; rows.then(() => { if (this.cache === old) this.cache = { at: Date.now(), rows }; this.every = Math.max(FRESH_MS, (Date.now() - started) * 20); }, () => {});
+      return old.rows;
     }
-    return this.cache.rows;
+    rows.catch(() => { this.cache = null; }); this.cache = { at: started, rows };
+    return rows;
   }
   private async read(): Promise<Trader[]> {
     const rows = await this.db.query(`WITH worth AS (
         SELECT x.owner_id,COALESCE(sum(x.price_minor) FILTER (WHERE x.price_known),0)::text AS value_minor,count(*)::int AS skins,count(*) FILTER (WHERE x.listed)::int AS listed,
           jsonb_agg(jsonb_build_object('title',x.title,'phase',x.phase,'icon_path',x.icon_path,'rarity_color',x.rarity_color,'category',x.category,'catalog_key',x.catalog_key) ORDER BY x.n) FILTER (WHERE x.n<=4) AS items
-        FROM (SELECT i.*,row_number() OVER (PARTITION BY i.owner_id ORDER BY i.price_known DESC,i.price_minor DESC,i.id) AS n FROM valued_inventory_items i
+        FROM (SELECT i.id,i.owner_id,i.title,i.phase,i.icon_path,i.rarity_color,i.category,i.catalog_key,i.price_known,i.price_minor,i.listed,row_number() OVER (PARTITION BY i.owner_id ORDER BY i.price_known DESC,i.price_minor DESC,i.id) AS n FROM valued_inventory_items i
           WHERE i.removed_at IS NULL AND (i.source<>'steam' OR EXISTS(SELECT 1 FROM steam_trading_setup ss WHERE ss.user_id=i.owner_id AND ss.inventory_visibility='PUBLIC'))) x
         GROUP BY x.owner_id)
       SELECT u.id,u.display_name,u.avatar_hash,CASE WHEN EXISTS(SELECT 1 FROM user_settings s WHERE s.user_id=u.id AND NOT s.show_steam_profile) THEN NULL ELSE u.steam_id END AS steam_id,COALESCE(w.value_minor,'0') AS value_minor,COALESCE(w.skins,0) AS skins,COALESCE(w.listed,0) AS listed,COALESCE(w.items,'[]'::jsonb) AS items

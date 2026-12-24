@@ -60,6 +60,7 @@ export function createMetrics() {
     .histogram('skintandem_http_request_duration_seconds', 'HTTP request duration by method and route template')
     .counter('skintandem_rate_limited_total', 'Requests rejected by a rate-limit bucket')
     .counter('skintandem_unhandled_errors_total', 'Unexpected server errors (HTTP 500)')
+    .counter('skintandem_database_unavailable_total', 'Requests answered 503 because PostgreSQL was unreachable')
     .counter('skintandem_db_idle_client_errors_total', 'Idle PostgreSQL clients terminated by the server');
 }
 

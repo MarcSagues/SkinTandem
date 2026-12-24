@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Client } from 'pg';
-import { makeApp } from '../src/app.ts';
+import { databaseDown, makeApp } from '../src/app.ts';
+import { connectDb } from '../src/db.ts';
 import { testConfig, usingRealPostgres } from './db-target.ts';
 
 const skip = usingRealPostgres ? false : 'requires TEST_DATABASE_URL (real PostgreSQL)';
@@ -82,6 +83,19 @@ test('API survives the server terminating its idle pooled connections and recove
     assert.equal((await req('/listings', 'alice')).status, 200);
     assert(metrics.value('skintandem_db_idle_client_errors_total') > 0, 'terminated idle clients are counted');
   } finally { await close(); }
+});
+
+test('S26-A: losing the database in the middle of a transaction fails that request with 503, not the whole process', { skip }, async () => {
+  const config = await testConfig(), db = await connectDb(config), admin = new Client({ connectionString: config.databaseUrl });
+  await admin.connect();
+  try {
+    await assert.rejects(db.transaction(async q => {
+      const [me] = await q.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+      await admin.query('SELECT pg_terminate_backend($1)', [me!.pid]); await new Promise(r => setTimeout(r, 100)); // nothing is running: only the 'error' event tells
+      await q.query('SELECT 1');
+    }), databaseDown);
+    assert.equal((await db.query<{ n: number }>('SELECT 1 AS n'))[0]!.n, 1, 'the pool goes on with a new connection');
+  } finally { await admin.end(); await db.close(); }
 });
 
 test('readiness returns 503 when the database lacks a migration this build expects', { skip }, async () => {

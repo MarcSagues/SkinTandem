@@ -5,7 +5,7 @@ import CurrencyPicker,{rateNote} from './CurrencyPicker';
 import {tr} from '../i18n';
 import {useEffect,useState} from 'react';
 import {TradingSetupPanel} from './TradingSetup';
-import {canHaveExtension,useExtension} from '../extension';
+import {canHaveExtension,useExtension,installedText} from '../extension';
 import AccountData from './AccountData';
 import {PushSetting} from './PushPrompt';
 import {HeatmapsSetting} from './HeatmapsPrompt';
@@ -61,7 +61,7 @@ export default function Settings({api,me,onSetupChanged,onExtension}:{api:Api;me
     <div className="set-row"><div><strong>{tr('Language')}</strong><small>{tr('Changing it reloads the page.')}</small></div><LanguagePicker bare/></div>
     <div className="set-row"><div><strong>{tr('Currency')}</strong><small>{rateNote()}</small></div><CurrencyPicker label={false}/></div>
    </div></section>
-   {canHaveExtension()&&<section id="extension" aria-labelledby="ext-title"><h2 id="ext-title">{tr('Browser extension')}</h2><div className="set-rows"><div className="set-row"><div><strong>{ext?tr('Installed · v{0}',ext):tr('Not installed')}</strong><small>{tr('Optional. It selects the agreed items for you in Steam\'s trade window.')}</small></div><div className="set-row-actions"><button type="button" className="btn outline sm" onClick={onExtension}>{ext?tr('How it works'):tr('Set up the extension')}</button></div></div></div></section>}
+   {canHaveExtension()&&<section id="extension" aria-labelledby="ext-title"><h2 id="ext-title">{tr('Browser extension')}</h2><div className="set-rows"><div className="set-row"><div><strong>{ext?installedText(ext):tr('Not installed')}</strong><small>{tr('Optional. It selects the agreed items for you in Steam\'s trade window.')}</small></div><div className="set-row-actions"><button type="button" className="btn outline sm" onClick={onExtension}>{ext?tr('How it works'):tr('Set up the extension')}</button></div></div></div></section>}
    <AccountData api={api}/>
   </div>
  </section>;

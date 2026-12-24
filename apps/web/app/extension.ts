@@ -1,6 +1,7 @@
 // S15-B (ADR-014): the optional SkinTandem Helper browser extension, seen from the site.
 // The site never needs it: without it the Steam handoff works exactly as before (items added by hand).
 import {useEffect,useState} from 'react';
+import {tr} from './i18n';
 
 /** Chrome Web Store page, once published (decision pending, ADR-014). Empty → the page shows how to load it by hand. */
 export const EXTENSION_STORE_URL=process.env.NEXT_PUBLIC_EXTENSION_URL||'';
@@ -9,13 +10,25 @@ export const EXTENSION_ATTR='data-skintandem-extension';
 /** S23-F: phones and the iPhone app have no browser extensions, so there the site does not mention it. */
 export const canHaveExtension=(agent=typeof navigator==='undefined'?'':navigator.userAgent)=>!/SkinTandemApp|Android|iPhone|iPad|Mobile/i.test(agent);
 
-/** The extension's version when it is installed and active on this page, else null. It marks <html> and fires an event. */
+// S26-H: the mark alone is not enough. When another extension (an ad blocker, dark mode, a price checker) touches the page before
+// it starts, React builds the page again and <html> loses its attributes, ours included: the site then asked for an extension that
+// was already there and opened Steam without the skins. So the mark is read as soon as this file loads, and any answer from the
+// extension counts too.
+const mark=()=>typeof document==='undefined'?null:document.documentElement.getAttribute(EXTENSION_ATTR)||null;
+let known=mark();
+const NO_VERSION='?';
+/** What we know after one more clue: the version when the mark is there, or just that it answered. */
+export const extensionSeen=(before:string|null,attr:string|null,answered:boolean):string|null=>attr||before||(answered?NO_VERSION:null);
+export const installedText=(ext:string)=>ext===NO_VERSION?tr('Installed'):tr('Installed · v{0}',ext);
+/** The extension's version when it is installed and active on this page, else null. */
 export function useExtension():string|null{
  const [version,setVersion]=useState<string|null>(null);
  useEffect(()=>{
-  const read=()=>setVersion(document.documentElement.getAttribute(EXTENSION_ATTR)||null);
-  read();document.addEventListener('skintandem-extension',read);
-  return()=>document.removeEventListener('skintandem-extension',read);
+  const read=(answered:boolean)=>{known=extensionSeen(known,mark(),answered);setVersion(known)};
+  const onMark=()=>read(false),onMessage=(e:MessageEvent)=>{if(e.source===window&&e.origin===window.location.origin&&(e.data as {source?:unknown}|null)?.source==='skintandem-ext')read(true)};
+  read(false);document.addEventListener('skintandem-extension',onMark);window.addEventListener('message',onMessage);
+  if(known===null)window.postMessage({source:'skintandem-web',type:'LINK_STATUS'},window.location.origin);
+  return()=>{document.removeEventListener('skintandem-extension',onMark);window.removeEventListener('message',onMessage)};
  },[]);
  return version;
 }

@@ -1,7 +1,7 @@
 'use client';
 // S15-B (ADR-014 phases 1–2): what the optional SkinTandem Helper does, what it never does, and how to install it.
 import {tr,intl} from '../i18n';
-import {useExtension,useLinkState,setBackgroundCheck,EXTENSION_STORE_URL,type ExtensionLink} from '../extension';
+import {useExtension,installedText,useLinkState,setBackgroundCheck,EXTENSION_STORE_URL,type ExtensionLink} from '../extension';
 import './extension-page.css';
 
 const ART=[
@@ -14,7 +14,7 @@ export default function ExtensionPage(){
  const ext=useExtension(),link=useLinkState();
  return <section className="ext-page">
   <div className="pagehead"><div><h1>{tr('SkinTandem Helper')}</h1><p>{tr('Optional Chrome extension. SkinTandem works fully without it.')}</p></div>
-   <span className={'status ext-status'+(ext?' ok':'')} role="status">{ext?tr('Installed · v{0}',ext):tr('Not installed in this browser')}</span></div>
+   <span className={'status ext-status'+(ext?' ok':'')} role="status">{ext?installedText(ext):tr('Not installed in this browser')}</span></div>
   <h2>{tr('What it does in a trade')}</h2>
   <ol className="ext-flow">
    <li><div className="ext-art" aria-hidden="true">{ART[0]}</div><strong>{tr('Adds the agreed items')}</strong><p>{tr('In Steam\'s trade window, it adds exactly what you both accepted, on both sides.')}</p></li>

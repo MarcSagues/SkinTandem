@@ -109,7 +109,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S25-B | P1 | DONE | Claude | S25-A | apps/api/src/exchange-rates.ts, apps/web/app/currency.ts, apps/web/app/components/CurrencyPicker.tsx | Marc (2026-12-24): precios en distintas monedas, como en CSFloat. Conversión solo para mostrar, con el cambio del BCE. |
 | S25-C | P1 | DONE | Claude | S25-B | apps/api/src (service, trade-completion, web-push, auto-list, account), infra/db/migrations/031, apps/web/app, apps/web/public/sw.js | Marc (2026-12-24): arreglar lo que salió en las pruebas locales (penalización, límites, retención de skins, avisos del plazo y del navegador, rendimiento), perfil en móvil, ocultar perfil de Steam, publicar solas las skins nuevas y bienvenida. |
 | S26-A | P0 | DONE | Claude | S25-C | apps/api/src (market-index, service, db, trader-directory), scripts/load, docs/launch | Fase 1 del lanzamiento: el mercado sin tope de 5.000 anuncios, sobrevivir a caídas de la base, ofertas que caducan y pruebas de carga. |
-| S26-B | P0 | ACTIVE | Claude | S26-A | apps/api/src (observability, analytics, alerts), .github/workflows/uptime.yml | Fase 1: avisos cuando algo falla y medición del lanzamiento sin cookies ni servicios de pago. |
+| S26-B | P0 | DONE | Claude | S26-A | apps/api/src (observability, analytics, alerts), .github/workflows/uptime.yml | Fase 1: avisos cuando algo falla y medición del lanzamiento sin cookies ni servicios de pago. |
 | S26-C | P1 | ACTIVE | Claude | S26-A | apps/web/app | Fase 1: SEO, página «Cómo funciona» con seguridad y preguntas, y enlaces de campaña. |
 | S26-D | P1 | WAIT | Claude | S26-B, S26-C | docs/launch | Fase 1: informes finales y decisión Go / No-Go. |
 

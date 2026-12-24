@@ -83,6 +83,8 @@ const tokenize=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]+/g,' ').re
 const distance=(a:string,b:string)=>{let prev=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]!+1,prev[j]!+1,prev[j-1]!+(a[i-1]===b[j-1]?0:1));prev=next}return prev[b.length]!};
 function searchScore(title:string,query:string){const normalized=tokenize(title).join(' '),q=tokenize(query).join(' ');if(!q)return 0;if(normalized.includes(q))return 0;const words=tokenize(title);let score=0;for(const term of tokenize(query)){const costs=words.map(word=>word.includes(term)?0:term.length>=4?distance(word,term):Infinity);const best=Math.min(...costs);if(best>(term.length>=7?2:term.length>=4?1:0))return Infinity;score+=best}return score}
 const fullPhases=(title:string)=>/\|\s*gamma doppler$/i.test(title)?['Phase 1','Phase 2','Phase 3','Phase 4','Emerald']:/\|\s*doppler$/i.test(title)?['Phase 1','Phase 2','Phase 3','Phase 4','Ruby','Sapphire','Black Pearl']:[];
+/** Offers from one trader to another that nobody has answered yet. */
+export const MAX_UNANSWERED=5;
 export class MarketplaceService {
  constructor(readonly db:Database,private readonly profiles?:{refresh(actor:string):Promise<boolean>},private readonly identityHash?:(steamId:string)=>string,marketMaxAgeMs=0){
   this.index=new MarketIndex(owners=>this.db.query<IndexRow>(INDEX_SELECT,[owners]),marketMaxAgeMs);this.seenFor=marketMaxAgeMs?300_000:0;this.ownedFor=marketMaxAgeMs?20_000:0;
@@ -398,6 +400,9 @@ export class MarketplaceService {
   await this.lockTradeWrites(q);
   if(!(await q.query('SELECT id FROM users WHERE id=$1',[dto.recipientId])).length)fail(404,'NOT_FOUND','Trader not found');
   await assertNotBlocked(q,actor,dto.recipientId);await assertCanTrade(q,actor,dto.recipientId);await assertTradeReady(q,actor,dto.recipientId);
+  // S26-G (Marc, against spam): as many people as you like, but only so many offers waiting for the same person's answer.
+  const [waiting]=await q.query<{n:number}>("SELECT count(*)::int AS n FROM trades WHERE initiator_id=$1 AND recipient_id=$2 AND status='SENT'",[actor,dto.recipientId]);
+  if(waiting!.n>=MAX_UNANSWERED)fail(409,'TOO_MANY_UNANSWERED','This trader already has 5 offers from you waiting for an answer. Withdraw one or wait for a reply.');
   const t=createTrade({id:uuid(),initiatorId:actor,...dto}),assets=await this.validateTradeAssets(q,t);
   await q.query('INSERT INTO trades(id,initiator_id,recipient_id,status,version,current_revision) VALUES($1,$2,$3,$4,$5,$6)',[t.id,t.initiatorId,t.recipientId,t.status,t.version,t.revision.number]);await this.appendRevision(q,t,assets);await this.event(q,t,actor,'OFFER_SENT','{0} sent you an offer');return t;
  })}

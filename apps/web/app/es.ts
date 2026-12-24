@@ -1328,4 +1328,5 @@ export const ES:Record<string,string>={
  "What each one had":"Lo que tenía cada una",
  "Any offer":"Cualquier oferta",
  "As it was":"Como estaba",
+ "This trader already has 5 offers from you waiting for an answer. Withdraw one or wait for a reply.":"Este trader ya tiene 5 ofertas tuyas sin responder. Retira una o espera su respuesta.",
 };

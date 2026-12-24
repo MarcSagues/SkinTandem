@@ -24,8 +24,8 @@ Ya estaba bien y no se toca: contenedores sin privilegios y con memoria limitada
 | R10 | P1 | Textos legales y penalizaciones automáticas sin revisión profesional | **Abierto, Marc** |
 | R14 | P1 | Trampas para librarse de la penalización o retener skins | Corregido (#92) |
 | R15 | P1 | Hacen falta dos moderadores reales | Hecho (24-12): Marc y Forsa |
-| R16 | P1 | `www.skintandem.com` no responde | DNS creado; la redirección llega con S26-E |
-| R17 | P1 | Spam de ofertas sin tope propio | **Abierto**, decisión de Marc |
+| R16 | P1 | `www.skintandem.com` no responde | Corregido (24-12), redirige al dominio sin www |
+| R17 | P1 | Spam de ofertas sin tope propio | Corregido (S26-G): 5 ofertas sin responder por destinatario |
 | R11 | P2 | Una sola API en memoria | Tras el lanzamiento; aguanta unas 200 peticiones/s |
 | R12 | P2 | Inventarios de Steam de uno en uno: unos 2.400 traders con anuncios al día | S26-E sube el tope a unos 9.600, si Steam lo permite (sin comprobar a ese ritmo) |
 | R13 | P3 | App de iPhone | Tras el lanzamiento |

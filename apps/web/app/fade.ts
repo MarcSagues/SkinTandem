@@ -4,6 +4,7 @@
  * rotation; the seed range is normalised to the community-standard 80–100 % scale.
  * Gloves and Marble Fade are not Fades and stay unsupported. Display only: never priced.
  */
+import {tr} from './i18n';
 type Config={x:[number,number];y:[number,number];r:[number,number]};
 export type FadeFinish='Fade'|'Amber Fade'|'Acid Fade';
 export type FadeResult={finish:FadeFinish;percentage:number;ranking:number};
@@ -68,12 +69,12 @@ export function fadeFor(title:string,seed:number|null|undefined):FadeResult|null
  if(!f||seed==null||!Number.isSafeInteger(seed)||seed<0||seed>MAX_SEED)return null;
  return {finish:f.finish,...table(f.finish,f.weapon)[seed]!};
 }
-/** "Fade 93.4%" (rounded down so only a true 100 % reads 100.0 %), "Fade % unavailable" without a seed, or null. */
+/** "Fade 93.4%" (rounded down so only a true 100 % reads 100.0 %), "Fade % unknown" without a seed, or null. */
 export function fadeLabel(title:string|undefined,seed:number|null|undefined):string|null{
  const f=title?fadeFinish(title):null;
  if(!f)return null;
  const r=fadeFor(title!,seed);
- return r?f.finish+' '+(Math.floor(r.percentage*10)/10).toFixed(1)+'%':f.finish+' % unavailable';
+ return r?f.finish+' '+(Math.floor(r.percentage*10)/10).toFixed(1)+'%':tr('{0} % unknown',f.finish);
 }
 
 /** S10-I: the coloured Fade badge on the card image (CSFloat style): "98.0" plus a tooltip. Null without a known %. */

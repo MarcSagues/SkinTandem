@@ -27,3 +27,12 @@ test('previews use the public origin; icons, fonts and the share image exist',()
  assert.ok(fonts.reduce((n,f)=>n+statSync(new URL('public'+f,web)).size,0)<260_000,'fonts stay small');
  assert.ok(([] as string[]).concat((robots().rules as {allow:string[]}).allow).includes('/opengraph-image'));
 });
+
+test('S26-C: public pages are in the map, private ones are not, and every page says its address',async()=>{
+ const {default:sitemap}=await import('../app/sitemap'),urls=sitemap().map(x=>new URL(x.url).pathname);
+ assert.deepEqual(urls,['/','/market','/how-it-works','/privacy','/terms']);
+ const r=robots() as {sitemap:string;rules:{allow:string[]}};assert.match(r.sitemap,/\/sitemap\.xml$/);for(const u of urls.slice(1))assert.ok(r.rules.allow.includes(u),u);
+ for(const f of ['layout','privacy/page','terms/page','how-it-works/page'])assert.match(readFileSync(new URL('app/'+f+'.tsx',web),'utf8'),/canonical:/,f);
+ // The promise made in public is the one the API keeps.
+ assert.match(readFileSync(new URL('app/how-it-works/page.tsx',web),'utf8'),/After 24 hours you can cancel[\s\S]*2, 7 and 30 days/);
+});

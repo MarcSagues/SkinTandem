@@ -95,3 +95,7 @@ body>.main{flex:1 0 auto;width:100%}
 .topright>.currency-picker .select{width:auto;padding-right:26px}.topright>.currency-picker>span{display:none}
 /* Phones: the visitor's bar keeps the name, the language and Sign in; the currency is in the account menu. */
 @media(max-width:480px){.topright>.currency-picker{display:none}}
+
+/* S26-C: How it works. */
+.legal .lead{font-size:19px;line-height:1.5}.legal a.btn{text-decoration:none;color:var(--accent-text)}.legal h3{font-size:16px;margin:20px 0 4px}.legal h3+p{margin:0}.legal .steps{padding-left:22px;display:grid;gap:12px}.legal ul li+li{margin-top:8px}
+.legal .lead{margin:12px 0 18px}.landing-how{display:inline-block;margin-left:14px;padding:10px 0}.landing-how,.landing-now p a{color:var(--text);text-decoration:underline;text-underline-offset:3px}

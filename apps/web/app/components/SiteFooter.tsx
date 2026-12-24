@@ -4,5 +4,5 @@ import {locale,translate,type Locale} from '../i18n';
 export default function SiteFooter({lang=locale}:{lang?:Locale}){
  const t=(text:string)=>translate(lang,text),q=lang==='en'?'':'?lang='+lang;
  return <footer className="site-footer"><p>{t('SkinTandem never holds skins or money. Not affiliated with Valve or Steam.')}</p>
-  <nav aria-label="Site"><a href={'/privacy'+q}>{t('Privacy')}</a><a href={'/terms'+q}>{t('Terms')}</a>{CONTACT_EMAIL&&<a href={'mailto:'+CONTACT_EMAIL}>{t('Contact')}</a>}</nav></footer>;
+  <nav aria-label="Site"><a href={'/how-it-works'+q}>{t('How it works')}</a><a href={'/privacy'+q}>{t('Privacy')}</a><a href={'/terms'+q}>{t('Terms')}</a>{CONTACT_EMAIL&&<a href={'mailto:'+CONTACT_EMAIL}>{t('Contact')}</a>}</nav></footer>;
 }

@@ -54,10 +54,13 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     pg.goto('https://steamcommunity.com/tradeoffer/new/?partner=1&token=x'); pg.wait_for_timeout(800)
     check(pg.locator('#skintandem-helper').count() == 0, 'no panel on a trade window not opened from SkinTandem')
 
-    # 3. Opened from SkinTandem: the agreed items are added by themselves on both sides, note filled (S15-E).
+    # 3. Opened from SkinTandem: nothing moves until the button is pressed; then the agreed items are added on both sides, note filled (S26-K).
     pg = open_from_site(ctx, 'https://steamcommunity.com/tradeoffer/new/?partner=1&token=x3' + frag(['1000001', '1000003'], ['2000002']))
     pg.locator('#skintandem-helper').wait_for(state='attached', timeout=5000)
-    check(pg.evaluate('g_moves.length') == 0, 'panel shown; waits for Steam to start and load both inventories')
+    pg.wait_for_timeout(1500)
+    check(pg.evaluate('g_moves.length') == 0, 'panel shown; nothing is added before the press')
+    add = pg.locator('#skintandem-helper').get_by_role('button', name='Add the agreed items')
+    check(add.is_visible(), 'the button to add them is there'); add.click()
     check(not pg.locator('#skintandem-helper .report').is_visible(), 'no report button before an offer exists')
     pg.wait_for_function('g_moves.length === 3', timeout=10000); pg.locator('#skintandem-helper').get_by_text('3 agreed items added').wait_for(timeout=5000)
     check(pg.evaluate('g_loads') == 2, 'each inventory asked for once')
@@ -78,6 +81,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
 
     # 5. Fail closed: an agreed item that is not in their inventory → nothing is moved.
     pg2 = open_from_site(ctx, 'https://steamcommunity.com/tradeoffer/new/?partner=1&token=x5' + frag(['1000001'], ['2999999']))
+    pg2.locator('#skintandem-helper').get_by_role('button', name='Add the agreed items').click()
     pg2.locator('#skintandem-helper').get_by_text('was not found').wait_for(timeout=30000)  # the helper waits up to 20 s for Steam to load
     check(pg2.evaluate('g_moves.length') == 0, 'missing item: nothing added (fail closed): ' + pg2.locator('#skintandem-helper').get_by_role('status').inner_text())
 
@@ -103,36 +107,39 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     left = site.evaluate('''() => new Promise(res => { addEventListener('message', e => { if (e.data && e.data.type === 'OBSERVATIONS') res(e.data.items) });
       postMessage({source:'skintandem-web',type:'GET_OBSERVATIONS'}, location.origin) })''')
     check(left == [], 'acknowledged sightings are dropped')
-    # 8. S16-D: the background check. Network calls of the service worker are replaced by a synthetic SkinTandem and Steam.
+    # 8. S16-D, S26-K: connected, it asks SkinTandem by itself and Steam only after a press. Network calls of the service worker are replaced by a synthetic SkinTandem and Steam.
     sw = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event('serviceworker')
     sw.evaluate('''html => { globalThis.calls = []; globalThis.watching = [{code:'ST-FIXTURE1',side:'sent'}]; globalThis.done = []; globalThis.steam = 'ok'; globalThis.gone = false;
       const json = (o, status = 200) => new Response(JSON.stringify(o), {status});
       globalThis.fetch = async (url, o) => { calls.push({url: String(url), method: o.method || 'GET', credentials: o.credentials, auth: o.headers && o.headers.authorization, body: o.body ? JSON.parse(o.body) : null});
         if (String(url).startsWith('https://steamcommunity.com/')) { const r = new Response(html); Object.defineProperty(r, 'url', {value: steam === 'ok' ? 'https://steamcommunity.com/id/fixture/tradeoffers/' : 'https://steamcommunity.com/login/home/?goto=x'}); return r; }
         if (gone) return json({}, 401);
-        if (String(url).endsWith('/extension/watch')) return json({items: watching, completed: done, nextMinutes: 2});
+        if (String(url).includes('/extension/watch')) return json({items: String(url).endsWith('?look=1') ? watching : [], completed: done, nextMinutes: 15});
         return json({accepted: [], ignored: []}); } }''', OFFERS)
     ask = '''m => new Promise(res => { const on = e => { if (e.data && e.data.type === 'LINK') { removeEventListener('message', on); res(e.data) } }; addEventListener('message', on); postMessage({source:'skintandem-web', ...m}, location.origin) })'''
     first = site.evaluate(ask, {'type': 'LINK_STATUS'})
     check(first['on'] and first['account'] is None, 'not connected until the signed-in site connects it')
     link = site.evaluate(ask, {'type': 'LINK_CONNECT', 'token': 'T' * 43, 'account': 'user-1'})
     check(link['account'] == 'user-1' and 'T' * 43 not in json.dumps(link), 'connected; the key is never handed back to a page')
-    for pg_ in list(ctx.pages)[1:]: pg_.close()
-    ctx.pages[0].goto('about:blank'); ctx.pages[0].wait_for_timeout(1200)
+    site.wait_for_timeout(600); sw.evaluate('run()'); site.wait_for_timeout(400)
+    check(not [c for c in sw.evaluate('calls') if 'steamcommunity.com' in c['url']], 'an agreed trade is pending and Steam is not touched by itself')
+    pressed = site.evaluate(ask, {'type': 'CHECK_NOW'})
+    check(pressed['canCheck'] and pressed['lastCheck']['result'] == 'OK' and pressed['lastCheck'].get('looked'), 'pressing "Check on Steam" looks once and says how it went')
+    site.evaluate(ask, {'type': 'CHECK_NOW'})
     calls = sw.evaluate('calls')
     posts = [c for c in calls if c['method'] == 'POST']
-    check(len(posts) == 1 and [(i['code'], i['offerId'], i['state']) for i in posts[0]['body']['items']] == [('ST-FIXTURE1', '5550001', 'ACCEPTED')], 'with no page open it reports only the watched offer: ' + str(posts[0]['body'] if posts else None))
+    check(len(posts) == 1 and [(i['code'], i['offerId'], i['state']) for i in posts[0]['body']['items']] == [('ST-FIXTURE1', '5550001', 'ACCEPTED')], 'it reports only the watched offer: ' + str(posts[0]['body'] if posts else None))
     steam = [c for c in calls if 'steamcommunity.com' in c['url']]
-    check([c['url'] for c in steam] == ['https://steamcommunity.com/my/tradeoffers/sent/?history=1'] and all(c['method'] == 'GET' and not c['auth'] for c in steam), 'one Steam page read; our key never goes to Steam')
+    check([c['url'] for c in steam] == ['https://steamcommunity.com/my/tradeoffers/sent/?history=1'] and all(c['method'] == 'GET' and not c['auth'] for c in steam), 'one Steam page read, also when pressed twice in a row; our key never goes to Steam')
     check(all(c['credentials'] == 'omit' and c['auth'] == 'Bearer ' + 'T' * 43 for c in calls if 'steamcommunity.com' not in c['url']), 'SkinTandem gets only the limited key, no cookies')
     alarm = sw.evaluate("chrome.alarms.get('watch')")
-    check(alarm['periodInMinutes'] == 2, 'looks again when SkinTandem says')
-    sw.evaluate("calls.length = 0; run()"); ctx.pages[0].wait_for_timeout(300)
+    check(alarm['periodInMinutes'] == 15, 'asks SkinTandem every 15 minutes')
+    sw.evaluate("calls.length = 0; run(true)"); ctx.pages[0].wait_for_timeout(300)
     check(not [c for c in sw.evaluate('calls') if c['method'] == 'POST'], 'the same state is not reported twice')
     sw.evaluate("globalThis.notices = []; chrome.notifications.create = (id, o) => { notices.push([id, o.message]) }; calls.length = 0; watching = []; done = [{id:'t-fixture',code:'ST-FIXTURE1',at:new Date(Date.now()+1000).toISOString()}, {id:'t-old',code:'ST-FIXTURE9',at:'2020-01-01T00:00:00.000Z'}]; run()"); ctx.pages[0].wait_for_timeout(500)
     check(not [c for c in sw.evaluate('calls') if 'steamcommunity.com' in c['url']], 'nothing pending: Steam is not touched')
     check(sw.evaluate('notices') == [['trade:t-fixture', 'Your trade ST-FIXTURE1 is done.']], 'desktop notice for the finished trade, not for old ones')
-    sw.evaluate("watching = [{code:'ST-FIXTURE2',side:'received'}]; steam = 'out'; run()"); ctx.pages[0].wait_for_timeout(300)
+    sw.evaluate("watching = [{code:'ST-FIXTURE2',side:'received'}]; steam = 'out'; run(true)"); ctx.pages[0].wait_for_timeout(300)
     check(sw.evaluate("chrome.storage.local.get('lastCheck').then(x => x.lastCheck.result)") == 'STEAM_SIGNED_OUT', 'signed out of Steam: says so')
     site = ctx.new_page(); site.goto(ORIGIN + '/trades'); site.wait_for_timeout(400)
     off = site.evaluate(ask, {'type': 'LINK_OFF'})

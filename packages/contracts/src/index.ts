@@ -111,6 +111,12 @@ export type DisputeDto=z.infer<typeof DisputeInput>;
 export type ResolveReportDto=z.infer<typeof ResolveReportInput>;
 export type ResolveDisputeDto=z.infer<typeof ResolveDisputeInput>;
 
+/**
+ * S26-K (ADR-019): the version of the terms in force. Whoever has not accepted this one, and said they are 18 or older, can read
+ * but not trade. Change it together with the texts (apps/web/app/terms) and only when a change matters: everybody is asked again.
+ */
+export const TERMS_VERSION='2027-01-12';
+export const TermsInput = z.object({version:z.string().min(1).max(40),adult:z.literal(true),terms:z.literal(true)}).strict();
 // Sanctions (0.6). The moderator chooses; restrictions are always temporary (1–90 days).
 export const SanctionInput = z.object({
  userId:Id,
@@ -128,6 +134,9 @@ export const SanctionInput = z.object({
 });
 export const NoteInput = z.object({note:ModerationText}).strict();
 export const ResolveAppealInput = z.object({decision:z.enum(['UPHELD','REVOKED']),note:ModerationText}).strict();
+/** S26-K (ADR-019): a moderator confirms or dismisses a broken agreement. The ladder, not the moderator, sets the days. */
+export const ResolveAgreementCaseInput = z.object({decision:z.enum(['CONFIRMED','DISMISSED']),note:ModerationText}).strict();
+export type ResolveAgreementCaseDto=z.infer<typeof ResolveAgreementCaseInput>;
 export type SanctionDto=z.infer<typeof SanctionInput>;
 export type ResolveAppealDto=z.infer<typeof ResolveAppealInput>;
 

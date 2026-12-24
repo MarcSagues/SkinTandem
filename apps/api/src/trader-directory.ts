@@ -8,7 +8,7 @@ import { RESTRICTED_NOW } from './restrictions.ts';
 import { fuzzyMatches } from './market-search.ts';
 
 /**
- * S20-C (Marc, 2026-12-22): every trader, ordered by the estimated value of their skins, with a search.
+ * S20-C (Marc, 2026-12-22), S26-K: the traders who turned it on, ordered by the estimated value of their skins, with a search.
  * Values are estimates of the last synced public inventory: not proof of ownership and not a measure of trust.
  */
 export const DIRECTORY_SERVICE = 'DIRECTORY_SERVICE';
@@ -46,7 +46,7 @@ export class TraderDirectory {
         GROUP BY x.owner_id)
       SELECT u.id,u.display_name,u.avatar_hash,CASE WHEN EXISTS(SELECT 1 FROM user_settings s WHERE s.user_id=u.id AND NOT s.show_steam_profile) THEN NULL ELSE u.steam_id END AS steam_id,COALESCE(w.value_minor,'0') AS value_minor,COALESCE(w.skins,0) AS skins,COALESCE(w.listed,0) AS listed,COALESCE(w.items,'[]'::jsonb) AS items
       FROM users u LEFT JOIN worth w ON w.owner_id=u.id
-      WHERE u.deleted_at IS NULL AND NOT ${RESTRICTED_NOW('u.id')} AND NOT EXISTS(SELECT 1 FROM user_settings s WHERE s.user_id=u.id AND NOT s.show_in_traders)
+      WHERE u.deleted_at IS NULL AND NOT ${RESTRICTED_NOW('u.id')} AND EXISTS(SELECT 1 FROM user_settings s WHERE s.user_id=u.id AND s.show_in_traders)
       ORDER BY COALESCE(w.value_minor,'0')::numeric DESC,COALESCE(w.skins,0) DESC,u.created_at,u.id`);
     return rows.map((r, i) => ({ ...r, value_minor: Number(r.value_minor), rank: i + 1 }) as Trader);
   }
@@ -61,10 +61,10 @@ export class TraderDirectory {
   }
   async visible(actor: string) {
     const [row] = await this.db.query<{ v: boolean; s: boolean }>('SELECT show_in_traders AS v,show_steam_profile AS s FROM user_settings WHERE user_id=$1', [actor]);
-    return { visible: row?.v ?? true, steamProfile: row?.s ?? true };
+    return { visible: row?.v ?? false, steamProfile: row?.s ?? true };
   }
   async setVisible(actor: string, visible?: boolean, steamProfile?: boolean) {
-    await this.db.query('INSERT INTO user_settings(user_id,show_in_traders,show_steam_profile) VALUES($1,COALESCE($2::boolean,true),COALESCE($3::boolean,true)) ON CONFLICT(user_id) DO UPDATE SET show_in_traders=COALESCE($2::boolean,user_settings.show_in_traders),show_steam_profile=COALESCE($3::boolean,user_settings.show_steam_profile),updated_at=now()', [actor, visible ?? null, steamProfile ?? null]);
+    await this.db.query('INSERT INTO user_settings(user_id,show_in_traders,show_steam_profile) VALUES($1,COALESCE($2::boolean,false),COALESCE($3::boolean,true)) ON CONFLICT(user_id) DO UPDATE SET show_in_traders=COALESCE($2::boolean,user_settings.show_in_traders),show_steam_profile=COALESCE($3::boolean,user_settings.show_steam_profile),updated_at=now()', [actor, visible ?? null, steamProfile ?? null]);
     this.cache = null;
     return this.visible(actor);
   }

@@ -7,6 +7,7 @@ import { Client } from 'pg';
 import { makeApp } from '../src/app.ts';
 import { STEAM_OPENID_ENDPOINT, type ProviderFetch } from '../../../packages/steam-adapter/src/openid.ts';
 import type { InventoryFetch } from '../../../packages/steam-adapter/src/inventory.ts';
+import { TERMS_VERSION } from '../../../packages/contracts/src/index.ts';
 import { testConfig, usingRealPostgres } from './db-target.ts';
 
 const WEB = 'https://app.skintandem.test';
@@ -68,6 +69,7 @@ test('steam mode: Trade URL first, then sync the real inventory; gone items leav
     const cookie = value(cookieOf(cb, 'skintandem_session'));
     const session = await (await fetch(api + '/auth/session', { headers: { cookie, origin: WEB } })).json() as any;
     const h = { cookie, origin: WEB, 'x-csrf-token': session.csrfToken, 'content-type': 'application/json' };
+    assert.equal((await fetch(api + '/me/terms', { method: 'POST', headers: h, body: JSON.stringify({ version: TERMS_VERSION, adult: true, terms: true }) })).status, 200);
     const call = async (path: string, method = 'GET', body?: unknown) => {
       const r = await fetch(api + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
       return { status: r.status, data: await r.json() as any };
@@ -161,6 +163,7 @@ test('two simultaneous syncs: the cooldown lets exactly one reach Steam', { skip
     const cookie = value(cookieOf(cb, 'skintandem_session'));
     const session = await (await fetch(api + '/auth/session', { headers: { cookie, origin: WEB } })).json() as any;
     const h = { cookie, origin: WEB, 'x-csrf-token': session.csrfToken, 'content-type': 'application/json' };
+    assert.equal((await fetch(api + '/me/terms', { method: 'POST', headers: h, body: JSON.stringify({ version: TERMS_VERSION, adult: true, terms: true }) })).status, 200);
     const partner = (BigInt(STEAM_ID) - BASE_ID).toString();
     await fetch(api + '/me/trading-setup/trade-url', { method: 'PUT', headers: h, body: JSON.stringify({ url: `https://steamcommunity.com/tradeoffer/new/?partner=${partner}&token=RealToken9` }) });
     steam.answer(200, inventory([['101', AK]]));

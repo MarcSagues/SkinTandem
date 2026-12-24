@@ -51,7 +51,7 @@ test('with the index kept between visits, what was reserved elsewhere is not sho
   const config = await testConfig(), db = await connectDb(config);
   try {
     await migrate(db, config); await seedDemoTradingSetup(db, TradeTokenCipher.fromConfig(true));
-    const m = new MarketplaceService(db, undefined, undefined, 600_000), page = async () => (await m.marketPage('alice', MarketQuery.parse({}))).items.map(x => String(x.id)).sort();
+    const m = new MarketplaceService(db, undefined, 600_000), page = async () => (await m.marketPage('alice', MarketQuery.parse({}))).items.map(x => String(x.id)).sort();
     assert.deepEqual(await page(), ['a-knife', 'b-gloves', 'b-knife', 'c-knife']);
     const t = await m.send('alice', { recipientId: 'bob', offeredAssetIds: ['a-knife'], requestedAssetIds: ['b-gloves'] });
     await m.change('bob', t.id, 'accept', 1);

@@ -1,4 +1,4 @@
-// S20-C: every trader by the estimated value of their skins, searchable, and each one can leave the list.
+// S20-C, S26-K: the traders who chose to appear, by the estimated value of their skins, searchable.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeApp } from '../src/app.ts';
@@ -15,6 +15,9 @@ test('order, search, blocks, sanctions, private inventories and leaving the list
     await db.query("INSERT INTO skinport_catalog(market_hash_name,variant,price_minor,observed_at,quantity) VALUES('AK-47 | Redline (Field-Tested)','',9000000,now(),50)");
     await db.query("INSERT INTO steam_trading_setup(user_id,partner_account_id,token_ciphertext,key_version,bound_steam_id,inventory_visibility,inventory_checked_at) VALUES('s2','39734294','YQ==.YQ==.YQ==',1,'76561198000000022','PUBLIC',now())");
     await db.query("INSERT INTO inventory_items(id,owner_id,catalog_key,title,category,wear,price_minor,currency,tradable,listed,source,sampled_at,price_known,steam_asset_id,steam_market_hash_name) VALUES('w1','s2','ak-47-redline','AK-47 | Redline','rifle','FT',0,'EUR',false,false,'steam',now(),false,'1','AK-47 | Redline (Field-Tested)')");
+    assert.equal((await new TraderDirectory(db).list('bob')).total, 0, 'nobody appears without choosing it');
+    assert.deepEqual(await new TraderDirectory(db).visible('alice'), { visible: false, steamProfile: true });
+    await db.query("INSERT INTO user_settings(user_id,show_in_traders) SELECT id,true FROM users ON CONFLICT(user_id) DO UPDATE SET show_in_traders=true");
     const list = async (q = '', actor = 'bob') => (await new TraderDirectory(db).list(actor, q)).items as unknown as Record<string, any>[];
     const all = await list();
     assert.equal(all[0]!.id, 's2', 'locked skins count too');
@@ -46,8 +49,10 @@ test('HTTP: needs a session and bounds its input', async () => {
     assert.equal((await fetch(url + '/traders')).status, 401);
     const login = await fetch(url + '/auth/demo', { method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify({ actor: 'alice' }) });
     const headers = { cookie: login.headers.get('set-cookie')!.split(';')[0]!, origin, 'content-type': 'application/json', 'x-csrf-token': (await login.json() as { csrfToken: string }).csrfToken };
-    const ok = await fetch(url + '/traders?q=bob&offset=0', { headers });
-    assert.equal(ok.status, 200); assert.equal((await ok.json() as { items: { id: string }[] }).items[0]!.id, 'bob');
+    assert.deepEqual((await (await fetch(url + '/traders', { headers })).json() as { items: unknown[] }).items, []);
+    await fetch(url + '/me/directory', { method: 'PATCH', headers, body: JSON.stringify({ visible: true }) });
+    const ok = await fetch(url + '/traders?q=alice&offset=0', { headers });
+    assert.equal(ok.status, 200); assert.equal((await ok.json() as { items: { id: string }[] }).items[0]!.id, 'alice');
     for (const bad of ['offset=-1', 'offset=x', 'q=' + 'a'.repeat(65), 'evil=1']) assert.equal((await fetch(url + '/traders?' + bad, { headers })).status, 422, bad);
     assert.deepEqual(await (await fetch(url + '/me/directory', { method: 'PATCH', headers, body: JSON.stringify({ visible: false }) })).json(), { visible: false, steamProfile: true });
     assert.equal((await fetch(url + '/traders/bob', { headers })).status, 200, 'profiles still answer');

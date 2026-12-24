@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Database } from './db.ts';
@@ -114,18 +114,18 @@ export class TradeCompletion {
   }
   /**
    * S26-I: once the job of sending it changed hands, the offer can be on either page, so the extension looks at both.
-   * Agreed trades whose Steam offer this person's browser has not seen accepted yet, how soon to look again, and the
-   * trades completed in the last day (so the extension can say it even with no SkinTandem page open).
+   * The trades completed in the last day, so the extension can say it even with no SkinTandem page open. And, only when the person
+   * pressed "Check on Steam" (`look`), the agreed trades whose Steam offer their browser has not seen accepted yet. S26-K: extensions
+   * up to 0.5 opened Steam by themselves whenever this list had something. They do not ask with `look`, so they find it empty.
    */
-  async watch(actor: string) {
+  async watch(actor: string, look = true) {
     const code = "'ST-'||left(upper(regexp_replace(t.id,'[^A-Za-z0-9]','','g'))||'00000000',8)";
     const rows = await this.db.query<{ code: string; sent: boolean; either: boolean; seen: boolean; age: number }>(`SELECT ${code} AS code,COALESCE(t.steam_sender_id,t.initiator_id)=$1 AS sent,EXISTS(SELECT 1 FROM trade_events e WHERE e.trade_id=t.id AND e.kind='SENDER_CHANGED') AS either,extract(epoch FROM now()-t.updated_at)::int AS age,
         EXISTS(SELECT 1 FROM steam_offer_observations o WHERE o.trade_id=t.id AND o.observer_id=$1 AND o.state='ACCEPTED') AS seen
       FROM trades t WHERE (t.initiator_id=$1 OR t.recipient_id=$1) AND t.status IN ('AGREED','PENDING_ON_STEAM') AND t.updated_at>now()-interval '15 days' ORDER BY t.updated_at DESC LIMIT 20`, [actor]);
     const completed = await this.db.query<{ id: string; code: string; at: Date | string }>(`SELECT t.id,${code} AS code,max(e.created_at) AS at FROM trades t JOIN trade_events e ON e.trade_id=t.id AND e.kind IN ('STEAM_ACCEPTED_BY_BOTH','EXCHANGE_COMPLETED')
       WHERE (t.initiator_id=$1 OR t.recipient_id=$1) AND e.created_at>now()-interval '1 day' GROUP BY t.id ORDER BY max(e.created_at) DESC LIMIT 20`, [actor]);
-    const youngest = Math.min(...rows.map(r => Number(r.age)));
-    return { items: rows.filter(r => !r.seen).flatMap(r => (r.either ? ['sent', 'received'] : [r.sent ? 'sent' : 'received']).map(side => ({ code: r.code, side }))), completed: completed.map(c => ({ id: c.id, code: c.code, at: new Date(c.at).toISOString() })), nextMinutes: !rows.length ? 15 : youngest < 3600 ? 2 : youngest < 86_400 ? 10 : 30 };
+    return { items: (look ? rows : []).filter(r => !r.seen).flatMap(r => (r.either ? ['sent', 'received'] : [r.sent ? 'sent' : 'received']).map(side => ({ code: r.code, side }))), completed: completed.map(c => ({ id: c.id, code: c.code, at: new Date(c.at).toISOString() })), nextMinutes: 15 };
   }
 }
 
@@ -139,7 +139,7 @@ export class TradeCompletionController {
   @HttpCode(200) @Post('trades/:id/cancel') cancel(@Actor() actor: string, @Param('id') id: string, @Body() body: unknown) { return this.svc.cancel(actor, parse(Id, id), parse(ExpectedVersion, body).expectedVersion); }
   @RateLimit('message') @HttpCode(200) @Post('me/extension-token') token(@Actor() actor: string) { return this.svc.issueToken(actor); }
   // Called by the extension in the background: its own token, no cookies.
-  @Anonymous() @RateLimit('public') @Get('extension/watch') async watch(@Headers('authorization') auth?: string) { return this.svc.watch(await this.svc.ownerOf(auth)); }
+  @Anonymous() @RateLimit('public') @Get('extension/watch') async watch(@Headers('authorization') auth?: string, @Query('look') look?: string) { return this.svc.watch(await this.svc.ownerOf(auth), look === '1'); }
   @Anonymous() @RateLimit('public') @HttpCode(200) @Post('extension/observations') async report(@Headers('authorization') auth: string | undefined, @Body() body: unknown) { return this.svc.observe(await this.svc.ownerOf(auth), parse(SteamObservationsInput, body).items); }
   @Anonymous() @RateLimit('public') @HttpCode(200) @Post('extension/disconnect') disconnect(@Headers('authorization') auth?: string) { return this.svc.revoke(auth); }
 }

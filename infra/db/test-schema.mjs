@@ -51,6 +51,7 @@ before(async () => {
   await db.exec(await readFile(new URL('./migrations/031_push_and_penalty_records.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('./migrations/032_launch_metrics.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('./migrations/033_steam_sender.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('./migrations/034_human_review_and_consent.sql', import.meta.url), 'utf8'));
   const afterUpgrade = await db.query('SELECT id,price_minor,price_known,listed FROM valued_inventory_items ORDER BY id');
   assert.deepEqual(afterUpgrade.rows, beforeUpgrade.rows);
 });
@@ -196,6 +197,7 @@ test('sanctions schema: temporary restrictions only, no self-sanction, second re
   await rejectsSql(() => db.query(`INSERT INTO moderation_actions (id,moderator_id,action,report_id,note) VALUES ('ma-wrong','mod','SANCTION_ISSUED','r-1','no sanction')`), '23514');
   await rejectsSql(() => db.query(`INSERT INTO moderation_actions (id,moderator_id,action,sanction_id,note) VALUES ('ma-bad','mod','INVENTED','s-1','x')`), '23514');
   await rejectsSql(() => db.query(`UPDATE moderation_actions SET note='edited' WHERE id='ma-ap'`), '23514');
+  await rejectsSql(() => db.query(`DELETE FROM moderation_actions WHERE id='ma-ap'`), '23514');
 });
 
 test('trading setup schema: encrypted token shape, verified SteamID format, one account per Steam ID, inventory visibility only with a check time', async () => {

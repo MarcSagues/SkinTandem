@@ -15,7 +15,7 @@ export type SteamOnboardingConfig=
  | {mode:'approved';demo:false;openId:SteamOpenIdConfig};
 export type SteamOnboardingResult=
  | {verification:'SIMULATED';steamId64:string}
- | {verification:'VERIFIED';actor:string;steamId64:string};
+ | {verification:'VERIFIED';actor:string;steamId64:string;remember?:true};
 export type SteamLoginChallenge={state:string;browserBinding:string;redirectUrl:string;expiresAt:string};
 export type SteamLoginCallback={state:string;browserBinding:string;callbackUrl:string};
 export const STEAM_LOGIN_TTL_SECONDS=600;
@@ -54,7 +54,7 @@ export class SteamOnboardingService {
    fail(403,'STEAM_ONBOARDING_MODE_INVALID','Steam onboarding mode is not available');
   return config;
  }
- async begin(source?:string):Promise<SteamLoginChallenge>{
+ async begin(source?:string,remember=false):Promise<SteamLoginChallenge>{
   const config=this.enabled();
   const state=randomBytes(32).toString('base64url');
   const browserBinding=randomBytes(32).toString('base64url');
@@ -69,8 +69,8 @@ export class SteamOnboardingService {
    // together with their spent or expired challenges.
    await q.query(`DELETE FROM steam_login_nonces WHERE accepted_at<$1::timestamptz-interval '1 day'`,[now]);
    await q.query(`DELETE FROM steam_login_challenges c WHERE c.expires_at<$1::timestamptz-interval '1 day' AND NOT EXISTS(SELECT 1 FROM steam_login_nonces n WHERE n.challenge_hash=c.state_hash)`,[now]);
-   await q.query(`INSERT INTO steam_login_challenges(state_hash,browser_hash,realm,callback_base,mode,created_at,expires_at,source)
-     VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,[hash(state),hash(browserBinding),config.openId.realm,config.openId.callbackUrl,config.mode,now,expiresAt,source??null]);
+   await q.query(`INSERT INTO steam_login_challenges(state_hash,browser_hash,realm,callback_base,mode,created_at,expires_at,source,remember)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[hash(state),hash(browserBinding),config.openId.realm,config.openId.callbackUrl,config.mode,now,expiresAt,source??null,remember]);
   });
   // A future controller must put browserBinding into a separate secure
   // HttpOnly SameSite=Lax callback-compatible cookie, never a URL or JS storage.
@@ -107,13 +107,14 @@ export class SteamOnboardingService {
   const acceptedAt=this.clock().toISOString();
   return this.db.transaction<SteamOnboardingResult>(async q=>{
    if(config.mode==='approved')await assertNoFixtureUsers(q);
-   const consumed=await q.query(`UPDATE steam_login_challenges SET consumed_at=$6
+   const consumed=await q.query<{state_hash:string;remember:boolean}>(`UPDATE steam_login_challenges SET consumed_at=$6
      WHERE state_hash=$1 AND browser_hash=$2 AND realm=$3 AND callback_base=$4 AND mode=$5
-     AND consumed_at IS NULL AND expires_at>$6 AND created_at<=$6 RETURNING state_hash`,[...challengeParams,acceptedAt]);
+     AND consumed_at IS NULL AND expires_at>$6 AND created_at<=$6 RETURNING state_hash,remember`,[...challengeParams,acceptedAt]);
    if(consumed.length!==1)fail(401,'STEAM_CHALLENGE_INVALID','Steam login challenge is invalid or expired');
    const accepted=await q.query(`INSERT INTO steam_login_nonces(nonce_hash,challenge_hash,accepted_at)
      VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING nonce_hash`,[nonceHash,stateHash,acceptedAt]);
    if(accepted.length!==1)fail(401,'STEAM_ASSERTION_REPLAY','Steam login assertion has already been accepted');
+   const remember=consumed[0]!.remember?{remember:true as const}:{};
    if(evidence.verification==='SIMULATED'){
     // Test path exercises exactly the state/nonce transaction above, but can
     // never claim verification, provision an account, or issue a session.
@@ -124,13 +125,13 @@ export class SteamOnboardingService {
    // the provider-verified SteamID is stored. Future profile sync is separate.
    const [created]=await q.query<{id:string}>(`INSERT INTO users(id,steam_id,display_name,identity_verified,arrived_from)
       VALUES($1,$2,$3,true,(SELECT source FROM steam_login_challenges WHERE state_hash=$4)) ON CONFLICT(steam_id) DO NOTHING RETURNING id`,[randomUUID(),evidence.steamId64,`Steam user ${evidence.steamId64.slice(-4)}`,stateHash]);
-   if(created)return {verification:'VERIFIED',actor:created.id,steamId64:evidence.steamId64};
+   if(created)return {verification:'VERIFIED',actor:created.id,steamId64:evidence.steamId64,...remember};
    const [existing]=await q.query<{id:string;identity_verified:boolean}>(`SELECT id,identity_verified FROM users
       WHERE steam_id=$1 FOR UPDATE`,[evidence.steamId64]);
    // Never silently upgrade/link an earlier unverified claim or a demo actor.
    if(!existing||!existing.identity_verified||FIXTURE_ACTORS.some(id=>id===existing.id))
     fail(409,'STEAM_ACCOUNT_CONFLICT','Steam account requires manual review');
-   return {verification:'VERIFIED',actor:existing.id,steamId64:evidence.steamId64};
+   return {verification:'VERIFIED',actor:existing.id,steamId64:evidence.steamId64,...remember};
   });
  }
 }

@@ -32,11 +32,11 @@
         var left = (s.pending || []).filter(function (p) { return !d.items.some(function (a) { return a && core.sameItem(a, p); }); });
         chrome.storage.local.set({ pending: left });
       });
-    } else if (['LINK_STATUS', 'LINK_CONNECT', 'LINK_ON', 'LINK_OFF', 'LINK_SIGN_OUT'].indexOf(d.type) >= 0) {
+    } else if (['LINK_STATUS', 'LINK_CONNECT', 'LINK_ON', 'LINK_OFF', 'LINK_SIGN_OUT', 'CHECK_NOW'].indexOf(d.type) >= 0) {
       // S16-D: the signed-in site connects the background check (background.js), or the user turns it off.
       chrome.runtime.sendMessage({ type: d.type, token: d.token, account: d.account }, function (r) {
         if (chrome.runtime.lastError || !r) return;
-        window.postMessage({ source: 'skintandem-ext', type: 'LINK', on: r.on, account: r.account, lastCheck: r.lastCheck }, location.origin);
+        window.postMessage({ source: 'skintandem-ext', type: 'LINK', on: r.on, account: r.account, lastCheck: r.lastCheck, canCheck: r.canCheck === true }, location.origin);
       });
     }
   });

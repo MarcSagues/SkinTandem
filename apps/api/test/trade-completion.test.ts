@@ -118,7 +118,8 @@ test('the extension token: only a hash is stored, it only watches and reports, a
     assert.ok(!row!.token_hash.includes(token));
     assert.equal(await s.done.ownerOf('Bearer ' + token), 'alice');
     for (const bad of [undefined, '', 'Bearer x', token, 'Bearer ' + 'A'.repeat(43)]) await assert.rejects(s.done.ownerOf(bad));
-    assert.deepEqual(await s.done.watch('alice'), { items: [{ code: s.code, side: 'sent' }], completed: [], nextMinutes: 2 });
+    assert.deepEqual(await s.done.watch('alice'), { items: [{ code: s.code, side: 'sent' }], completed: [], nextMinutes: 15 });
+    assert.deepEqual((await s.done.watch('alice', false)).items, [], 'without a press there is nothing to look for on Steam');
     assert.deepEqual((await s.done.watch('bob')).items, [{ code: s.code, side: 'received' }]);
     assert.deepEqual((await s.done.watch('charlie')).items, []);
     await s.market.observeSteam('alice', [{ code: s.code, offerId: '5550001', state: 'ACCEPTED', seenAt: now() }]);

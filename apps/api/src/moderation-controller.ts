@@ -7,7 +7,7 @@ import { SERVICE } from './controller.ts';
 import { fail } from './errors.ts';
 import { Actor } from './auth.ts';
 import { RateLimit } from './rate-limit.ts';
-import { Id, ReportInput, DisputeInput, ResolveReportInput, ResolveDisputeInput, SanctionInput, NoteInput, ResolveAppealInput } from '../../../packages/contracts/src/index.ts';
+import { Id, ReportInput, DisputeInput, ResolveReportInput, ResolveDisputeInput, SanctionInput, NoteInput, ResolveAppealInput, ResolveAgreementCaseInput } from '../../../packages/contracts/src/index.ts';
 
 export const MODERATION_SERVICE = 'MODERATION_SERVICE';
 const parse = <T>(schema: z.ZodType<T>, input: unknown): T => {
@@ -60,6 +60,21 @@ export class ModerationController {
 
   @Post('admin/appeals/:id/resolve')
   async resolveAppeal(@Actor() actor: string, @Param('id') id: string, @Body() body: unknown) { return this.mod.resolveAppeal(await this.svc.actor(actor), parse(Id, id), parse(ResolveAppealInput, body)); }
+
+  @Get('admin/agreement-cases')
+  async agreementCases(@Actor() actor: string) { return this.mod.agreementCases(await this.svc.actor(actor)); }
+
+  @Get('admin/agreement-cases/:id')
+  async agreementCase(@Actor() actor: string, @Param('id') id: string) { return this.mod.agreementCase(await this.svc.actor(actor), parse(Id, id)); }
+
+  @Post('admin/agreement-cases/:id/resolve')
+  async resolveAgreementCase(@Actor() actor: string, @Param('id') id: string, @Body() body: unknown) { return this.mod.resolveAgreementCase(await this.svc.actor(actor), parse(Id, id), parse(ResolveAgreementCaseInput, body)); }
+
+  @Get('me/agreement-cases')
+  async myAgreementCases(@Actor() actor: string) { return this.mod.myAgreementCases(await this.svc.actor(actor)); }
+
+  @RateLimit('report') @Post('me/agreement-cases/:id/statement')
+  async explain(@Actor() actor: string, @Param('id') id: string, @Body() body: unknown) { return this.mod.explainAgreementCase(await this.svc.actor(actor), parse(Id, id), parse(NoteInput, body).note); }
 
   @Get('me/sanctions')
   async mySanctions(@Actor() actor: string) { return this.mod.mySanctions(await this.svc.actor(actor)); }

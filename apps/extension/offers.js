@@ -1,6 +1,6 @@
 // SkinTandem Helper · phase 3 (S16-B). Runs on YOUR Steam trade offers pages (received and sent). It notes the state
 // Steam shows for offers that belong to a SkinTandem trade (code in the message, or an offer you sent with the helper)
-// and keeps it in this browser until the background check, or your next visit to SkinTandem, records it as "seen by your browser, not
+// and keeps it in this browser until the extension, or your next visit to SkinTandem, records it as "seen by your browser, not
 // verified". It reads nothing else, clicks nothing and sends nothing itself.
 (function () {
   'use strict';

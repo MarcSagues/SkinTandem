@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Database, SQL, Row } from './db.ts';
 import { fail } from './errors.ts';
-import type { ReportDto, DisputeDto, ResolveReportDto, ResolveDisputeDto, SanctionDto, ResolveAppealDto } from '../../../packages/contracts/src/index.ts';
+import type { ReportDto, DisputeDto, ResolveReportDto, ResolveDisputeDto, SanctionDto, ResolveAppealDto, ResolveAgreementCaseDto } from '../../../packages/contracts/src/index.ts';
 import { activeRestriction } from './restrictions.ts';
 
 // Reports and disputes are user claims for human review. Nothing here changes a trade's status,
@@ -12,12 +12,16 @@ const uuid = () => randomUUID();
 const iso = (v: unknown) => (v ? new Date(String(v)).toISOString() : null);
 /** States after both players accepted the same revision: only then is there an exchange to dispute. */
 export const DISPUTABLE_STATUSES = ['AGREED', 'PENDING_ON_STEAM', 'TRADE_PROTECTION', 'FINAL', 'REVERSED', 'MISMATCH', 'CLOSED_UNVERIFIED'] as const;
+/** S26-K (ADR-019): what each confirmed broken agreement of the last 90 days costs. Days without trading; 0 is a warning. */
+export const PENALTY_DAYS = [0, 2, 7, 30] as const;
+/** Time the trader has to explain before a moderator can confirm the case. Dismissing it never waits. */
+export const EXPLAIN_HOURS = 24;
 const clip = (text: string, max = 1000) => (text.length <= max ? text : text.slice(0, max - 1) + '…');
 
 type TradeRow = Row & { id: string; initiator_id: string; recipient_id: string; status: string };
 
 export class ModerationService {
-  constructor(readonly db: Database) {}
+  constructor(readonly db: Database, private readonly identityHash?: (steamId: string) => string) {}
 
   async isModerator(actor: string, q: SQL = this.db) {
     return (await q.query("SELECT 1 FROM staff_roles WHERE user_id=$1 AND role='moderator'", [actor])).length > 0;
@@ -109,7 +113,9 @@ export class ModerationService {
               t.status AS trade_status,t.steam_verification,t.initiator_id,t.recipient_id,iu.display_name AS initiator_name,ru.display_name AS recipient_name
          FROM disputes d JOIN users ou ON ou.id=d.opened_by JOIN trades t ON t.id=d.trade_id JOIN users iu ON iu.id=t.initiator_id JOIN users ru ON ru.id=t.recipient_id
         WHERE d.status='OPEN' ORDER BY d.created_at,d.id LIMIT 100`);
+    const [cases] = await this.db.query<{ n: number }>("SELECT count(*)::int AS n FROM agreement_cases WHERE status='OPEN'");
     return {
+      agreementCases: cases?.n ?? 0,
       reports: reports.map(r => ({ ...r, created_at: iso(r.created_at), canResolve: r.reporter_id !== actor && r.subject_user_id !== actor })),
       disputes: disputes.map(d => ({ ...d, created_at: iso(d.created_at), canResolve: d.initiator_id !== actor && d.recipient_id !== actor })),
     };
@@ -172,9 +178,101 @@ export class ModerationService {
   }
 
   // ---- Sanctions and appeals (0.6, ADR-006) ----
-  // The moderator picks the sanction. The only automatic ones are for broken agreements (ADR-017, service.ts penalize): they have
-  // no issuer and are appealed and lifted here like the rest. Sanctions are private
+  // The moderator picks the sanction. For a broken agreement (ADR-019) the ladder sets it, after a moderator confirms the case:
+  // no sanction exists without a person who issued it. Sanctions are private
   // moderation records: never shown on public profiles and never turned into reputation.
+
+  // ---- Broken agreements (ADR-019) ----
+
+  /** Confirmed breaches that still count: this account's, plus those of a deleted account with the same Steam identity. */
+  private async confirmedBreaches(q: SQL, userId: string) {
+    const [n] = await q.query<{ n: number }>("SELECT count(*)::int AS n FROM sanctions WHERE user_id=$1 AND trade_id IS NOT NULL AND issued_by IS NOT NULL AND revoked_at IS NULL AND created_at>now()-interval '90 days'", [userId]);
+    const [who] = await q.query<{ steam_id: string | null }>('SELECT steam_id FROM users WHERE id=$1', [userId]);
+    const [before] = who?.steam_id && this.identityHash ? await q.query<{ n: number }>("SELECT count(*)::int AS n FROM penalty_records WHERE identity_hash=$1 AND created_at>now()-interval '90 days'", [this.identityHash(who.steam_id)]) : [];
+    return (n?.n ?? 0) + (before?.n ?? 0);
+  }
+  private nextPenaltyDays = (breaches: number) => PENALTY_DAYS[Math.min(breaches, PENALTY_DAYS.length - 1)]!;
+
+  /** The trader's own cases: what is being looked at, what they said and how it ended. */
+  async myAgreementCases(actor: string) {
+    const rows = await this.db.query('SELECT id,trade_id,reason,status,statement,created_at,resolved_at,resolution_note FROM agreement_cases WHERE user_id=$1 ORDER BY created_at DESC,id LIMIT 50', [actor]);
+    return rows.map(r => ({ ...r, created_at: iso(r.created_at), resolved_at: iso(r.resolved_at) }));
+  }
+  /** What happened, in the trader's words. It can be corrected while the case is open. */
+  async explainAgreementCase(actor: string, id: string, statement: string) {
+    return this.db.transaction(async q => {
+      const [c] = await q.query<{ status: string }>('SELECT status FROM agreement_cases WHERE id=$1 AND user_id=$2 FOR UPDATE', [id, actor]);
+      if (!c) fail(404, 'NOT_FOUND', 'Case not found');
+      if (c.status !== 'OPEN') fail(409, 'ALREADY_RESOLVED', 'This case was already closed');
+      await q.query('UPDATE agreement_cases SET statement=$2,statement_at=now() WHERE id=$1', [id, statement]);
+      return { id, status: 'OPEN', statement };
+    });
+  }
+
+  async agreementCases(actor: string) {
+    await this.requireModerator(this.db, actor);
+    const rows = await this.db.query<Row & { user_id: string; initiator_id: string; recipient_id: string }>(
+      `SELECT c.id,c.trade_id,c.reason,c.statement,c.created_at,c.user_id,u.display_name AS user_name,t.initiator_id,t.recipient_id,o.display_name AS other_name,
+              (c.statement IS NOT NULL OR c.created_at<=now()-make_interval(hours=>$1::int)) AS explained,c.created_at+make_interval(hours=>$1::int) AS explain_until
+         FROM agreement_cases c JOIN users u ON u.id=c.user_id JOIN trades t ON t.id=c.trade_id
+         JOIN users o ON o.id=CASE WHEN t.initiator_id=c.user_id THEN t.recipient_id ELSE t.initiator_id END
+        WHERE c.status='OPEN' ORDER BY c.created_at,c.id LIMIT 100`, [EXPLAIN_HOURS]);
+    const out = [];
+    for (const { initiator_id, recipient_id, ...r } of rows) {
+      const breaches = await this.confirmedBreaches(this.db, r.user_id);
+      out.push({ ...r, created_at: iso(r.created_at), explain_until: iso(r.explain_until), confirmed_breaches: breaches, penalty_days: this.nextPenaltyDays(breaches), canResolve: initiator_id !== actor && recipient_id !== actor });
+    }
+    return out;
+  }
+
+  /** The facts of one case: what was agreed, each step, what the browsers saw on Steam, and the chat. Never for someone in the trade. */
+  async agreementCase(actor: string, id: string) {
+    await this.requireModerator(this.db, actor);
+    const [c] = await this.db.query<Row & { trade_id: string; user_id: string }>('SELECT id,trade_id,user_id,reason,statement,statement_at,status,created_at,resolved_at,resolution_note FROM agreement_cases WHERE id=$1', [id]);
+    if (!c) fail(404, 'NOT_FOUND', 'Case not found');
+    const [t] = await this.db.query<TradeRow>('SELECT t.id,t.initiator_id,t.recipient_id,iu.display_name AS initiator_name,ru.display_name AS recipient_name,t.status,COALESCE(t.steam_sender_id,t.initiator_id) AS sender_id,t.steam_offer_id,COALESCE(t.accepted_revision,t.current_revision) AS revision FROM trades t JOIN users iu ON iu.id=t.initiator_id JOIN users ru ON ru.id=t.recipient_id WHERE t.id=$1', [c.trade_id]);
+    if ([t!.initiator_id, t!.recipient_id].includes(actor)) fail(403, 'CONFLICT_OF_INTEREST', 'Another moderator must review a case that involves you');
+    const [items, events, sightings, messages] = await Promise.all([
+      this.db.query('SELECT asset_id,snapshot_owner_id,snapshot_title,snapshot_price_minor FROM revision_assets WHERE trade_id=$1 AND revision=$2 ORDER BY side,asset_id', [c.trade_id, t!.revision]),
+      this.db.query('SELECT id,actor_id,kind,created_at FROM trade_events WHERE trade_id=$1 ORDER BY created_at,id LIMIT 200', [c.trade_id]),
+      this.db.query('SELECT observer_id,steam_offer_id,state,seen_at FROM steam_offer_observations WHERE trade_id=$1 ORDER BY seen_at LIMIT 50', [c.trade_id]),
+      this.db.query('SELECT id,sender_id,body,moderation_status,created_at FROM messages WHERE trade_id=$1 ORDER BY created_at,id LIMIT 200', [c.trade_id]),
+    ]);
+    return { case: c, trade: t, items, events, sightings, messages };
+  }
+
+  /**
+   * CONFIRMED: the ladder says what it costs and the note tells the trader why. DISMISSED: nothing happens to anybody.
+   * Confirming waits until the trader explained or had a day to do it.
+   */
+  async resolveAgreementCase(actor: string, id: string, dto: ResolveAgreementCaseDto) {
+    return this.db.transaction(async q => {
+      await this.requireModerator(q, actor);
+      const [c] = await q.query<{ user_id: string; trade_id: string; status: string; explained: boolean }>('SELECT user_id,trade_id,status,(statement IS NOT NULL OR created_at<=now()-make_interval(hours=>$2::int)) AS explained FROM agreement_cases WHERE id=$1 FOR UPDATE', [id, EXPLAIN_HOURS]);
+      if (!c) fail(404, 'NOT_FOUND', 'Case not found');
+      const [t] = await q.query<TradeRow>('SELECT id,initiator_id,recipient_id,status FROM trades WHERE id=$1', [c.trade_id]);
+      if ([t!.initiator_id, t!.recipient_id].includes(actor)) fail(403, 'CONFLICT_OF_INTEREST', 'Another moderator must review a case that involves you');
+      if (c.status !== 'OPEN') fail(409, 'ALREADY_RESOLVED', 'This case was already closed');
+      if (dto.decision === 'DISMISSED') {
+        await q.query("UPDATE agreement_cases SET status='DISMISSED',resolved_at=now(),resolved_by=$2,resolution_note=$3 WHERE id=$1", [id, actor, dto.note]);
+        await q.query("INSERT INTO moderation_actions(id,moderator_id,action,agreement_case_id,note) VALUES($1,$2,'AGREEMENT_CASE_DISMISSED',$3,$4)", [uuid(), actor, id, dto.note]);
+        await this.notify(q, c.user_id, 'AGREEMENT_CASE_CLOSED', 'A moderator reviewed your trade and closed the case. Nothing changes in your account.', null);
+        return { id, status: dto.decision, sanctionId: null, days: null };
+      }
+      if (!c.explained) fail(409, 'EXPLANATION_PENDING', `The trader has ${EXPLAIN_HOURS} hours to explain what happened. You can already dismiss the case.`);
+      // One row lock per trader: two cases decided at once cannot both be "the first".
+      await q.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [c.user_id]);
+      const days = this.nextPenaltyDays(await this.confirmedBreaches(q, c.user_id)), sanction = uuid();
+      const [row] = await q.query<{ ends_at: string | null }>(
+        'INSERT INTO sanctions(id,user_id,kind,trade_id,note,issued_by,ends_at) VALUES($1,$2,$3,$4,$5,$6,CASE WHEN $7::int=0 THEN NULL ELSE now()+make_interval(days=>$7::int) END) RETURNING ends_at',
+        [sanction, c.user_id, days ? 'RESTRICTED' : 'WARNING', c.trade_id, dto.note, actor, days]);
+      await q.query("UPDATE agreement_cases SET status='CONFIRMED',resolved_at=now(),resolved_by=$2,resolution_note=$3,sanction_id=$4 WHERE id=$1", [id, actor, dto.note, sanction]);
+      await q.query("INSERT INTO moderation_actions(id,moderator_id,action,agreement_case_id,sanction_id,note) VALUES($1,$2,'AGREEMENT_CASE_CONFIRMED',$3,$4,$5)", [uuid(), actor, id, sanction, dto.note]);
+      await this.notify(q, c.user_id, 'SANCTION_ISSUED', days ? `Your account cannot trade until ${new Date(String(row!.ends_at)).toUTCString()}: ${dto.note} You can still decline or withdraw offers, and appeal.`
+        : `A moderator issued you a warning: ${dto.note} You can appeal from your account notice.`, null, null, sanction);
+      return { id, status: dto.decision, sanctionId: sanction, days };
+    });
+  }
 
   async issueSanction(actor: string, dto: SanctionDto) {
     return this.db.transaction(async q => {

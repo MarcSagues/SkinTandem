@@ -245,8 +245,9 @@ export class MarketplaceService {
   if(listed.length){
    await q.query(`INSERT INTO listings(id,owner_id,asset_id,wanted_kind,wanted_category,wanted_title,wanted_min_minor,wanted_max_minor,status,ask_margin_pct,max_discount_pct)
      SELECT x.id,$1,x.asset_id,$4,$5,$6,$7::int,$8::int,'active',$9::numeric,$10::numeric FROM unnest($2::text[],$3::text[]) AS x(id,asset_id)
-     ON CONFLICT(asset_id) DO UPDATE SET wanted_kind=EXCLUDED.wanted_kind,wanted_category=EXCLUDED.wanted_category,wanted_title=EXCLUDED.wanted_title,wanted_min_minor=EXCLUDED.wanted_min_minor,wanted_max_minor=EXCLUDED.wanted_max_minor,status='active',ask_margin_pct=EXCLUDED.ask_margin_pct,max_discount_pct=EXCLUDED.max_discount_pct`,
-    [actor,listed.map(()=>uuid()),listed,w.kind,w.kind==='category'?w.category:null,w.kind==='item'?w.title:null,w.kind==='range'?w.minMinor:null,w.kind==='range'?w.maxMinor:null,dto.marginPct??8,dto.maxDiscountPct??null]);
+     ON CONFLICT(asset_id) DO UPDATE SET wanted_kind=CASE WHEN $11::boolean AND listings.status='active' THEN listings.wanted_kind ELSE EXCLUDED.wanted_kind END,wanted_category=CASE WHEN $11::boolean AND listings.status='active' THEN listings.wanted_category ELSE EXCLUDED.wanted_category END,wanted_title=CASE WHEN $11::boolean AND listings.status='active' THEN listings.wanted_title ELSE EXCLUDED.wanted_title END,wanted_min_minor=CASE WHEN $11::boolean AND listings.status='active' THEN listings.wanted_min_minor ELSE EXCLUDED.wanted_min_minor END,wanted_max_minor=CASE WHEN $11::boolean AND listings.status='active' THEN listings.wanted_max_minor ELSE EXCLUDED.wanted_max_minor END,
+     status='active',ask_margin_pct=EXCLUDED.ask_margin_pct,max_discount_pct=CASE WHEN $12::boolean AND listings.status='active' THEN listings.max_discount_pct ELSE EXCLUDED.max_discount_pct END`,
+    [actor,listed.map(()=>uuid()),listed,w.kind,w.kind==='category'?w.category:null,w.kind==='item'?w.title:null,w.kind==='range'?w.minMinor:null,w.kind==='range'?w.maxMinor:null,dto.marginPct??8,dto.maxDiscountPct??null,dto.keep?.includes('wants')??false,dto.keep?.includes('discount')??false]);
    await q.query('UPDATE inventory_items SET listed=true WHERE id=ANY($1::text[]) AND owner_id=$2',[listed,actor]);
   }
   return {listed,skipped};

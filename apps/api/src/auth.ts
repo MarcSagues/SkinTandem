@@ -95,10 +95,10 @@ export class AuthController {
  @Anonymous()
  @RateLimit('login')
  @Get('steam/start')
- async steamStart(@Res()res:Response){
+ async steamStart(@Req()req:Request,@Res()res:Response){
   res.setHeader('Cache-Control','no-store');
   if(this.settings.mode!=='steam')fail(503,'STEAM_LOGIN_DISABLED','Steam sign-in is not enabled in the local demo');
-  const challenge=await this.settings.flow.begin();
+  const challenge=await this.settings.flow.begin(typeof req.query.src==='string'&&/^[a-z0-9_.-]{1,40}$/.test(req.query.src)?req.query.src:undefined);
   res.cookie(STEAM_BINDING_COOKIE,challenge.browserBinding,{...bindingCookieOptions,maxAge:STEAM_LOGIN_TTL_SECONDS*1000});
   res.redirect(303,challenge.redirectUrl);
  }

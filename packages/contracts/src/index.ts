@@ -50,8 +50,10 @@ export type ListingDto=z.input<typeof ListingInput>;
 /** S10-J: one page of the Market. Filters and sort apply to every active listing, not to a capped slice. */
 export const MarketSort=z.enum(['value-low','value-high','float','name','newest','best-deal']);
 export const Wear=z.enum(['FN','MW','FT','WW','BS']);
+// S26-B (Marc, like CSFloat): fewer tabs on the Market bar, some with several categories inside.
+export const CATEGORY_GROUPS={rifles:['rifle','sniper'],heavy:['shotgun','machinegun'],more:['graffiti','equipment','tool','other']} as const satisfies Record<string,readonly z.infer<typeof Category>[]>;
 export const MarketQuery=z.object({
- category:Category.optional(),
+ category:z.union([Category,z.enum(['rifles','heavy','more'])]).optional(),
  q:z.string().max(100).optional(),
  wear:z.string().max(20).optional().transform(v=>v?v.split(',').filter(Boolean):[]).pipe(z.array(Wear).max(5)),
  acceptsOwn:z.enum(['true','false']).optional().transform(v=>v==='true'),

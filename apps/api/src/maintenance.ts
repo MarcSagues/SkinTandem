@@ -2,7 +2,7 @@ import type { Database } from './db.ts';
 import type { LogFn } from './observability.ts';
 
 // S23-E: retention. Data that no longer serves the user is deleted, not kept for ever.
-export const RETENTION = { sessionDays: 7, readNotificationDays: 90, notificationDays: 365, penaltyDays: 90 } as const;
+export const RETENTION = { sessionDays: 7, readNotificationDays: 90, notificationDays: 365, penaltyDays: 90, activityDays: 60 } as const;
 
 /** One pass. Safe to run at any time and from several processes (plain deletes by age). */
 export async function runMaintenance(db: Database) {
@@ -12,6 +12,7 @@ export async function runMaintenance(db: Database) {
     extensionTokens: await count("DELETE FROM extension_tokens WHERE expires_at<now()-make_interval(days=>$1::int)", RETENTION.sessionDays),
     readNotifications: await count("DELETE FROM notifications WHERE read_at IS NOT NULL AND created_at<now()-make_interval(days=>$1::int)", RETENTION.readNotificationDays),
     oldNotifications: await count("DELETE FROM notifications WHERE created_at<now()-make_interval(days=>$1::int)", RETENTION.notificationDays),
+    userDays: await count("DELETE FROM user_days WHERE day<current_date-$1::int", RETENTION.activityDays),
     penaltyRecords: await count("DELETE FROM penalty_records WHERE created_at<now()-make_interval(days=>$1::int)", RETENTION.penaltyDays),
   };
 }

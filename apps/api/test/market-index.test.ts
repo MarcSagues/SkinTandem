@@ -37,6 +37,11 @@ test('a failed background read keeps serving what there was', async () => {
   assert.equal(index.size, 1);
 });
 
+test('a tab can join several categories; counts stay per category', () => {
+  const f = findListings([row(1), row(2, 'a', { category: 'sniper', title: 'AWP | Asiimov' }), row(3, 'a', { category: 'knife' })], { ...none, category: 'rifles' }, true);
+  assert.deepEqual([f.ids.length, f.counts, f.skins.length], [2, { rifle: 1, sniper: 1, knife: 1 }, 2]);
+});
+
 test('orders: unknown prices always last, unknown float and margin last, ties always the same', () => {
   const rows = [row(1, 'a', { price_known: false, price_minor: 0 }), row(2, 'a', { price_minor: 50, margin: null }), row(3, 'a', { price_minor: 50, float: null, margin: -3 }), row(4, 'a', { price_minor: 90 })], ids = (s: keyof typeof ORDER) => [...rows].sort(ORDER[s]).map(r => r.id).join();
   assert.equal(ids('value-low'), 'i2,i3,i4,i1'); assert.equal(ids('value-high'), 'i4,i2,i3,i1'); assert.equal(ids('best-deal'), 'i3,i4,i2,i1'); assert.equal(ids('float'), 'i4,i2,i1,i3'); assert.equal(ids('newest'), 'i4,i3,i2,i1');

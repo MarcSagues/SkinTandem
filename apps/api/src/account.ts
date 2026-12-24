@@ -23,7 +23,7 @@ export class AccountService {
 
   async export(actor: string) {
     const q = <T extends Record<string, unknown>>(sql: string) => this.db.query<T>(sql, [actor]);
-    const [account] = await q('SELECT id,steam_id,display_name,avatar_hash,created_at FROM users WHERE id=$1');
+    const [account] = await q('SELECT id,steam_id,display_name,avatar_hash,created_at,arrived_from FROM users WHERE id=$1');
     return {
       exportedAt: new Date().toISOString(), account: account ?? null,
       // Never the Trade URL token: the user already has it on Steam, and an export is a file that travels.
@@ -69,6 +69,7 @@ export class AccountService {
         'DELETE FROM notifications WHERE user_id=$1',
         'DELETE FROM steam_offer_observations WHERE observer_id=$1',
         'DELETE FROM extension_tokens WHERE user_id=$1',
+        'DELETE FROM user_days WHERE user_id=$1',
         'DELETE FROM push_subscriptions WHERE user_id=$1',
         'DELETE FROM user_settings WHERE user_id=$1',
         'DELETE FROM steam_inventory_sync WHERE user_id=$1',
@@ -81,7 +82,7 @@ export class AccountService {
       ]) await q.query(sql, [actor]);
       // Messages already reported stay readable for moderation; the rest lose their text.
       await q.query("UPDATE messages m SET body=$2 WHERE m.sender_id=$1 AND NOT EXISTS(SELECT 1 FROM reports r WHERE r.target_kind='MESSAGE' AND r.target_id=m.id AND r.status='OPEN')", [actor, DELETED_MESSAGE]);
-      await q.query('UPDATE users SET steam_id=NULL,identity_verified=false,display_name=$2,avatar_hash=NULL,deleted_at=now() WHERE id=$1', [actor, DELETED_NAME]);
+      await q.query('UPDATE users SET steam_id=NULL,identity_verified=false,display_name=$2,avatar_hash=NULL,arrived_from=NULL,deleted_at=now() WHERE id=$1', [actor, DELETED_NAME]);
       return { deleted: true as const };
     });
   }

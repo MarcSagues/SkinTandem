@@ -33,5 +33,7 @@
 .strip-arrow{z-index:2;box-shadow:0 4px 12px rgba(0,0,0,.4)}
 .strip-arrow:disabled{display:none}
 .strip-arrow.left{left:4px}.strip-arrow.right{right:4px}
+/* S26-B: every tab in sight on a computer; below that the bar scrolls and fades at the edge. */
+@media(min-width:1000px){.cat-tab{flex:1 1 auto;min-width:0;padding-inline:clamp(2px,.45vw,16px);gap:clamp(2px,.3vw,6px);font-size:clamp(12.5px,.42vw + 7.6px,14.5px)}.cat-caret{width:12px;height:12px;flex:none}}
 @media(max-width:700px){.skin-card{flex-basis:150px;height:170px}.skin-card img{height:96px}.cat-tab{padding:9px 12px;font-size:13px}.strip-arrow{display:none}}
 .skin-weapon{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}

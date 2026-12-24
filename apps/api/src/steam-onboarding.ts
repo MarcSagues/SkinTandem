@@ -54,7 +54,7 @@ export class SteamOnboardingService {
    fail(403,'STEAM_ONBOARDING_MODE_INVALID','Steam onboarding mode is not available');
   return config;
  }
- async begin():Promise<SteamLoginChallenge>{
+ async begin(source?:string):Promise<SteamLoginChallenge>{
   const config=this.enabled();
   const state=randomBytes(32).toString('base64url');
   const browserBinding=randomBytes(32).toString('base64url');
@@ -69,8 +69,8 @@ export class SteamOnboardingService {
    // together with their spent or expired challenges.
    await q.query(`DELETE FROM steam_login_nonces WHERE accepted_at<$1::timestamptz-interval '1 day'`,[now]);
    await q.query(`DELETE FROM steam_login_challenges c WHERE c.expires_at<$1::timestamptz-interval '1 day' AND NOT EXISTS(SELECT 1 FROM steam_login_nonces n WHERE n.challenge_hash=c.state_hash)`,[now]);
-   await q.query(`INSERT INTO steam_login_challenges(state_hash,browser_hash,realm,callback_base,mode,created_at,expires_at)
-     VALUES($1,$2,$3,$4,$5,$6,$7)`,[hash(state),hash(browserBinding),config.openId.realm,config.openId.callbackUrl,config.mode,now,expiresAt]);
+   await q.query(`INSERT INTO steam_login_challenges(state_hash,browser_hash,realm,callback_base,mode,created_at,expires_at,source)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,[hash(state),hash(browserBinding),config.openId.realm,config.openId.callbackUrl,config.mode,now,expiresAt,source??null]);
   });
   // A future controller must put browserBinding into a separate secure
   // HttpOnly SameSite=Lax callback-compatible cookie, never a URL or JS storage.
@@ -122,8 +122,8 @@ export class SteamOnboardingService {
    // The approved+verified branch is intentionally not exposed by the app.
    // No display name is supplied by the browser or treated as proof; only
    // the provider-verified SteamID is stored. Future profile sync is separate.
-   const [created]=await q.query<{id:string}>(`INSERT INTO users(id,steam_id,display_name,identity_verified)
-      VALUES($1,$2,$3,true) ON CONFLICT(steam_id) DO NOTHING RETURNING id`,[randomUUID(),evidence.steamId64,`Steam user ${evidence.steamId64.slice(-4)}`]);
+   const [created]=await q.query<{id:string}>(`INSERT INTO users(id,steam_id,display_name,identity_verified,arrived_from)
+      VALUES($1,$2,$3,true,(SELECT source FROM steam_login_challenges WHERE state_hash=$4)) ON CONFLICT(steam_id) DO NOTHING RETURNING id`,[randomUUID(),evidence.steamId64,`Steam user ${evidence.steamId64.slice(-4)}`,stateHash]);
    if(created)return {verification:'VERIFIED',actor:created.id,steamId64:evidence.steamId64};
    const [existing]=await q.query<{id:string;identity_verified:boolean}>(`SELECT id,identity_verified FROM users
       WHERE steam_id=$1 FOR UPDATE`,[evidence.steamId64]);

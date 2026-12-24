@@ -4,7 +4,7 @@ import {tr} from '../i18n';
 import {money,moneyRound,currencySymbol,toEuroCents} from '../currency';
 import Avatar from './Avatar';
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
-import {ITEM_CATEGORIES,anyCategory,railCategories,isSkinCategory,topBarCategories} from '../categories';
+import {ITEM_CATEGORIES,anyCategory,railCategories,isSkinCategory,topBarCategories,inGroup,tabWeapons} from '../categories';
 import {askingPrice,minimumOffer} from '../listing-terms';
 import {cardFacts} from '../card-facts';
 import {stickerLabel,estimateTooltip,formatItemFloat,metadataTooltip,safeInspectLink,type ItemDetails,type Api} from '../api-types';
@@ -306,7 +306,7 @@ export default function Market({onSignIn,api,reloadKey=0,onMakeOffer,onProfile,o
   <CategoryBar categories={topBarCategories()} active={category} openId={panelOpen?openCat:null} onPick={id=>{
    if(panelOpen&&openCat===id){setPanelOpen(false);return}
    setOpenCat(id);setPanelWeapon(category===id?weapon:null);setPanelPage(null);setPanelOpen(true)}}/>
-  {panelOpen&&openCat&&<CategoryPanel name={categories.find(c=>c.id===openCat)?.name??''} weapons={isSkinCategory(openCat)?panelPage?.weapons?.[openCat]:undefined} weapon={panelWeapon}
+  {panelOpen&&openCat&&<CategoryPanel name={topBarCategories().find(c=>c.id===openCat)?.name??''} weapons={inGroup(openCat).some(isSkinCategory)?tabWeapons(openCat,panelPage?.weapons):undefined} weapon={panelWeapon}
    onWeapon={w=>{setPanelWeapon(w);applyCat(openCat,w)}} skins={panelPage?.skins??[]} skin={category===openCat?skin:null} loading={!panelPage}
    onSkin={v=>{applyCat(openCat,panelWeapon,v);setPanelOpen(false)}}/>}
   </div>

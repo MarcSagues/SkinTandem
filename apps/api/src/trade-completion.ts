@@ -12,7 +12,7 @@ import type { LogFn } from './observability.ts';
 export const TRADE_COMPLETION = 'TRADE_COMPLETION';
 type Holdings = { verifyHolding(owner: string, assetIds: readonly string[]): Promise<{ verified: boolean; missing: string[] }> };
 type Sighting = { code: string; offerId: string; state: string; seenAt: string };
-const TOKEN_DAYS = 180, MAX_TOKENS = 5, RECHECK_MS = 8 * 60_000, GIVE_UP_HOURS = 48;
+const TOKEN_DAYS = 180, MAX_TOKENS = 5, RECHECK_MS = 8 * 60_000, GIVE_UP_HOURS = 48, PER_PASS = 20;
 const hash = (token: string) => createHash('sha256').update('skintandem-extension-v1\n' + token).digest('hex');
 
 /**
@@ -25,7 +25,7 @@ const hash = (token: string) => createHash('sha256').update('skintandem-extensio
 export class TradeCompletion {
   private readonly checked = new Map<string, number>();
   private readonly read = new Map<string, number>();
-  constructor(private readonly db: Database, private readonly market: MarketplaceService, private readonly holdings: Holdings, private readonly now: () => number = Date.now, private readonly autoList?: { run(): Promise<number> }) {}
+  constructor(private readonly db: Database, private readonly market: MarketplaceService, private readonly holdings: Holdings, private readonly now: () => number = Date.now, private readonly autoList?: { run(): Promise<number> }, private readonly pauseMs = 0) {}
 
   async received(actor: string, id: string) {
     const trade = await this.market.confirmReceived(actor, id);
@@ -65,11 +65,15 @@ export class TradeCompletion {
       FROM steam_inventory_sync s JOIN users u ON u.id=s.user_id WHERE u.deleted_at IS NULL AND s.last_success_at>now()-interval '30 days' AND EXISTS(SELECT 1 FROM app_sessions a WHERE a.actor_id=u.id)
         AND (s.last_result='REFRESH_REQUIRED' OR (s.last_success_at<now()-interval '18 hours' AND EXISTS(SELECT 1 FROM listings l WHERE l.owner_id=u.id AND l.status='active'))
           OR (s.last_success_at<now()-interval '6 hours' AND EXISTS(SELECT 1 FROM user_settings p WHERE p.user_id=u.id AND p.auto_list_since IS NOT NULL)))
-      ORDER BY (s.last_result='REFRESH_REQUIRED') DESC,s.last_attempt_at LIMIT 20`);
-    let read = 0;
-    for (const { owner, id } of stale.filter(x => x.id && this.now() - (this.read.get(x.owner) ?? 0) >= RECHECK_MS).slice(0, 5)) {
+      ORDER BY (s.last_result='REFRESH_REQUIRED') DESC,s.last_attempt_at LIMIT ${PER_PASS * 3}`);
+    // S26-E: up to 20 a pass (some 9,600 a day), one by one and spaced. Two failures in a row mean that Steam wants us slower.
+    let read = 0, failed = 0, first = true;
+    for (const { owner, id } of stale.filter(x => x.id && this.now() - (this.read.get(x.owner) ?? 0) >= RECHECK_MS).slice(0, PER_PASS)) {
+      if (failed >= 2) break;
+      if (!first && this.pauseMs) await new Promise(r => setTimeout(r, this.pauseMs));
+      first = false;
       const r = await this.holdings.verifyHolding(owner, [id]);
-      if (r.verified) { read++; this.read.delete(owner); } else this.read.set(owner, this.now());
+      if (r.verified) { read++; failed = 0; this.read.delete(owner); } else { failed++; this.read.set(owner, this.now()); }
     }
     return read;
   }
@@ -83,9 +87,10 @@ export class TradeCompletion {
         OR EXISTS(SELECT 1 FROM trade_events e WHERE e.trade_id=t.id AND e.kind='EXCHANGE_CONFIRMED' AND e.created_at>now()-make_interval(hours=>$1::int)))
       ORDER BY t.updated_at DESC LIMIT 50`, [GIVE_UP_HOURS]);
     let completed = 0;
+    // People waiting for their trade to complete go first; the spaced reads can take a minute.
+    for (const { id } of open.filter(t => this.now() - (this.checked.get(t.id) ?? 0) >= RECHECK_MS).slice(0, 5)) if (await this.check(id)) completed++;
     await this.refresh();
     await this.autoList?.run();
-    for (const { id } of open.filter(t => this.now() - (this.checked.get(t.id) ?? 0) >= RECHECK_MS).slice(0, 5)) if (await this.check(id)) completed++;
     return completed;
   }
 

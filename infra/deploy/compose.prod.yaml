@@ -87,6 +87,8 @@ services:
         NEXT_PUBLIC_CONTACT_EMAIL: ${NEXT_PUBLIC_CONTACT_EMAIL:-}
         # Chrome Web Store page of the extension, once it is published.
         NEXT_PUBLIC_EXTENSION_URL: ${NEXT_PUBLIC_EXTENSION_URL:-}
+        # Microsoft Clarity project (heatmaps), only for people who accept. Empty: off.
+        NEXT_PUBLIC_CLARITY_ID: ${NEXT_PUBLIC_CLARITY_ID:-}
     <<: *hardened
     cap_drop: [ALL]
     read_only: true

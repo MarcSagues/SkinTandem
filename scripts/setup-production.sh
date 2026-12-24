@@ -29,6 +29,8 @@ CADDY_LOCAL_CERTS=$LOCAL_CERTS
 NEXT_PUBLIC_OPERATOR_NAME=
 NEXT_PUBLIC_CONTACT_EMAIL=
 NEXT_PUBLIC_EXTENSION_URL=
+# Microsoft Clarity project id (heatmaps, only for people who accept). Empty: off.
+NEXT_PUBLIC_CLARITY_ID=
 ENV
 echo "Created $OUT for https://$DOMAIN"
 UP="docker compose -f infra/deploy/compose.prod.yaml --env-file infra/deploy/.env.production up -d --build"

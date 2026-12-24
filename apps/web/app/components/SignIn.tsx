@@ -9,6 +9,7 @@ import {requestJson} from '../http';
 import {money,wearNames} from './Market';
 import {Pic,type Picture} from './Swap';
 import SiteFooter from './SiteFooter';
+import HeatmapsPrompt from './HeatmapsPrompt';
 import {arrival} from '../arrival';
 
 export type LoginCapabilities={mode:'local-demo'|'steam';demoSignIn:boolean;steamSignIn:{available:boolean;reason:string;startPath?:string}};
@@ -21,7 +22,7 @@ export type SignInProps={onSteam:()=>void;capabilities:LoginCapabilities|null|un
 const from=arrival==='direct'?'':'?utm_source='+encodeURIComponent(arrival);
 export default function SignIn({capabilities,error,busy,demoAccounts,steamHref,onDemo,onRetry,onSteam,listingsUrl}:SignInProps&{listingsUrl:string}){
  return <><header className="topbar"><span className="brand"><span className="brandmark"><i/><i/></span><span className="wordmark">SKIN<em>TANDEM</em></span></span><div className="topright"><CurrencyPicker short/><LanguagePicker/></div></header>
-  <main className="main landing">
+  <main className="main landing" data-clarity-unmask="true">
    <section className="landing-copy"><h1>{tr('Trade CS2 skins, skin for skin')}</h1>
     <p>{tr('Agree a swap directly with another player and complete it on Steam. No deposits, no balance, no fees.')}</p>
     <p className="landing-browse"><a className="btn" href={'/market'+from}>{tr('Browse the whole Market')}</a> <a className="landing-how" href={'/how-it-works?lang='+locale}>{tr('How it works and how to stay safe')}</a></p>
@@ -30,7 +31,7 @@ export default function SignIn({capabilities,error,busy,demoAccounts,steamHref,o
     <h2 id="signin-title">{tr('Sign in')}</h2>
     <SignInOptions {...{capabilities,error,busy,demoAccounts,steamHref,onDemo,onRetry,onSteam}}/>
    </section>
-  </main><MarketNow url={listingsUrl}/><SiteFooter/></>;
+  </main><MarketNow url={listingsUrl}/><SiteFooter/><HeatmapsPrompt/></>;
 }
 /** S20-E: the same ways to sign in, on the landing and in the dialog a visitor gets when making an offer. */
 export function SignInOptions({capabilities,error,busy,demoAccounts,steamHref,onDemo,onRetry,onSteam}:SignInProps){

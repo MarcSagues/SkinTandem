@@ -43,7 +43,7 @@ Móvil lento simulado (4G lento, procesador cuatro veces más lento): portada 2,
 | --- | --- | --- | --- |
 | Peticiones | ~200/s cómodas | Aviso de memoria, mercado > 1 s | Subir de plan en Hetzner: es lo primero y lo más barato |
 | Anuncios | Probado con 100.000 | Cada relectura > 2 s | Índices en PostgreSQL |
-| Inventarios al día | Steam se lee de uno en uno, 5 cada 3 minutos: unos 2.000 traders con anuncios | Anuncios que desaparecen a las 24 h | Subir el ritmo con cuidado: Steam limita por dirección |
+| Inventarios al día | Steam se lee de uno en uno, hasta 20 cada 3 minutos (S26-E): unos 9.600 traders con anuncios. Para si Steam falla dos veces seguidas. Steam no publica su límite: el real puede ser menor | Anuncios que desaparecen a las 24 h; aviso «steam» | Leer menos a quien no entra, o una segunda dirección con permiso de Steam |
 | Una sola API | Límites, índice y avisos viven en su memoria | Un servidor grande no basta | Redis y varias API |
 | Disco | Crece con intercambios y copias | Aviso al 85 % | Ampliar o limpiar imágenes de Docker |
 

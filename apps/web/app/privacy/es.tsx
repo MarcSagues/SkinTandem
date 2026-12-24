@@ -1,4 +1,5 @@
 import {Operator} from '../components/LegalPage';
+import {CLARITY_ID} from '../site';
 export default function Spanish(){return <>
  <Operator lang="es"/>
  <h2>Qué guardamos y para qué</h2>
@@ -14,12 +15,13 @@ export default function Spanish(){return <>
   <tr><td>Denuncias, disputas y decisiones de moderación</td><td>Seguridad</td><td>Lo necesario para gestionar el caso y evitar abusos</td></tr>
   <tr><td>Registros técnicos: ruta, resultado y duración, sin tu identidad</td><td>Mantener y proteger el servicio</td><td>Se renuevan automáticamente</td></tr>
  </tbody></table></div>
- <p>Tu dirección IP se usa en memoria para limitar abusos y no se escribe en los registros de la aplicación. Nunca vemos tu contraseña de Steam, tu clave de API ni tus códigos de Steam Guard, y no usamos rastreadores de publicidad ni de analítica.</p>
+ <p>Tu dirección IP se usa en memoria para limitar abusos y no se escribe en los registros de la aplicación. Nunca vemos tu contraseña de Steam, tu clave de API ni tus códigos de Steam Guard. No usamos rastreadores de publicidad{CLARITY_ID?', y de analítica solo si dices que sí (más abajo)':' ni de analítica'}.</p>
  <h2>Qué ven los demás</h2>
  <p>Cualquiera, sin entrar, puede ver las skins que publicas en el Mercado: el objeto, su desgaste, patrón y pegatinas, su precio y lo que aceptas. No ve quién las tiene. Aun así, con los datos exactos de una skin alguien podría buscar a su dueño en otras webs que indexan inventarios públicos de Steam.</p>
  <p>Los traders que han entrado pueden ver tu nombre y avatar de Steam, un enlace a tu perfil de Steam (puedes ocultarlo en Ajustes), tus anuncios y búsquedas, y las skins intercambiables de tu inventario público cuando lo has sincronizado. La página Traders enseña además el valor total estimado de tu inventario público; puedes salir de ella en <strong>Ajustes › Cuenta</strong>. Tu Trade URL solo se enseña a quien debe enviarte una oferta acordada. El chat lo ven los dos traders y, si se denuncia, los moderadores.</p>
  <h2>Cookies y datos en tu navegador</h2>
- <p>Una cookie de sesión imprescindible (30 días) y, mientras entras, otra que protege el acceso (10 minutos). Tu tema de color y tu idioma se guardan en tu navegador. Nada más, por eso no hay aviso de cookies.</p>
+ <p>Una cookie de sesión imprescindible (30 días) y, mientras entras, otra que protege el acceso (10 minutos). Tu tema de color y tu idioma se guardan en tu navegador.{CLARITY_ID?'':' Nada más, por eso no hay aviso de cookies.'}</p>
+ {CLARITY_ID&&<p><strong>Microsoft Clarity, solo si dices que sí.</strong> Graba clics, desplazamientos y movimientos en la web para ver qué confunde. Guarda cookies en tu navegador y Microsoft recibe tu dirección IP, tu navegador y esas grabaciones, que pueden tratarse fuera de la Unión Europea. El texto de tu cuenta, tus chats y tus intercambios se oculta antes de salir de tu navegador. La base legal es tu consentimiento: puedes retirarlo en <strong>Ajustes › Cuenta</strong> o borrando los datos de esta web en tu navegador. Más en la <a href="https://www.microsoft.com/es-es/privacy/privacystatement" rel="noopener noreferrer" target="_blank">declaración de privacidad de Microsoft</a>.</p>}
  <h2>Servicios que intervienen</h2>
  <p>Steam confirma tu acceso y sirve perfiles, inventarios e imágenes; al cargar una imagen, la red de imágenes de Steam recibe tu dirección IP. Los precios de referencia vienen de CSFloat y Skinport, que reciben nombres de objetos y nunca nada sobre ti. Si el titular activa los detalles de fase, los códigos de inspección públicos de tus objetos se envían al proveedor que los descifra cuando tú lo pides. El servidor lo aloja un proveedor por cuenta del titular.</p>
  <h2>La extensión del navegador</h2>

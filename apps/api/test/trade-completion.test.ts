@@ -168,3 +168,20 @@ test('S16-E: after other endings SkinTandem reads both inventories again by itse
     assert.equal(await s.done.refresh(), 0);
   } finally { await s.db.close(); }
 });
+
+test('S26-E: a pass renews up to 20 inventories and stops when Steam fails twice in a row', async () => {
+  const s = await setup();
+  try {
+    for (let i = 0; i < 45; i++) {
+      const u = 'many-' + i;
+      await s.db.query("INSERT INTO users(id,display_name) VALUES($1,$1)", [u]); await session(s.db, u);
+      await s.db.query("INSERT INTO inventory_items(id,catalog_key,owner_id,title,category,wear,source,steam_asset_id,tradable,price_minor,sampled_at) VALUES($1,'synthetic',$2,'Synthetic','rifle','FN','steam',$3,true,100,now())", ['it-' + i, u, String(8000000 + i)]);
+      await s.db.query("INSERT INTO steam_inventory_sync(user_id,last_attempt_at,last_success_at,last_result,item_count) VALUES($1,now()-interval '20 hours',now()-interval '20 hours','REFRESH_REQUIRED',1)", [u]);
+    }
+    s.fail(true); const before = s.reads.length;
+    assert.equal(await s.done.refresh(), 0); assert.equal(s.reads.length - before, 2, 'Steam is failing: no point in insisting');
+    s.fail(false);
+    assert.equal(await s.done.refresh(), 20); assert.equal(await s.done.refresh(), 20);
+    s.pass(9 * 60_000); assert.equal(await s.done.refresh(), 5, 'including the two that failed');
+  } finally { await s.db.close(); }
+});

@@ -12,5 +12,5 @@ export const viewport:Viewport={themeColor:'#151514',viewportFit:'cover',colorSc
 export default async function RootLayout({children}:{children:React.ReactNode}){
  await connection(); // Rendered per request: the CSP nonce (proxy.ts) must match this response.
  preload('/assets/fonts/plex-regular.woff2',{as:'font',type:'font/woff2',crossOrigin:'anonymous'});
- return <html lang="en"><body><noscript><p style={{maxWidth:640,margin:'40px auto',padding:'0 20px'}}><strong>SkinTandem</strong>: {description} It needs JavaScript. <a href="/how-it-works">How it works</a></p></noscript>{children}</body></html>;
+ return <html lang="en"><body data-clarity-mask="true"><noscript><p style={{maxWidth:640,margin:'40px auto',padding:'0 20px'}}><strong>SkinTandem</strong>: {description} It needs JavaScript. <a href="/how-it-works">How it works</a></p></noscript>{children}</body></html>;
 }

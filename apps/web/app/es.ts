@@ -1313,4 +1313,9 @@ export const ES:Record<string,string>={
  "More":"Más",
  "{0} % unknown":"{0} % desconocido",
  "How it works and how to stay safe":"Cómo funciona y cómo ir seguro",
+ "Usage recordings":"Grabaciones de uso",
+ "Can we record how you use the site, to improve it? Microsoft Clarity does it with cookies. Your messages and your account data are hidden.":"¿Podemos grabar cómo usas la web para mejorarla? Lo hace Microsoft Clarity, con cookies. Tus mensajes y los datos de tu cuenta se ocultan.",
+ "Yes, you can":"Sí, podéis",
+ "Microsoft Clarity records clicks and movements to improve the site, with your text hidden. In this browser only.":"Microsoft Clarity graba clics y movimientos para mejorar la web, con tu texto oculto. Solo en este navegador.",
+ "No":"No",
 };

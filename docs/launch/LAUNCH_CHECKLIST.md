@@ -4,10 +4,10 @@
 
 ## Imprescindible antes de la campaña
 
-- [ ] **[C]** Desplegar `main` (migraciones 031 y 032), con copia previa y vuelta atrás preparada.
-- [ ] **[M]** Copias fuera del servidor: activar las copias automáticas de Hetzner (de pago, en torno al 20 % del servidor; confírmalo al activarlo) o sacar una cada día.
-- [ ] **[M]** Guardar `infra/deploy/.env.production` cifrado fuera del servidor. Sin `TRADE_LINK_KEY` no se recuperan los Trade URL.
-- [ ] **[M]** Dos cuentas de moderador que hayan entrado una vez. Sin la segunda nadie puede resolver apelaciones sobre sanciones de la primera.
+- [x] **[C]** Desplegado `4d9e789` el 24-12 (migraciones 031 y 032), con copia previa.
+- [ ] **[M]** Copias fuera del servidor: Hetzner › servidor › Backups › Enable Backups. 20 % del plan (1,45 € al mes con el actual). Copia el disco entero, así que incluye la base, sus volcados y `.env.production`.
+- [ ] **[M]** Recomendable, por si se pierde la cuenta de Hetzner: `scp root@skintandem.com:/opt/skintandem/infra/deploy/.env.production .` desde tu ordenador y guardarlo en un gestor de contraseñas.
+- [x] Dos moderadores: Marc y Forsa (24-12).
 - [ ] **[M]** Segundo factor en Hetzner, GitHub, dominio y correo; cortafuegos solo con 80, 443 y SSH con clave.
 - [ ] **[M]** Avisos de GitHub por correo activados (Settings › Notifications › Actions) y, mejor, un webhook de Discord.
 - [ ] **[M]** Un intercambio real completo entre dos personas con la versión que se va a lanzar, y uno rechazado en Steam.
@@ -16,7 +16,8 @@
 
 - [ ] **[M]** Revisión legal de condiciones, privacidad y penalizaciones automáticas (restringen a personas sin que intervenga nadie), y edad mínima.
 - [ ] **[M]** Contestar a CSFloat o decidir seguir solo con Skinport, y confirmar que sus condiciones permiten enseñar los precios.
-- [ ] **[M]** `www.skintandem.com`: no responde. Crear el registro DNS; después **[C]** añadir la redirección.
+- [ ] **[C]** `www.skintandem.com`: DNS creado; desplegar la redirección (S26-E).
+- [ ] **[M]** Mapas de calor: crear el proyecto en clarity.microsoft.com y pasar su identificador (no es secreto). Va en `NEXT_PUBLIC_CLARITY_ID` y hay que reconstruir `web`.
 - [ ] **[M]** Decidir un tope de ofertas sin responder por destinatario (spam).
 - [ ] **[M]** Extensión 0.5.0 aprobada en la tienda de Chrome.
 - [ ] **[C]** Dar de alta `sitemap.xml` en Google Search Console (**[M]** inicia sesión).

@@ -1,6 +1,7 @@
 // S06-E: content security policy and the single path to the API.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {contentSecurityPolicy} from '../app/csp';
 import {requestJson,timeoutFor,NETWORK_ERROR} from '../app/http';
 
@@ -30,4 +31,12 @@ test('CSP: every image host the Steam adapter accepts for stickers and charms ma
  for(const sub of ['cdn','shared','community'])for(const cdn of ['','.akamai','.cloudflare','.fastly'])assert.ok(allowed(`${sub}${cdn}.steamstatic.com`),sub+cdn);
  assert.ok(allowed('steamcdn-a.akamaihd.net'));
  assert.ok(!allowed('steamstatic.com.evil.test'));assert.ok(!allowed('evil.test'));
+});
+test('S26-E: heatmaps are off without a project id, and never open the script policy',()=>{
+ const off=contentSecurityPolicy('abc',false),on=contentSecurityPolicy('abc',false,undefined,true),of=(csp:string,k:string)=>csp.split('; ').find(x=>x.startsWith(k));
+ assert.doesNotMatch(off,/clarity|bing/);
+ assert.match(of(on,'connect-src')!,/https:\/\/\*\.clarity\.ms/);
+ assert.equal(of(on,'script-src'),of(off,'script-src'),'only our own script can load it');
+ const src=readFileSync(new URL('../app/heatmaps.ts',import.meta.url),'utf8'),layout=readFileSync(new URL('../app/layout.tsx',import.meta.url),'utf8');
+ assert.match(src,/answer\(\)!=='yes'/);assert.match(layout,/data-clarity-mask="true"/);
 });

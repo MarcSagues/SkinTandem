@@ -15,6 +15,7 @@ export default async function Page(props:LegalProps){
   <tr><td>If you turn on browser notifications, the address your browser gives us to wake it. Google, Mozilla, Apple or Microsoft deliver an empty signal: they do not see what it is about</td><td>To tell you about offers, messages and deadlines</td><td>Until you turn them off, sign out or delete your account</td></tr>
   <tr><td>If you broke an agreement and delete your account, a coded mark made from your SteamID, and the date</td><td>So that deleting the account does not clear the penalties</td><td>90 days from the penalty</td></tr>
   <tr><td>Listings, requests, offers and chat messages</td><td>To negotiate trades</td><td>Until you delete your account; the other trader keeps the trade history</td></tr>
+  <tr><td>How many people visit each day and from which link, without anything that identifies them. On sign-up, which link brought you, and each day you use the site</td><td>To know if the site works for people</td><td>The link until you delete your account; the days, 60 days</td></tr>
   <tr><td>Reports, disputes and moderation decisions</td><td>Safety</td><td>As long as needed to handle the case and prevent abuse</td></tr>
   <tr><td>Technical logs: route, result and duration, without your identity</td><td>To run and secure the service</td><td>Rotated automatically</td></tr>
  </tbody></table></div>

@@ -15,6 +15,8 @@ import { SessionService, SESSION_COOKIE } from './session.ts';
 import { ApiError } from './errors.ts';
 import { startMaintenance } from './maintenance.ts';
 import { identityHasher, vapidKey } from './derived-keys.ts';
+import { LAUNCH_METRICS, LaunchMetrics, LaunchMetricsController } from './launch-metrics.ts';
+import { Monitor, startMonitor } from './monitor.ts';
 import { AUTO_LIST, AutoList, AutoListController } from './auto-list.ts';
 import { startPush, WEB_PUSH, WebPush, WebPushController } from './web-push.ts';
 import { BlockController, BlockService, BLOCK_SERVICE } from './blocks.ts';
@@ -74,10 +76,14 @@ export async function makeApp(config:Config):Promise<{app:INestApplication;metri
  const inspection=!config.demo&&config.inspection?new InspectionEnrichment(db,new Cs2SpaceInspectionClient(config.inspection.apiKey,config.inspectionFetch)):undefined;
  const identityHash=identityHasher(config.tradeLinkKey),push=new WebPush(db,vapidKey(config.tradeLinkKey),config.steam?.webOrigin??'http://localhost:3000');
  const service=new MarketplaceService(db,!config.demo&&config.profileFetch?new SteamProfileSync(db,new SteamProfileClient(config.profileFetch)):undefined,identityHash,config.demo?0:15_000);const sessions=new SessionService(db,config.demo?'DEMO':'STEAM');
- const inventorySync=new InventorySyncService(db,new SteamInventoryClient(config.inventoryFetch),{...DEFAULT_SYNC_OPTIONS,...config.inventorySync},inspection),autoList=new AutoList(db,service),completion=new TradeCompletion(db,service,inventorySync,Date.now,autoList);
+ const launch=new LaunchMetrics(db),monitor=new Monitor(db,metrics,{webhook:config.alertWebhook,log,site:config.steam?.webOrigin??''}),moderation=new ModerationService(db);
+ const steamClient=new SteamInventoryClient(config.inventoryFetch),readSteam=steamClient.fetchInventory.bind(steamClient);
+ // A private inventory is an answer from Steam, not a failure of Steam.
+ steamClient.fetchInventory=async id=>{try{const r=await readSteam(id);monitor.steamRead(r.kind==='OK'||r.kind==='PRIVATE');return r}catch(e){monitor.steamRead(false);throw e}};
+ const inventorySync=new InventorySyncService(db,steamClient,{...DEFAULT_SYNC_OPTIONS,...config.inventorySync},inspection),autoList=new AutoList(db,service),completion=new TradeCompletion(db,service,inventorySync,Date.now,autoList);
  const settings:AuthSettings=config.demo?{mode:'demo'}:{mode:'steam',webOrigin:config.steam!.webOrigin,callbackUrl:config.steam!.callbackUrl,
   flow:new SteamLoginFlow(new SteamOnboardingService(db,{mode:'approved',demo:false,openId:{realm:config.steam!.realm,callbackUrl:config.steam!.callbackUrl}},new SteamDirectVerifier(config.steamFetch)),sessions)};
- @Module({controllers:[AutoListController,WebPushController,ExchangeRatesController,TradeCompletionController,BlockController,TraderDirectoryController,AccountController,ApiController,AuthController,ModerationController,TradingSetupController,InventorySyncController],providers:[{provide:AUTO_LIST,useValue:autoList},{provide:WEB_PUSH,useValue:push},{provide:EXCHANGE_RATES,useValue:config.demo?new ExchangeRates(null,DEMO_RATES):new ExchangeRates(config.ratesFetch??loadEcb,null,log)},{provide:SERVICE,useValue:service},{provide:SESSION_SERVICE,useValue:sessions},{provide:BLOCK_SERVICE,useValue:new BlockService(db)},{provide:DIRECTORY_SERVICE,useValue:new TraderDirectory(db,!config.demo)},{provide:ACCOUNT_SERVICE,useValue:new AccountService(db,identityHash)},{provide:AUTH_SETTINGS,useValue:settings},{provide:MODERATION_SERVICE,useValue:new ModerationService(db)},{provide:TRADING_SETUP_SERVICE,useValue:new TradingSetupService(db,cipher)},{provide:INVENTORY_SYNC_SERVICE,useValue:inventorySync},{provide:TRADE_COMPLETION,useValue:completion}]}) class AppModule{}
+ @Module({controllers:[LaunchMetricsController,AutoListController,WebPushController,ExchangeRatesController,TradeCompletionController,BlockController,TraderDirectoryController,AccountController,ApiController,AuthController,ModerationController,TradingSetupController,InventorySyncController],providers:[{provide:LAUNCH_METRICS,useValue:{launch,monitor,metrics,log,isModerator:(a:string)=>moderation.isModerator(a)}},{provide:AUTO_LIST,useValue:autoList},{provide:WEB_PUSH,useValue:push},{provide:EXCHANGE_RATES,useValue:config.demo?new ExchangeRates(null,DEMO_RATES):new ExchangeRates(config.ratesFetch??loadEcb,null,log)},{provide:SERVICE,useValue:service},{provide:SESSION_SERVICE,useValue:sessions},{provide:BLOCK_SERVICE,useValue:new BlockService(db)},{provide:DIRECTORY_SERVICE,useValue:new TraderDirectory(db,!config.demo)},{provide:ACCOUNT_SERVICE,useValue:new AccountService(db,identityHash)},{provide:AUTH_SETTINGS,useValue:settings},{provide:MODERATION_SERVICE,useValue:moderation},{provide:TRADING_SETUP_SERVICE,useValue:new TradingSetupService(db,cipher)},{provide:INVENTORY_SYNC_SERVICE,useValue:inventorySync},{provide:TRADE_COMPLETION,useValue:completion}]}) class AppModule{}
  const app=await NestFactory.create<NestExpressApplication>(AppModule,{logger:['error','warn'],bodyParser:true});// Request IDs, access logs and HTTP metrics wrap everything, including body-parser and auth failures.
  if(config.trustProxy)app.set('trust proxy',/^\d+$/.test(config.trustProxy)?Number(config.trustProxy):config.trustProxy.split(',').map(x=>x.trim()));
  app.disable('x-powered-by');
@@ -86,6 +92,7 @@ export async function makeApp(config:Config):Promise<{app:INestApplication;metri
  app.use((req:Request&{skinTandemIdentity?:{actor:string}},res:Response,next:()=>void)=>{
   // S26-A: after someone changes their listings, inventory or trades, the Market reads theirs again.
   if(req.method!=='GET'&&/^\/api\/v1\/(listings|me\/(inventory|trading-setup)|trades\/[^/]+\/(accept|cancel|received|closure|revisions))(\/|$)/.test(req.path))res.on('finish',()=>{if(req.skinTandemIdentity&&res.statusCode<400)service.touchMarket(req.skinTandemIdentity.actor)});next()});
+ app.use((req:Request&{skinTandemIdentity?:{actor:string}},res:Response,next:()=>void)=>{res.on('finish',()=>{if(req.skinTandemIdentity)launch.seen(req.skinTandemIdentity.actor)});next()});
  app.use(requestObservability(metrics,log));app.use('/metrics',(req:ObservedRequest,res:Response,next:()=>void)=>req.method==='GET'?void metricsHandler(metrics,db,config.metricsToken)(req,res):next());
  app.useGlobalFilters(new ErrorFilter(metrics,log));app.useBodyParser('json',{limit:'96kb'}) /* 1000 item ids in one bulk listing */;
  const limiter=new RateLimiter({...DEFAULT_RATE_POLICY,...config.rateLimits},Date.now,50_000,bucket=>metrics.inc('skintandem_rate_limited_total',{bucket})),reflector=app.get(Reflector);
@@ -93,7 +100,7 @@ export async function makeApp(config:Config):Promise<{app:INestApplication;metri
  app.useGlobalGuards(new AddressRateGuard(reflector,limiter),new SessionGuard(reflector,sessions,settings),new ActorRateGuard(reflector,limiter));
  app.enableCors({origin:allowedOrigins(settings),methods:['GET','POST','PATCH','PUT','DELETE'],allowedHeaders:['content-type','x-csrf-token'],exposedHeaders:['retry-after','x-request-id'],credentials:true});
  if(config.demo){const swagger=SwaggerModule.createDocument(app,new DocumentBuilder().setTitle('SkinTandem API').setDescription('P2P CS2 skin negotiation. Demo mode or approved Steam sign-in. No Steam trading automation; offer linkage stays unverified without authorized evidence.').setVersion('0.14.0').addCookieAuth(SESSION_COOKIE,{type:'apiKey',in:'cookie'},'session').build());SwaggerModule.setup('docs',app,swagger)}
- await app.init();const stopMaintenance=config.demo?()=>{}:startMaintenance(db,log),stopSweep=config.demo?()=>{}:startCompletionSweep(completion,log),stopPush=config.demo?()=>{}:startPush(push,log);
- return {app,metrics,close:async()=>{stopMaintenance();stopSweep();stopPush();await app.close();await db.close()}}
+ await app.init();const stopMaintenance=config.demo?()=>{}:startMaintenance(db,log),stopSweep=config.demo?()=>{}:startCompletionSweep(completion,log),stopPush=config.demo?()=>{}:startPush(push,log),stopMonitor=config.demo?()=>{}:startMonitor(monitor);
+ return {app,metrics,close:async()=>{stopMaintenance();stopSweep();stopPush();stopMonitor();await app.close();await db.close()}}
  }catch(e){await db.close();throw e}
 }

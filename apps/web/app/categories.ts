@@ -32,8 +32,12 @@ export const categorySingular=(id:string|null|undefined)=>ITEM_CATEGORIES.find(c
 export const railCategories=(counts:Readonly<Record<string,number>>,active:string)=>ITEM_CATEGORIES.filter(c=>c.image!==undefined||(counts[c.id]??0)>0||c.id===active);
 /** Skins have exterior, float and pattern; other item types do not. */
 export const isSkinCategory=(id:string|null|undefined)=>ITEM_CATEGORIES.some(c=>c.id===id&&c.group==='weapons');
-/** S10-R (Marc): the top bar always shows every category, whatever the search or filters, in this order. */
-export const TOP_BAR:readonly ItemCategory[]=['rifle','sniper','pistol','smg','shotgun','machinegun','knife','glove','agent','container','sticker','charm','patch','collectible','musickit','graffiti','equipment','tool','other'];
-export const topBarCategories=()=>TOP_BAR.map(id=>ITEM_CATEGORIES.find(c=>c.id===id)!);
+/** S26-B (Marc, like CSFloat): fewer tabs, some with several categories inside. The same groups as the API (contracts CATEGORY_GROUPS). */
+export const GROUPS:Readonly<Record<string,readonly ItemCategory[]>>={rifles:['rifle','sniper'],heavy:['shotgun','machinegun'],more:['graffiti','equipment','tool','other']};
+export const inGroup=(tab:string|null|undefined):readonly string[]=>tab?GROUPS[tab]??[tab]:[];
+/** S10-R (Marc): the top bar always shows every category, whatever the search or filters, in this order. Short names: it has to fit. */
+export const topBarCategories=():{id:string;name:string}[]=>[['rifles',tr('Rifles')],['pistol',tr('Pistols')],['smg',tr('SMGs')],['heavy',tr('Heavy')],['knife',tr('Knives')],['glove',tr('Gloves')],['agent',tr('Agents')],['container',tr('Cases')],['sticker',tr('Stickers')],['charm',tr('Charms')],['patch',tr('Patches')],['collectible',tr('Collectibles')],['musickit',tr('Music')],['more',tr('More')]].map(([id,name])=>({id:id!,name:name!}));
+/** Weapons of an open tab, whatever categories it joins. */
+export const tabWeapons=(tab:string,weapons:Readonly<Record<string,Record<string,number>>>|undefined)=>Object.assign({},...inGroup(tab).map(id=>weapons?.[id]??{})) as Record<string,number>;
 /** S06-I: «any knife». Gloves come in pairs in Spanish, so they have their own sentence. */
 export const anyCategory=(id:string|null|undefined)=>id==='glove'?tr('Any glove'):tr('Any {0}',categorySingular(id));

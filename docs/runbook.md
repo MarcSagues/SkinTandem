@@ -64,9 +64,9 @@ Open the Moderation tab. Appeals need a moderator other than the one who issued 
 ### Mismatched trades
 `MISMATCH` requires verified Steam evidence, so it cannot happen while Steam is disabled. If it appears, treat it as a data-integrity incident.
 
-## Not covered yet
+## Alerts that reach someone (S26-B)
 
-Error-tracking service, distributed tracing, log shipping/retention, dashboards, on-call rotation, backups and restore drills, uptime checks from outside.
+`monitor.ts` and `.github/workflows/uptime.yml`: see [launch/INCIDENT_RESPONSE.md](launch/INCIDENT_RESPONSE.md). Launch figures: Moderation › Launch, `GET /admin/launch`. Still missing: distributed tracing and log shipping.
 
 ## Local Steam test
 

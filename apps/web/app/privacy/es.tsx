@@ -10,6 +10,7 @@ export default function Spanish(){return <>
   <tr><td>Si activas los avisos del navegador, la dirección que nos da tu navegador para despertarlo. Google, Mozilla, Apple o Microsoft entregan una señal vacía: no ven de qué trata</td><td>Avisarte de ofertas, mensajes y plazos</td><td>Hasta que los apagues, cierres sesión o borres tu cuenta</td></tr>
   <tr><td>Si rompiste un acuerdo y borras la cuenta, una marca cifrada hecha con tu SteamID y la fecha</td><td>Que borrar la cuenta no borre las penalizaciones</td><td>90 días desde la penalización</td></tr>
   <tr><td>Anuncios, búsquedas, ofertas y mensajes del chat</td><td>Negociar intercambios</td><td>Hasta que borres tu cuenta; la otra persona conserva el historial del intercambio</td></tr>
+  <tr><td>Cuánta gente entra cada día y desde qué enlace, sin nada que la identifique. Al registrarte, qué enlace te trajo, y los días que usas la web</td><td>Saber si la web le sirve a la gente</td><td>El enlace, hasta que borres tu cuenta; los días, 60 días</td></tr>
   <tr><td>Denuncias, disputas y decisiones de moderación</td><td>Seguridad</td><td>Lo necesario para gestionar el caso y evitar abusos</td></tr>
   <tr><td>Registros técnicos: ruta, resultado y duración, sin tu identidad</td><td>Mantener y proteger el servicio</td><td>Se renuevan automáticamente</td></tr>
  </tbody></table></div>

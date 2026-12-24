@@ -1307,4 +1307,8 @@ export const ES:Record<string,string>={
  "you always accept on Steam. We never ask for your Steam password, codes or API key. Whoever does, is trying to scam you.":"siempre se acepta en Steam. Nunca te pediremos tu contraseña, códigos ni clave API de Steam. Quien lo haga, intenta estafarte.",
  "Everything can be changed later in Settings.":"Todo se puede cambiar después en Ajustes.",
  "Offer closed: nobody answered in 14 days":"Oferta cerrada: nadie respondió en 14 días",
+ "Heavy":"Pesadas",
+ "Cases":"Cajas",
+ "Music":"Música",
+ "More":"Más",
 };

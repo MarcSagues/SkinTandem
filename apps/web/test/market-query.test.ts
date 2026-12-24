@@ -24,8 +24,8 @@ test('S10-N: weapon, special and the typed filters reach the API; invalid values
 });
 
 test('S10-R: the top bar always lists every category; cards carry the rarity colour and the wear with phase',async()=>{
- const {topBarCategories,CATEGORY_IDS}=await import('../app/categories');
- assert.equal(topBarCategories().length,CATEGORY_IDS.length,'never hidden by search or filters');
+ const {topBarCategories,CATEGORY_IDS,inGroup}=await import('../app/categories');
+ assert.deepEqual(topBarCategories().flatMap(c=>inGroup(c.id)).sort(),[...CATEGORY_IDS].sort(),'every category is under exactly one tab, whatever the search or filters');
  const {rarityStyle,cardSubtitle}=await import('../app/components/Market');
  assert.deepEqual(rarityStyle({rarity_color:'eb4b4b'}),{'--rarity':'#eb4b4b'});
  assert.equal(rarityStyle({rarity_color:'red;x'}),undefined);

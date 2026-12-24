@@ -15,6 +15,8 @@ once() {
   mv "$name.part" "$name"
   find /backups -maxdepth 1 -type f -name 'skintandem-*.dump' -mtime "+${KEEP_DAYS:-14}" -delete
   find /backups -maxdepth 1 -type f -name 'skintandem-*.dump.part' -mmin +60 -delete
+  # The API warns when this is more than a day old.
+  psql -XAtqc "INSERT INTO ops_heartbeats(name,at) VALUES('backup',now()) ON CONFLICT(name) DO UPDATE SET at=now()" >/dev/null || echo 'heartbeat not written' >&2
   echo "backup ok: $(basename "$name") $(wc -c <"$name") bytes"
 }
 case "${1:-}" in

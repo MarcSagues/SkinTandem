@@ -8,7 +8,7 @@ export interface SQL {query<T extends Row=Row>(text:string,params?:unknown[]):Pr
 export interface Database extends SQL {transaction<T>(fn:(q:SQL)=>Promise<T>):Promise<T>;close():Promise<void>;exec(sql:string):Promise<void>}
 export type Config={demo:boolean;databaseUrl?:string;dataDir?:string;seed?:boolean;rateLimits?:Partial<import('./rate-limit.ts').Policy>;
  // Observability (0.7). `log` receives redacted JSON entries; `/metrics` stays off without a 24+ character token.
- log?:import('./observability.ts').LogFn;metricsToken?:string;onPoolError?:(code:string)=>void;
+ log?:import('./observability.ts').LogFn;metricsToken?:string;alertWebhook?:string;onPoolError?:(code:string)=>void;
  // Base64 32-byte key for Trade URL tokens. Optional only in the local demo (fixed, published demo key).
  tradeLinkKey?:string;
  // Real Steam sign-in (ADR-001 approved 2026-12-19). Only with demo:false. All three are fixed HTTPS URLs.
@@ -23,7 +23,7 @@ export type Config={demo:boolean;databaseUrl?:string;dataDir?:string;seed?:boole
  // S06-G: public Steam name and avatar. Off unless main.ts (or a test) provides the HTTP client.
  profileFetch?:import('../../../packages/steam-adapter/src/inventory.ts').InventoryFetch;
  inspection?:{apiKey:string};inspectionFetch?:import('../../../packages/steam-adapter/src/inspection.ts').InspectionFetch};
-export const MIGRATIONS=['001_initial','002_superseded','003_sessions','004_steam_onboarding','005_moderation','006_sanctions','007_trading_setup','008_steam_inventory','009_inventory_sync_lease','010_pricing_catalog','011_item_details','012_unverified_closure','013_applied_stickers','014_csfloat_accessories','015_price_diagnostics','016_price_tiers','017_item_categories','018_accessory_prices','019_listing_terms','020_user_settings','021_skinport_fallback','022_item_rarity','023_steam_observations','024_request_targets','025_production_readiness','026_steam_profile','027_user_blocks','028_trader_directory','029_extension_tokens','030_agreement_penalties','031_push_and_penalty_records'] as const;
+export const MIGRATIONS=['001_initial','002_superseded','003_sessions','004_steam_onboarding','005_moderation','006_sanctions','007_trading_setup','008_steam_inventory','009_inventory_sync_lease','010_pricing_catalog','011_item_details','012_unverified_closure','013_applied_stickers','014_csfloat_accessories','015_price_diagnostics','016_price_tiers','017_item_categories','018_accessory_prices','019_listing_terms','020_user_settings','021_skinport_fallback','022_item_rarity','023_steam_observations','024_request_targets','025_production_readiness','026_steam_profile','027_user_blocks','028_trader_directory','029_extension_tokens','030_agreement_penalties','031_push_and_penalty_records','032_launch_metrics'] as const;
 // Production adapter uses a connection pool and transaction-scoped clients. PGlite runs PostgreSQL SQL locally for deterministic smoke tests.
 export async function connectDb(config:Config):Promise<Database>{
  if(config.databaseUrl){

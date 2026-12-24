@@ -9,6 +9,7 @@ import {requestJson} from '../http';
 import {money,wearNames} from './Market';
 import {Pic,type Picture} from './Swap';
 import SiteFooter from './SiteFooter';
+import {arrival} from '../arrival';
 
 export type LoginCapabilities={mode:'local-demo'|'steam';demoSignIn:boolean;steamSignIn:{available:boolean;reason:string;startPath?:string}};
 const STEPS=[[tr('Find a trader'),tr('List your skins or say what you want. Matches show who has it and what they accept.')],
@@ -16,12 +17,14 @@ const STEPS=[[tr('Find a trader'),tr('List your skins or say what you want. Matc
  [tr('Swap on Steam'),tr('Send the offer from your own Steam account. SkinTandem never holds skins or money.')]] as const;
 
 export type SignInProps={onSteam:()=>void;capabilities:LoginCapabilities|null|undefined;error:string;busy:boolean;demoAccounts:readonly string[];steamHref:string|null;onDemo:(actor:string)=>void;onRetry:()=>void};
+// The next page is a full load: the link carries where the visit came from, and nothing is saved on the device.
+const from=arrival==='direct'?'':'?utm_source='+encodeURIComponent(arrival);
 export default function SignIn({capabilities,error,busy,demoAccounts,steamHref,onDemo,onRetry,onSteam,listingsUrl}:SignInProps&{listingsUrl:string}){
  return <><header className="topbar"><span className="brand"><span className="brandmark"><i/><i/></span><span className="wordmark">SKIN<em>TANDEM</em></span></span><div className="topright"><CurrencyPicker short/><LanguagePicker/></div></header>
   <main className="main landing">
    <section className="landing-copy"><h1>{tr('Trade CS2 skins, skin for skin')}</h1>
     <p>{tr('Agree a swap directly with another player and complete it on Steam. No deposits, no balance, no fees.')}</p>
-    <p className="landing-browse"><a className="btn" href="/market">{tr('Browse the whole Market')}</a></p>
+    <p className="landing-browse"><a className="btn" href={'/market'+from}>{tr('Browse the whole Market')}</a></p>
     <ol>{STEPS.map(([t,d],i)=><li key={t}><span aria-hidden="true">{i+1}</span><div><h2>{t}</h2><p>{d}</p></div></li>)}</ol></section>
    <section className="panel landing-card" aria-labelledby="signin-title">
     <h2 id="signin-title">{tr('Sign in')}</h2>
@@ -49,6 +52,6 @@ function MarketNow({url}:{url:string}){
  const [data,setData]=useState<{total:number;items:PublicListing[]}|null>(null);
  useEffect(()=>{let live=true;void requestJson(url).then(r=>{if(live&&r.ok)setData(r.data as unknown as {total:number;items:PublicListing[]})}).catch(()=>{});return()=>{live=false}},[url]);
  if(!data||data.items.length<4)return null;
- return <section className="landing-now main" aria-labelledby="now-title"><h2 id="now-title">{tr('On the Market now')}</h2><p>{tr('{0} skins waiting for an offer.',data.total)} <a href="/market">{tr('See them all')}</a></p>
+ return <section className="landing-now main" aria-labelledby="now-title"><h2 id="now-title">{tr('On the Market now')}</h2><p>{tr('{0} skins waiting for an offer.',data.total)} <a href={'/market'+from}>{tr('See them all')}</a></p>
   <ul>{data.items.map((x,i)=><li key={i}><Pic size="lg" item={x}/><strong title={x.title}><a href={'/market?listing='+encodeURIComponent(x.listing_id)}>{x.title}</a></strong><small>{[wearNames[x.wear??''],x.phase].filter(Boolean).join(' · ')||'\u00a0'}</small><b>{money(x.price_minor)}</b></li>)}</ul></section>;
 }

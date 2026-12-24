@@ -47,6 +47,8 @@ services:
       # One hop: Caddy. Caddy replaces any client-supplied X-Forwarded-For with the real client address.
       TRUST_PROXY: '1'
       METRICS_TOKEN: ${METRICS_TOKEN:-}
+      # Optional: a Discord or Slack webhook that hears when something fails (docs/launch/INCIDENT_RESPONSE.md).
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
       LOG_FORMAT: ${LOG_FORMAT:-json}
       INSPECTION_SOURCE: ${INSPECTION_SOURCE:-disabled}
       CS2_SPACE_API_KEY: ${CS2_SPACE_API_KEY:-}

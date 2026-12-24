@@ -1,3 +1,4 @@
+import { CATEGORY_GROUPS } from '../../../packages/contracts/src/index.ts';
 import { fuzzyMatches, marketHaystack, skinKey, specialOf, weaponOf } from './market-search.ts';
 
 /** What filtering, sorting and counting need of a listing; the page itself is read from the database. */
@@ -90,7 +91,8 @@ export function findListings(rows: readonly IndexRow[], f: IndexFilter, withName
     const w = weaponOf(x.title), of = weapons[x.category] ??= {}; of[w] = (of[w] ?? 0) + 1;
   }
   const weapon = f.weapon?.toLowerCase(), skin = f.skin?.toLowerCase();
-  const inTab = matched.filter(x => (!f.category || x.category === f.category) && (!weapon || weaponOf(x.title).toLowerCase() === weapon));
+  const group = f.category ? (CATEGORY_GROUPS as Record<string, readonly string[]>)[f.category] ?? [f.category] : null;
+  const inTab = matched.filter(x => (!group || group.includes(x.category)) && (!weapon || weaponOf(x.title).toLowerCase() === weapon));
   // S10-Q: with a category open, the skins it holds (lowest price overall and per wear) for the card strip.
   const groups = new Map<string, SkinCard>();
   if (f.category) for (const x of inTab) {

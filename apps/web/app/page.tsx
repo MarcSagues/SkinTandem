@@ -14,6 +14,7 @@ import {requestJson,NETWORK_ERROR} from './http';
 import {applyAppearance,loadAppearance} from './themes';
 import {friendlyError,precheckMessage} from './trade-view';
 import PushPrompt from './components/PushPrompt';
+import {arrival,countVisit,watchErrors} from './arrival';
 import Welcome,{markWelcome,welcomeSeen} from './components/Welcome';
 import {renewPush,turnOff} from './push';
 import {type Api,type Listing,type Item,type Prefill,type TradeSummary,type Notification,type Me,nameOf,rememberName} from './api-types';
@@ -123,6 +124,7 @@ export default function Page(){
  // S06-A: appearance is applied before anything else renders; 'System' follows the OS setting live.
  useEffect(()=>{const a=loadAppearance();applyAppearance(a);if(typeof matchMedia!=='function')return;const q=matchMedia('(prefers-color-scheme: light)'),on=()=>applyAppearance(loadAppearance());q.addEventListener('change',on);return()=>q.removeEventListener('change',on)},[]);
  useEffect(()=>{void refreshRate(readRates)},[]);
+ useEffect(watchErrors,[]);
  const [loginError,setLoginError]=useState('');
  // After a failed Steam sign-in the API redirects with ?login=failed&reason=CODE. Show it once, then clean the URL.
  useEffect(()=>{const p=new URLSearchParams(window.location.search);if(p.get('login')!=='failed')return;setLoginError(LOGIN_ERRORS[p.get('reason')??'']??tr('Steam sign-in failed. Try again.'));window.history.replaceState(window.history.state,'',window.location.pathname)},[]);
@@ -135,11 +137,13 @@ export default function Page(){
  const invalid=useCallback((csrf:string)=>{if(current.current?.csrfToken!==csrf||action.current)return;setActive(null);setChecking(true);void restore()},[restore,setActive]);
  async function signIn(actor:string){if(action.current)return;action.current=true;setBusy(true);setError('');try{const r=await fetch(apiBase()+'/auth/demo',{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify({actor}),cache:'no-store'});const data=await r.json();if(!r.ok)throw Error(data.message||tr('Unable to sign in'));setActive(data as SessionInfo)}catch(e){setError(e instanceof Error?e.message:NETWORK_ERROR)}finally{action.current=false;setBusy(false)}}
  async function signOut(){const active=current.current;if(!active||action.current)return;action.current=true;setBusy(true);setError('');try{const r=await fetch(apiBase()+'/auth/logout',{method:'POST',credentials:'include',headers:{'content-type':'application/json','x-csrf-token':active.csrfToken}});if(!r.ok&&r.status!==401)throw Error(tr('Could not sign out. Try again.'));disconnectExtension();setActive(null)}catch(e){setError(e instanceof Error?e.message:NETWORK_ERROR)}finally{action.current=false;setBusy(false)}}
+ // Only people without a session are visitors.
+ useEffect(()=>{if(!checking&&!session)countVisit()},[checking,session]);
  if(checking)return <main className="splash" role="status"><span className="brandmark" aria-hidden="true"><i/><i/></span><span className="sr-only" suppressHydrationWarning>{tr('Checking session…')}</span></main>;
  if(session)return <>{error&&<div className="safety-notice" role="alert">{error}</div>}<Workspace key={session.csrfToken} session={session} onActor={id=>void signIn(id)} onLogout={()=>void signOut()} authBusy={busy} onInvalid={invalid}/></>;
  const steam=capabilities?.steamSignIn;
  const options={capabilities,error:error||loginError,busy,demoAccounts:DEMO_ACCOUNTS,onDemo:(a:string)=>void signIn(a),onRetry:connect,onSteam:keepReturnPath,
-  steamHref:steam?.available&&steam.startPath?apiBase().replace(/\/api\/v1$/,'')+steam.startPath:null};
+  steamHref:steam?.available&&steam.startPath?apiBase().replace(/\/api\/v1$/,'')+steam.startPath+(arrival==='direct'?'':'?src='+encodeURIComponent(arrival)):null};
  // S20-E: the Market is open to visitors; every other screen is about the person's own account.
  if(/^\/market\/?$/.test(window.location.pathname))return <GuestMarket {...options} base={apiBase()}/>;
  return <SignIn {...options} listingsUrl={apiBase()+'/public/listings'}/>;

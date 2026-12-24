@@ -13,5 +13,5 @@
 .profile-facts dd{margin:0;order:-1;font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
 .profile-facts dd.red{color:var(--red,#e0645c)}
 .profile-facts dt{color:var(--muted);font-size:13px}
-.profile-tabs{justify-self:start}
-@media(max-width:700px){.profile-card{grid-template-columns:auto 1fr;grid-template-areas:"avatar id" "actions actions" "facts facts"}.profile-id h1{font-size:22px}.profile-actions .btn{flex:1}}
+.profile-listed{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:8px 0 0;font-size:20px}.profile-listed span{color:var(--muted);font-weight:500}.profile-listed small{flex-basis:100%;color:var(--muted);font-size:14px;font-weight:400}
+@media(max-width:700px){.profile-card{grid-template-columns:auto 1fr;grid-template-areas:"avatar id" "actions actions" "facts facts"}.profile-id h1{font-size:22px}.profile-actions{flex-wrap:wrap}.profile-actions .btn{flex:1 1 auto;padding-inline:12px}.profile-actions .textbtn{min-height:44px;padding-inline:8px}}

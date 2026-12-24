@@ -6,7 +6,7 @@ import {tr,intl} from '../i18n';
 import type {TradeDetail} from '../api-types';
 import CancelTrade from './CancelTrade';
 import {eventText} from '../history-events';
-import {confirmedBy,handedPhase,canceledEvent,sendDeadline,type Phase} from '../handed-phase';
+import {claimWait,confirmedBy,handedPhase,canceledEvent,offerOnSteam,sendDeadline,type Phase} from '../handed-phase';
 import {statusNotice} from '../trade-view';
 import {tradeProgress,type ProgressInput} from '../trade-progress';
 import TradeProgress from './TradeProgress';
@@ -27,14 +27,14 @@ export default function HandedPanel({trade,actor,name,nameOf,busy,onConfirm,onCa
   done:[tr('Exchange completed'),tr('Steam may still reverse it for 7 days.')],
   other:[next,statusNotice(trade,false)],
  };
- const [title,text]=TEXT[phase],onSteam=['mobile','their-turn','your-turn'].includes(phase);
+ const [title,text]=TEXT[phase],atSteam=['mobile','their-turn','your-turn'].includes(phase),onSteam=offerOnSteam(trade),accepted=(trade.steamObservations??[]).some(o=>o.state==='ACCEPTED');
  return <section className={'panel steam-panel handed '+phase}>
   <TradeProgress actor={actor} name={nameOf} input={input} compact/>
   <div className="handed-now" aria-live="polite"><h2>{title}</h2>{text&&<p>{text}</p>}
    {report??(phase==='send'?send:phase==='your-turn'||phase==='wait-send'?<a className={'btn '+(phase==='your-turn'?'primary':'outline')} href="https://steamcommunity.com/my/tradeoffers/" target="_blank" rel="noopener noreferrer">{tr('See my offers on Steam')}</a>:phase==='confirm'?<button type="button" className="btn primary" disabled={busy} onClick={onConfirm}>{tr('I have my skins')}</button>:null)}
-   {(onSteam||phase==='wait-send')&&!report&&<button type="button" className="textbtn" disabled={busy} onClick={onConfirm}>{tr('I already have my skins')}</button>}
-   {(onSteam||phase==='send'||phase==='wait-send')&&<button type="button" className="textbtn handed-cancel" disabled={busy} onClick={()=>setCanceling(true)}>{tr('Cancel trade')}</button>}
-   {canceling&&<CancelTrade trade={trade} actor={actor} name={name} busy={busy} onSteam={onSteam} onClose={()=>setCanceling(false)} onCancel={()=>void onCancel().then(()=>setCanceling(false))}/>}
+   {(atSteam||phase==='wait-send')&&!report&&<button type="button" className="textbtn" disabled={busy} onClick={onConfirm}>{tr('I already have my skins')}</button>}
+   {(atSteam||phase==='send'||phase==='wait-send'||(['confirm','checking'].includes(phase)&&!accepted))&&<button type="button" className="textbtn handed-cancel" disabled={busy} onClick={()=>setCanceling(true)}>{tr('Cancel trade')}</button>}
+   {canceling&&<CancelTrade trade={trade} actor={actor} name={name} busy={busy} onSteam={onSteam} checking={claimWait(trade)} onClose={()=>setCanceling(false)} onCancel={()=>void onCancel().then(()=>setCanceling(false))}/>}
   </div>
   {items}
   <details className="handed-more"><summary>{tr('Details and help')}</summary><div>

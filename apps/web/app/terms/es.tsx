@@ -13,12 +13,12 @@ export default function Spanish(){return <>
  <h2>No está permitido</h2>
  <p>Estafar o intentar mover un intercambio a otro destinatario, enlaces de phishing, suplantar a alguien, acosar, hacer spam, denunciar en falso, extraer datos de forma automática, atacar el servicio e intercambiar objetos robados o que no controlas.</p>
  <h2>Cumplir lo acordado</h2>
- <p>Cuando los dos aceptáis, quien envía tiene 24 horas para mandar la oferta en Steam. Cancelar pasados 15 minutos del acuerdo, o no enviar la oferta a tiempo si la otra persona cancela por eso, cuenta como romper el acuerdo: la primera vez en 90 días es un aviso; después, 2, 7 y 30 días sin intercambiar. Se aplica de forma automática. Puedes apelar y lo revisa una persona.</p>
+ <p>Cuando los dos aceptáis, quien envía tiene 24 horas para mandar la oferta en Steam. El acuerdo solo se puede cambiar en los primeros 15 minutos. Cancelar después, decir que el intercambio está hecho sin ser verdad, pedir que se cierre antes de esas 24 horas, o no enviar la oferta a tiempo si la otra persona cancela por eso, cuenta como romper el acuerdo: la primera vez en 90 días es un aviso; después, 2, 7 y 30 días sin intercambiar. Se aplica de forma automática. Puedes apelar y lo revisa una persona.</p>
  <h2>Moderación</h2>
  <p>Los moderadores pueden retirar anuncios o mensajes, avisarte o impedirte intercambiar hasta 90 días cada vez. Se te dice el motivo y puedes apelar una vez; la apelación la revisa otro moderador.</p>
  <h2>Disponibilidad y responsabilidad</h2>
  <p>El servicio es una beta y se ofrece tal como está. Puede pararse, cambiar o dejar de ser compatible con Steam. En la medida en que la ley lo permite, no respondemos del resultado de los intercambios entre usuarios. Nada de esto limita los derechos que la ley te da como consumidor.</p>
  <h2>Terminar</h2>
- <p>Puedes borrar tu cuenta cuando quieras en Ajustes › Tus datos.</p>
+ <p>Puedes borrar tu cuenta cuando quieras en Ajustes › Tus datos. Si vuelves, las penalizaciones de los últimos 90 días siguen contando.</p>
  <p className="muted">CS2, Counter-Strike, Steam y las imágenes de los objetos pertenecen a Valve Corporation. SkinTandem no está afiliado a Valve ni cuenta con su respaldo.</p>
 </>}

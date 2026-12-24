@@ -70,7 +70,7 @@
 
 /* Accessory artwork occupies a separate strip. It never simulates in-game placement. */
 .itemvisual{container-type:inline-size}
-.itemvisual .skin-visual-button{display:grid;place-items:center;min-width:0;background:none;border:0;padding:0;cursor:pointer}
+.itemvisual .skin-visual-button{display:grid;grid-template-rows:minmax(0,1fr);height:100%;place-items:center;min-width:0;background:none;border:0;padding:0;cursor:pointer}
 /* S10-G: stickers overlay the bottom of the image; the weapon keeps its full size (was shrunk to 86px). */
 .st-preview{position:absolute;bottom:7px;right:7px;display:grid;place-items:center;width:34px;height:34px;background:var(--overlay-bg);border:1px solid var(--c-ffffff25,#ffffff25);border-radius:6px;color:var(--text);cursor:pointer}
 .st-preview svg{width:19px;height:19px}

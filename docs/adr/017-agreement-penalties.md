@@ -14,3 +14,14 @@
 
 ## Residual risk
 - A recipient could receive the offer, ignore it and say after 24 hours that it never came. The sender's extension leaves a record that prevents it; without it, the sender can appeal. The first time is only a warning.
+
+## Changes in S25-C (2026-12-24)
+The local tests with fictional accounts found ways around the penalty and ways to hold someone else's skins:
+- An agreement can be reopened only in the first 15 minutes. Later: go ahead, cancel, or close it by mutual consent (ADR-010, no penalty).
+- "I have my skins" from one side no longer blocks the other for 48 hours. Canceling first reads both inventories. If the exchange happened, it completes. If any skin has left, it cannot be canceled. Otherwise, one hour after the claim it can: when both reads show every skin still with its owner and the sender made the claim, the sender is penalized; if they cannot be read, nobody is.
+- An offer number typed by hand, never seen by an extension, blocks canceling only until the 24 hours are up. Then the recipient cancels without penalty for anyone.
+- Asking for closure before the 24 hours are up and closing alone is penalized to whoever asked, not to the sender.
+- Penalties survive deleting the account: `penalty_records` keeps the sanction id, its date and an HMAC of the SteamID for 90 days.
+- Reminders to the sender 12 and 3 hours before the deadline, and to both when it passes.
+
+Still open: a recipient who agrees and then declines on Steam is not penalized, because SkinTandem cannot see whether that offer had the agreed skins. Observations come from the person's own browser and could be forged.

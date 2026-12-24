@@ -6,6 +6,7 @@ import {useMemo,useState} from 'react';
 import './bulk-list.css';
 import {type Item,money,LocalModal} from './Market';
 import {Pic} from './Swap';
+import {useMore} from '../use-more';
 import {DEFAULT_MARGIN_PCT} from '../listing-terms';
 import {bulkPreview,bulkResultText,bulkSelection,bulkCategories} from '../bulk-list';
 import {currencySymbol,toEuroCents} from '../currency';
@@ -31,6 +32,7 @@ export function BulkList({items,api,onClose,onDone,defaults}:{items:Item[];api:A
  const estimate=p.rows.reduce((a,r)=>a+(r.estimate??0),0);
  const typeName=(id:string)=>ITEM_CATEGORIES.find(c=>c.id===id)?.name??id;
  const toggle=(id:string)=>setSkipIds(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
+ const more=useMore(items.length,40,items);
  async function confirm(){
   if(!valid||!minValid||busy||!n)return;setBusy(true);setError('');
   try{const r=await api<{listed:string[];skipped:{assetId:string;code:string}[]}>('/listings/bulk','POST',{assetIds:chosen.map(x=>x.id),marginPct:m,maxDiscountPct:d,wants:{kind:'open'}});onDone(bulkResultText(r))}
@@ -42,10 +44,10 @@ export function BulkList({items,api,onClose,onDone,defaults}:{items:Item[];api:A
    <div className="bulk-margins" role="group" aria-label={tr('Asking margin (%)')}>{MARGINS.map(x=><button type="button" key={x} aria-pressed={valid&&m===x} onClick={()=>setMargin(String(x))}>{x===0?tr('Estimate'):signed(x)}</button>)}
     <label><input inputMode="decimal" aria-label={tr('Another margin (%)')} value={margin} onChange={e=>setMargin(e.target.value)}/><span aria-hidden="true">%</span></label></div>
    {!valid&&<div className="mi-feedback red" role="alert">{tr('Margin must be between −90 % and 500 %, and the discount between 0 % and 95 % (or empty).')}</div>}
-   <ul className="bulk-rows" aria-label={tr('Listing preview')}>{items.map(x=>{const r=rows.get(x.id)!,why=reasons.get(x.id),byHand=why==='unticked';
+   <ul className="bulk-rows" aria-label={tr('Listing preview')}>{items.slice(0,more.shown).map(x=>{const r=rows.get(x.id)!,why=reasons.get(x.id),byHand=why==='unticked';
     return <li key={x.id} className={why?'off':undefined}><Pic size="sm" item={x}/><span className="bulk-name"><b>{x.title}</b><small>{[x.wear,x.phase].filter(Boolean).join(' · ')||typeName(x.category)}</small></span>
      <span className="bulk-price"><b>{r.asking===null?tr('No price yet'):money(r.asking)}</b><small>{r.estimate===null?'':money(r.estimate)}</small></span>
-     <button type="button" className="iconbtn" disabled={!!why&&!byHand} aria-label={(why?tr('List {0}',x.title):tr('Leave out {0}',x.title))} title={why?tr('Put back'):tr('Leave out')} onClick={()=>toggle(x.id)}>{why?'+':'×'}</button></li>})}</ul>
+     <button type="button" className="iconbtn" disabled={!!why&&!byHand} aria-label={(why?tr('List {0}',x.title):tr('Leave out {0}',x.title))} title={why?tr('Put back'):tr('Leave out')} onClick={()=>toggle(x.id)}>{why?'+':'×'}</button></li>})}{more.shown<items.length&&<li ref={more.ref} className="more-mark" aria-hidden="true"/>}</ul>
    <details className="bulk-more"><summary>{tr('More options')}</summary><div>
     <label className="bulk-line"><span>{tr('Largest discount you accept')}</span><span className="bulk-pct"><input className="input" inputMode="decimal" placeholder={tr('No minimum')} aria-label={tr('Maximum discount (%)')} value={discount} onChange={e=>setDiscount(e.target.value)}/>%</span></label>
     <label className="bulk-line"><span>{tr('Leave out skins worth less than')}</span><span className="bulk-pct"><input className="input" inputMode="decimal" placeholder="0" aria-label={tr('Leave out skins worth less than')} value={minText} onChange={e=>setMinText(e.target.value)}/>{currencySymbol}</span></label>

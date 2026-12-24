@@ -56,7 +56,7 @@ Group the p95 by `route`. Market and matching queries grow with listings. `/metr
 `skintandem_db_idle_client_errors_total` rising: PostgreSQL is closing pooled connections (restart, failover, `idle_session_timeout`, a proxy). The API reconnects by itself (0.4.2). If it is sustained, check the server logs and proxy timeouts.
 
 ### Rate-limit spikes
-Look at which `bucket`. `ip`/`login`: scraping or credential stuffing; block upstream. `message`/`report`/`tradeCreate`: possible spam account; review in Moderation. Limits are per process (ADR in `docs/api.md`).
+Look at which `bucket`. `ip`/`login`: scraping or credential stuffing; block upstream. `message`/`report`/`sync`: possible spam account; review in Moderation. Limits are per process (ADR in `docs/api.md`).
 
 ### Moderation backlog
 Open the Moderation tab. Appeals need a moderator other than the one who issued the sanction (ADR-006); check that a second moderator is on call.

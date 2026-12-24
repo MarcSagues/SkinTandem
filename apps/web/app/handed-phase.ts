@@ -12,12 +12,27 @@ export const canceledEvent=(t:Pick<TradeDetail,'status'|'events'>)=>t.status==='
 /** The same numbers as the API (service.ts cancelAgreement). */
 export const CANCEL_GRACE_MINUTES=15,SEND_WITHIN_HOURS=24;
 export const sendDeadline=(t:Pick<TradeDetail,'events'>):Date|null=>{const at=t.events.filter(e=>e.kind==='AGREEMENT_REACHED').at(-1)?.created_at;return at?new Date(Date.parse(at)+SEND_WITHIN_HOURS*3_600_000):null};
+/** S25-C: how long someone's "I have my skins" holds the trade while both inventories are looked at. */
+export const CLAIM_CHECK_MINUTES=60;
+/** An agreement can only be changed in the first minutes; later, go ahead or cancel. */
+export const canReopen=(t:Pick<TradeDetail,'events'>,now=Date.now())=>{const end=sendDeadline(t)?.getTime();return end!==undefined&&now<end-SEND_WITHIN_HOURS*3_600_000+CANCEL_GRACE_MINUTES*60_000};
+/** When the first "I have my skins" of this agreement was said. */
+const claimedAt=(t:Pick<TradeDetail,'events'|'revision'>)=>{const e=t.events.filter(e=>e.kind==='EXCHANGE_CONFIRMED'&&Number(e.payload?.revision)===t.revision.number).map(e=>Date.parse(e.created_at));return e.length?Math.min(...e):null};
+/** While the claim is being checked: until when. Null when there is nothing to wait for. */
+export const claimWait=(t:TradeDetail,now=Date.now()):Date|null=>{const at=claimedAt(t),end=at===null?null:at+CLAIM_CHECK_MINUTES*60_000;return end!==null&&end>now&&!canReopen(t,now)?new Date(end):null};
 /** What canceling means for the person who presses it. */
-export function cancelCost(t:TradeDetail,actor:string,now=Date.now()):'grace'|'not-sent'|'failed'|'penalty'{
- const end=sendDeadline(t)?.getTime()??now,sight=latestSighting(t.steamObservations??[]);
+export function cancelCost(t:TradeDetail,actor:string,now=Date.now()):'grace'|'not-sent'|'failed'|'claimed'|'penalty'{
+ const end=sendDeadline(t)?.getTime()??now,sight=latestSighting(t.steamObservations??[]),said=confirmedBy(t);
  if(now<end-SEND_WITHIN_HOURS*3_600_000+CANCEL_GRACE_MINUTES*60_000)return 'grace';
  if(sight)return sight.state==='CANCELED'&&actor===t.initiatorId?'penalty':'failed';
+ if(said.length)return actor===t.recipientId&&!said.includes(actor)?'claimed':'penalty';
  return now>=end&&actor===t.recipientId?'not-sent':'penalty';
+}
+/** An offer waits on Steam: seen there, or its number was typed by hand less than a day after the agreement. */
+export function offerOnSteam(t:TradeDetail,now=Date.now()):boolean{
+ const sight=latestSighting(t.steamObservations??[]);
+ if(sight)return !['DECLINED','CANCELED','EXPIRED','INVALID','COUNTERED'].includes(sight.state);
+ return !!t.steamOfferId&&!confirmedBy(t).length&&now<(sendDeadline(t)?.getTime()??now);
 }
 export type Phase='send'|'wait-send'|'their-turn'|'your-turn'|'mobile'|'checking'|'confirm'|'done'|'canceled'|'other';
 export function handedPhase(t:TradeDetail,actor:string):Phase{

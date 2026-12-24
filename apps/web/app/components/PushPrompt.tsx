@@ -1,0 +1,25 @@
+'use client';
+// S25-C (Marc): "add Chrome notifications if people accept them". Asked where it helps, and never again once dismissed.
+import {useState} from 'react';
+import {tr} from '../i18n';
+import {usePush} from '../push';
+import type {Api} from '../api-types';
+import './push-prompt.css';
+
+const KEY='skintandem.push-asked';
+const dismissed=()=>{try{return localStorage.getItem(KEY)==='1'}catch{return false}};
+export default function PushPrompt({api}:{api:Api}){
+ const push=usePush(api),[gone,setGone]=useState(dismissed);
+ if(gone||push.state!=='off')return null;
+ return <div className="push-prompt"><svg className="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>
+  <div><strong>{tr('Get notified in this browser')}</strong><small>{push.error||tr('Offers, messages and deadlines, even with SkinTandem closed.')}</small></div>
+  <button type="button" className="btn sm primary" disabled={push.busy} onClick={()=>void push.set(true)}>{tr('Turn on')}</button>
+  <button type="button" className="iconbtn" aria-label={tr('Do not ask again')} title={tr('Do not ask again')} onClick={()=>{try{localStorage.setItem(KEY,'1')}catch{/* private mode */}setGone(true)}}>×</button></div>;
+}
+/** Settings: always there, on or off. */
+export function PushSetting({api}:{api:Api}){
+ const {state,busy,error,set}=usePush(api);
+ if(!state)return null;
+ return <div className="set-row"><div><label htmlFor="set-push"><strong>{tr('Notifications in this browser')}</strong></label><small role={error?'alert':undefined}>{error||(state==='blocked'?tr('You blocked them for this site. Allow them in the browser, next to the address.'):state==='unsupported'?tr('This browser cannot show them. On iPhone, add SkinTandem to the home screen first.'):tr('Offers, messages and deadlines, even with SkinTandem closed.'))}</small></div>
+  <input id="set-push" type="checkbox" checked={state==='on'} disabled={busy||state==='blocked'||state==='unsupported'} onChange={e=>void set(e.target.checked)}/></div>;
+}

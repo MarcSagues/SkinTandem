@@ -2,7 +2,7 @@ import { Body, Controller, Get, Headers, HttpCode, Inject, Param, Post } from '@
 import { ApiTags } from '@nestjs/swagger';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Database } from './db.ts';
-import { Id, SteamObservationsInput } from '../../../packages/contracts/src/index.ts';
+import { ExpectedVersion, Id, SteamObservationsInput } from '../../../packages/contracts/src/index.ts';
 import { Actor, Anonymous } from './auth.ts';
 import { fail } from './errors.ts';
 import { RateLimit } from './rate-limit.ts';
@@ -25,12 +25,18 @@ const hash = (token: string) => createHash('sha256').update('skintandem-extensio
 export class TradeCompletion {
   private readonly checked = new Map<string, number>();
   private readonly read = new Map<string, number>();
-  constructor(private readonly db: Database, private readonly market: MarketplaceService, private readonly holdings: Holdings, private readonly now: () => number = Date.now) {}
+  constructor(private readonly db: Database, private readonly market: MarketplaceService, private readonly holdings: Holdings, private readonly now: () => number = Date.now, private readonly autoList?: { run(): Promise<number> }) {}
 
   async received(actor: string, id: string) {
     const trade = await this.market.confirmReceived(actor, id);
     void (trade.status === 'CLOSED_UNVERIFIED' ? this.refresh() : this.check(id)).catch(() => {});
     return trade;
+  }
+  /** S25-C: when someone said the exchange is done, both inventories are read first: if it really happened, it completes. */
+  async cancel(actor: string, id: string, expectedVersion: number) {
+    await this.market.detail(actor, id); // only its two traders
+    if (await this.market.hasClaim(id) && await this.check(id)) return this.market.detail(actor, id);
+    return this.market.cancelAgreement(actor, id, expectedVersion);
   }
   async observe(actor: string, items: Sighting[]) {
     const result = await this.market.observeSteam(actor, items);
@@ -57,7 +63,8 @@ export class TradeCompletion {
   async refresh(): Promise<number> {
     const stale = await this.db.query<{ owner: string; id: string }>(`SELECT s.user_id AS owner,(SELECT i.id FROM inventory_items i WHERE i.owner_id=s.user_id AND i.source='steam' ORDER BY i.removed_at IS NULL DESC,i.id LIMIT 1) AS id
       FROM steam_inventory_sync s JOIN users u ON u.id=s.user_id WHERE u.deleted_at IS NULL AND s.last_success_at>now()-interval '30 days' AND EXISTS(SELECT 1 FROM app_sessions a WHERE a.actor_id=u.id)
-        AND (s.last_result='REFRESH_REQUIRED' OR (s.last_success_at<now()-interval '18 hours' AND EXISTS(SELECT 1 FROM listings l WHERE l.owner_id=u.id AND l.status='active')))
+        AND (s.last_result='REFRESH_REQUIRED' OR (s.last_success_at<now()-interval '18 hours' AND EXISTS(SELECT 1 FROM listings l WHERE l.owner_id=u.id AND l.status='active'))
+          OR (s.last_success_at<now()-interval '6 hours' AND EXISTS(SELECT 1 FROM user_settings p WHERE p.user_id=u.id AND p.auto_list_since IS NOT NULL)))
       ORDER BY (s.last_result='REFRESH_REQUIRED') DESC,s.last_attempt_at LIMIT 20`);
     let read = 0;
     for (const { owner, id } of stale.filter(x => x.id && this.now() - (this.read.get(x.owner) ?? 0) >= RECHECK_MS).slice(0, 5)) {
@@ -68,6 +75,7 @@ export class TradeCompletion {
   }
   /** Steam's public inventory can lag, so trades with one word are looked at again for two days. */
   async sweep() {
+    await this.market.remindAgreements();
     for (const [id, at] of this.checked) if (this.now() - at > GIVE_UP_HOURS * 3_600_000) this.checked.delete(id);
     const open = await this.db.query<{ id: string }>(`SELECT t.id FROM trades t WHERE t.status IN ('AGREED','PENDING_ON_STEAM') AND (
         EXISTS(SELECT 1 FROM steam_offer_observations o WHERE o.trade_id=t.id AND o.state='ACCEPTED' AND o.seen_at>now()-make_interval(hours=>$1::int))
@@ -75,6 +83,7 @@ export class TradeCompletion {
       ORDER BY t.updated_at DESC LIMIT 50`, [GIVE_UP_HOURS]);
     let completed = 0;
     await this.refresh();
+    await this.autoList?.run();
     for (const { id } of open.filter(t => this.now() - (this.checked.get(t.id) ?? 0) >= RECHECK_MS).slice(0, 5)) if (await this.check(id)) completed++;
     return completed;
   }
@@ -118,9 +127,10 @@ const parse = <T>(schema: { safeParse(v: unknown): { success: true; data: T } | 
 @Controller('api/v1')
 export class TradeCompletionController {
   constructor(@Inject(TRADE_COMPLETION) private readonly svc: TradeCompletion) {}
-  @RateLimit('tradeCreate') @HttpCode(200) @Post('trades/:id/received') received(@Actor() actor: string, @Param('id') id: string) { return this.svc.received(actor, parse(Id, id)); }
+  @HttpCode(200) @Post('trades/:id/received') received(@Actor() actor: string, @Param('id') id: string) { return this.svc.received(actor, parse(Id, id)); }
   @RateLimit('message') @HttpCode(200) @Post('me/steam-observations') observe(@Actor() actor: string, @Body() body: unknown) { return this.svc.observe(actor, parse(SteamObservationsInput, body).items); }
-  @RateLimit('tradeCreate') @HttpCode(200) @Post('me/extension-token') token(@Actor() actor: string) { return this.svc.issueToken(actor); }
+  @HttpCode(200) @Post('trades/:id/cancel') cancel(@Actor() actor: string, @Param('id') id: string, @Body() body: unknown) { return this.svc.cancel(actor, parse(Id, id), parse(ExpectedVersion, body).expectedVersion); }
+  @RateLimit('message') @HttpCode(200) @Post('me/extension-token') token(@Actor() actor: string) { return this.svc.issueToken(actor); }
   // Called by the extension in the background: its own token, no cookies.
   @Anonymous() @RateLimit('public') @Get('extension/watch') async watch(@Headers('authorization') auth?: string) { return this.svc.watch(await this.svc.ownerOf(auth)); }
   @Anonymous() @RateLimit('public') @HttpCode(200) @Post('extension/observations') async report(@Headers('authorization') auth: string | undefined, @Body() body: unknown) { return this.svc.observe(await this.svc.ownerOf(auth), parse(SteamObservationsInput, body).items); }

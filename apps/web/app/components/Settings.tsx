@@ -7,6 +7,8 @@ import {useEffect,useState} from 'react';
 import {TradingSetupPanel} from './TradingSetup';
 import {canHaveExtension,useExtension} from '../extension';
 import AccountData from './AccountData';
+import {PushSetting} from './PushPrompt';
+import AutoListSetting from './AutoListSetting';
 import Avatar from './Avatar';
 import {money} from './Market';
 import './settings.css';
@@ -19,9 +21,10 @@ export default function Settings({api,me,onSetupChanged,onExtension}:{api:Api;me
  const [look,setLook]=useState<Appearance>(()=>loadAppearance());
  const [margin,setMargin]=useState(''),[discount,setDiscount]=useState(''),[state,setState]=useState<'loading'|'ready'|'saving'>('loading'),[msg,setMsg]=useState<{tone:'green'|'red';text:string}|null>(null);
  useEffect(()=>{let live=true;api<ListingDefaults>('/me/settings').then(d=>{if(!live)return;setMargin(String(d.defaultMarginPct));setDiscount(d.defaultMaxDiscountPct==null?'':String(d.defaultMaxDiscountPct));setState('ready')}).catch(()=>{if(live){setMargin('8');setState('ready')}});return()=>{live=false}},[api]);
- const [shown,setShown]=useState<boolean|null>(null);
- useEffect(()=>{let live=true;api<{visible:boolean}>('/me/directory').then(r=>{if(live)setShown(r.visible)}).catch(()=>{});return()=>{live=false}},[api]);
+ const [shown,setShown]=useState<boolean|null>(null),[steamShown,setSteamShown]=useState<boolean|null>(null);
+ useEffect(()=>{let live=true;api<{visible:boolean;steamProfile:boolean}>('/me/directory').then(r=>{if(live){setShown(r.visible);setSteamShown(r.steamProfile)}}).catch(()=>{});return()=>{live=false}},[api]);
  async function show(visible:boolean){setShown(visible);try{await api('/me/directory','PATCH',{visible})}catch(e){setShown(!visible);setMsg({tone:'red',text:e instanceof Error?e.message:tr('Could not save')})}}
+ async function showSteam(steamProfile:boolean){setSteamShown(steamProfile);try{await api('/me/directory','PATCH',{steamProfile})}catch(e){setSteamShown(!steamProfile);setMsg({tone:'red',text:e instanceof Error?e.message:tr('Could not save')})}}
  function change(next:Appearance){setLook(next);saveAppearance(next);applyAppearance(next)}
  const preview=resolveMode(look.mode,typeof matchMedia==='function'&&matchMedia('(prefers-color-scheme: light)').matches);
  async function save(e:React.FormEvent){
@@ -40,9 +43,11 @@ export default function Settings({api,me,onSetupChanged,onExtension}:{api:Api;me
   <nav className="set-nav" aria-label={tr('Settings sections')}>{sections.map(([id,label])=><a key={id} href={'#'+id} onClick={e=>{e.preventDefault();document.getElementById(id!)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}}>{label}</a>)}</nav>
   <div className="set-body">
    <section id="account" aria-label={tr('Account')}><div className="set-account"><Avatar name={me?.display_name??'?'} hash={me?.avatar_hash}/><div><strong>{me?.display_name}</strong><small>{me?.identity_verified?tr('Signed in with your verified Steam account'):tr('Demo account')}</small></div></div>
-    <div className="set-rows set-directory"><div className="set-row"><div><label htmlFor="set-directory"><strong>{tr('Show me in Traders')}</strong></label><small>{tr('Your name and the estimated value of your public inventory. Turning it off does not hide your listings.')}</small></div><input id="set-directory" type="checkbox" checked={shown??true} disabled={shown===null} onChange={e=>void show(e.target.checked)}/></div></div></section>
+    <div className="set-rows set-directory"><div className="set-row"><div><label htmlFor="set-directory"><strong>{tr('Show me in Traders')}</strong></label><small>{tr('Your name and the estimated value of your public inventory. Turning it off does not hide your listings.')}</small></div><input id="set-directory" type="checkbox" checked={shown??true} disabled={shown===null} onChange={e=>void show(e.target.checked)}/></div>
+     <div className="set-row"><div><label htmlFor="set-steam-profile"><strong>{tr('Show my Steam profile')}</strong></label><small>{tr('A link to it on your SkinTandem profile. Whoever trades with you still sees it on Steam.')}</small></div><input id="set-steam-profile" type="checkbox" checked={steamShown??true} disabled={steamShown===null} onChange={e=>void showSteam(e.target.checked)}/></div>
+     <PushSetting api={api}/></div></section>
    <section id="steam" aria-labelledby="steam-title"><h2 id="steam-title">{tr('Steam trading')}</h2><div className="set-rows"><TradingSetupPanel api={api} onChanged={onSetupChanged}/></div></section>
-   <section id="listings" aria-labelledby="defaults-title"><h2 id="defaults-title">{tr('Listing defaults')}</h2>
+   <section id="listings" aria-labelledby="defaults-title"><h2 id="defaults-title">{tr('Listing defaults')}</h2><AutoListSetting api={api}/>
     <form className="set-rows" onSubmit={e=>void save(e)}>
      <div className="set-row"><div><label htmlFor="set-margin"><strong>{tr('Asking margin')}</strong></label><small>{tr('Added to the market estimate to get your asking value.')}</small></div><span className="set-num"><input id="set-margin" type="number" step=".5" min="-90" max="500" className="input" value={margin} onChange={e=>setMargin(e.target.value)} disabled={state==='loading'}/>%</span></div>
      <div className="set-row"><div><label htmlFor="set-discount"><strong>{tr('Maximum discount')}</strong></label><small>{tr('How far below your asking value. Other traders get a warning under it; offers are never blocked.')}</small></div><span className="set-num"><input id="set-discount" type="number" step=".5" min="0" max="95" className="input" placeholder={tr('None')} value={discount} onChange={e=>setDiscount(e.target.value)} disabled={state==='loading'}/>%</span></div>

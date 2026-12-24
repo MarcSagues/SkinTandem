@@ -1,6 +1,7 @@
 """Optional local UI smoke test. Run with a fresh memory:// API and the Next dev server.
 Requires Python Playwright and a Chromium executable. Does not connect to Steam.
 """
+import re
 import os
 
 from pathlib import Path
@@ -15,7 +16,12 @@ def shot(page,name):
 
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"),headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-    page=browser.new_page(viewport={"width":1440,"height":920},device_scale_factor=1)
+    SEEN='for(const a of ["alice","bob","charlie","mod","mod2"])try{localStorage.setItem("skintandem.welcome."+a,"1")}catch{}'
+    # S25-C: the first visit shows what to set up; closing it is remembered.
+    first=browser.new_page();first.goto(URL);first.get_by_role("button",name=re.compile("Alice")).first.click()
+    first.get_by_role("dialog",name=re.compile("Welcome")).get_by_role("button",name="Continue").click();first.reload()
+    first.get_by_role("navigation",name="Primary").wait_for();first.wait_for_timeout(500);assert first.get_by_role("dialog").count()==0;first.close()
+    page=browser.new_page(viewport={"width":1440,"height":920},device_scale_factor=1);page.add_init_script(SEEN)
     # S25-A: the extension prompt opens on every agreed trade without it.
     page.add_locator_handler(page.get_by_role("button",name="Not now",exact=True),lambda b:b.click())
     page.set_default_timeout(12000)
@@ -111,7 +117,7 @@ with sync_playwright() as p:
     shot(page,"04-agreed.png")
     page.get_by_label("Test account").select_option("charlie")
     nav.get_by_role("button",name="Trades").click()
-    page.get_by_role("tab",name="Completed").click()
+    page.get_by_role("tab",name="Closed trades").click()
     expect(page.get_by_text("Item committed elsewhere",exact=True)).to_be_visible()
     page.get_by_role("button",name="Notifications",exact=False).click()
     expect(page.get_by_text("Offer closed: an item was committed to another agreement",exact=True)).to_be_visible()
@@ -257,6 +263,7 @@ with sync_playwright() as p:
     expect(page.get_by_role("heading",name="Alice sends you the offer on Steam")).to_be_visible()
     # Verify mobile first viewport + no horizontal overflow.
     mobile=browser.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=2)
+    mobile.add_init_script(SEEN)
     mobile.goto(URL)
     mobile.get_by_role("button",name="Alice",exact=False).first.click()
     expect(mobile.get_by_role("heading",name="Market",exact=True)).to_be_visible()

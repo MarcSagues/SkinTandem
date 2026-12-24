@@ -61,8 +61,8 @@ test('HTTP: address cap applies before authentication, so unauthenticated floods
   });
 });
 
-test('HTTP: chat messages and new offers are capped per actor without affecting the other participant', async () => {
-  await withApp({ message: { limit: 2, windowMs: 60_000 }, tradeCreate: { limit: 1, windowMs: 600_000 } }, async url => {
+test('HTTP: chat messages are capped per actor without affecting the other participant; offers are not', async () => {
+  await withApp({ message: { limit: 2, windowMs: 60_000 } }, async url => {
     const alice = await login(url, 'alice'), bob = await login(url, 'bob');
     const as = (s: typeof alice) => ({ 'content-type': 'application/json', origin, cookie: s.cookie, 'x-csrf-token': s.data.csrfToken });
     const post = (s: typeof alice, path: string, body: unknown) => fetch(url + path, { method: 'POST', headers: as(s), body: JSON.stringify(body) });
@@ -70,7 +70,8 @@ test('HTTP: chat messages and new offers are capped per actor without affecting 
     assert.equal(trade.status, 201);
     const id = (await trade.json() as any).id;
     const second = await post(alice, '/trades', { recipientId: 'charlie', offeredAssetIds: ['a-knife'], requestedAssetIds: ['c-knife'] });
-    assert.equal(second.status, 429);
+    assert.equal(second.status, 201);
+    for (let i = 0; i < 40; i++) assert.notEqual((await post(alice, `/trades/${id}/received`, {})).status, 429);
     assert.equal((await post(alice, `/trades/${id}/messages`, { body: 'hola' })).status, 201);
     assert.equal((await post(alice, `/trades/${id}/messages`, { body: 'hola 2' })).status, 201);
     const limited = await post(alice, `/trades/${id}/messages`, { body: 'hola 3' });

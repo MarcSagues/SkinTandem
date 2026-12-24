@@ -1319,4 +1319,13 @@ export const ES:Record<string,string>={
  "No":"No",
  "Custom":"Personalizado",
  "Your own margin (%)":"Tu propio margen (%)",
+ "{0} listings updated.":"{0} anuncios actualizados.",
+ "Edit 1 listing":"Editar 1 anuncio",
+ "Edit {0} listings":"Editar {0} anuncios",
+ "Save {0}":"Guardar {0}",
+ "Edit {0}":"Editar {0}",
+ "You accept in exchange":"Aceptas a cambio",
+ "What each one had":"Lo que tenía cada una",
+ "Any offer":"Cualquier oferta",
+ "As it was":"Como estaba",
 };

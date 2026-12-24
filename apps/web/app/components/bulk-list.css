@@ -20,3 +20,4 @@
 .bulk-types{display:flex;flex-wrap:wrap;gap:6px}.bulk-types button{all:unset;cursor:pointer;border:1px solid var(--border-light);border-radius:8px;padding:7px 11px;font-size:13.5px}.bulk-types .off{color:var(--muted);text-decoration:line-through;border-style:dashed}.bulk-types button:focus-visible{outline:2px solid var(--accent)}
 .bulk-go{min-width:150px}
 @media(max-width:600px){.bulk-hero strong{font-size:34px}.bulk-margins{grid-template-columns:repeat(4,minmax(0,1fr))}.bulk-margins label{grid-column:1/-1;border-right:0;border-bottom:1px solid var(--border-light)}.bulk-rows li{gap:10px;grid-template-columns:auto minmax(0,1fr) auto 30px}.bulk-go{flex:1}}
+.bulk-line>span:first-child{flex:none;max-width:60%}.bulk-line .select{min-width:0;max-width:300px}

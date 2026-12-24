@@ -46,3 +46,13 @@ test('bulk input is bounded and has the single-listing defaults', () => {
   assert.throws(() => BulkListingInput.parse({ assetIds: ['a1', 'a1'], wants: { kind: 'open' } }));
   assert.throws(() => BulkListingInput.parse({ assetIds: Array.from({ length: 1001 }, (_, i) => 'a' + i), wants: { kind: 'open' } }));
 });
+
+test('S26-F: editing several listings changes the margin and keeps what each one accepted and its minimum', () => fixture(async (db, market, [a, b, c]) => {
+  await market.createListing(ACTOR, { assetId: a!, marginPct: 5, maxDiscountPct: 12, wants: { kind: 'category', category: 'knife' } });
+  await market.createListing(ACTOR, { assetId: b!, marginPct: 5, maxDiscountPct: null, wants: { kind: 'range', minMinor: 100, maxMinor: 200 } });
+  const of = async () => (await db.query<Record<string, unknown>>("SELECT asset_id,wanted_kind,wanted_category,wanted_min_minor,ask_margin_pct::float8 AS m,max_discount_pct::float8 AS d FROM listings ORDER BY asset_id")).map(r => [r.asset_id, r.wanted_kind, r.wanted_category, r.wanted_min_minor, r.m, r.d]);
+  await market.createListings(ACTOR, BulkListingInput.parse({ assetIds: [a, b, c], marginPct: -3, wants: { kind: 'open' }, keep: ['wants', 'discount'] }));
+  assert.deepEqual(await of(), [[a, 'category', 'knife', null, -3, 12], [b, 'range', null, 100, -3, null], [c, 'open', null, null, -3, null]]);
+  await market.createListings(ACTOR, BulkListingInput.parse({ assetIds: [a, b], marginPct: 0, maxDiscountPct: 4, wants: { kind: 'open' } }));
+  assert.deepEqual((await of()).slice(0, 2), [[a, 'open', null, null, 0, 4], [b, 'open', null, null, 0, 4]]);
+}));

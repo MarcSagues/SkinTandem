@@ -33,7 +33,7 @@ with sync_playwright() as p:
     expect(page.get_by_role("heading",name="Market",exact=True)).to_be_visible()
     expect(page.locator(".resultbar .count")).to_have_text("4")
     expect(page.locator(".marketgrid article")).to_have_count(4)
-    expect(page.locator(".marketgrid").get_by_text("Your listing",exact=True)).to_have_count(1)
+    expect(page.locator(".marketgrid").get_by_role("button",name="Edit listing for",exact=False)).to_have_count(1)
     shot(page,"01-market.png")
     # S10-V: a click outside the inspect viewer only closes it; it must not open the card's item sheet behind.
     page.locator(".marketgrid .st-preview").first.click()

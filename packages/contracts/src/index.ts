@@ -77,7 +77,9 @@ export type MarketQueryDto=z.output<typeof MarketQuery>;
 // S25-A: a whole inventory at once.
 export const BULK_MAX=1000;
 export const BulkUnlistInput=z.object({assetIds:z.array(Id).min(1).max(BULK_MAX)}).strict();
-export const BulkListingInput=z.object({assetIds:z.array(Id).min(1).max(BULK_MAX).refine(ids=>new Set(ids).size===ids.length,'Duplicate asset ID'),marginPct:z.number().min(-90).max(500).default(8),maxDiscountPct:z.number().min(0).max(95).nullable().default(null),wants:Wants}).strict()
+export const BulkListingInput=z.object({assetIds:z.array(Id).min(1).max(BULK_MAX).refine(ids=>new Set(ids).size===ids.length,'Duplicate asset ID'),marginPct:z.number().min(-90).max(500).default(8),maxDiscountPct:z.number().min(0).max(95).nullable().default(null),wants:Wants,
+ /** S26-F: when editing skins already on the Market, what each one keeps as it was. */
+ keep:z.array(z.enum(['wants','discount'])).max(2).default([])}).strict()
  .superRefine((v,ctx)=>{if(v.wants.kind==='range'&&v.wants.maxMinor<v.wants.minMinor)ctx.addIssue({code:'custom',path:['wants','maxMinor'],message:'Maximum must be at least minimum'})});
 export type BulkListingDto=z.input<typeof BulkListingInput>;
 // S06-A: per-account defaults for new listings.

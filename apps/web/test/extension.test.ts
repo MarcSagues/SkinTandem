@@ -31,3 +31,12 @@ test('S23-F: the extension is only offered where browsers have extensions',async
  assert.equal(canHaveExtension('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36'),true);
  for(const agent of ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148 Safari/604.1 SkinTandemApp/1.0.0','Mozilla/5.0 (Linux; Android 15) Chrome/140.0 Mobile Safari/537.36'])assert.equal(canHaveExtension(agent),false);
 });
+
+test('S26-H: an extension that lost its mark on <html> is still recognised by its answer',async()=>{
+ const {extensionSeen,installedText}=await import('../app/extension');
+ assert.equal(extensionSeen(null,null,false),null,'nothing yet');
+ assert.equal(extensionSeen(null,'0.5.0',false),'0.5.0');
+ assert.equal(extensionSeen('0.5.0',null,false),'0.5.0','React rebuilt the page and dropped the mark');
+ const only=extensionSeen(null,null,true);assert.ok(only,'it answered');assert.equal(installedText(only!),'Installed');
+ assert.equal(extensionSeen(only,'0.5.0',true),'0.5.0','the version when it is known');
+});

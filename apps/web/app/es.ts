@@ -1329,4 +1329,10 @@ export const ES:Record<string,string>={
  "Any offer":"Cualquier oferta",
  "As it was":"Como estaba",
  "This trader already has 5 offers from you waiting for an answer. Withdraw one or wait for a reply.":"Este trader ya tiene 5 ofertas tuyas sin responder. Retira una o espera su respuesta.",
+ "This is how we will let you know.":"Así te avisaremos.",
+ "If you did not see it, Windows is hiding it: open Settings › System › Notifications, turn on Google Chrome and turn off Do not disturb.":"Si no lo has visto, Windows lo está ocultando: abre Configuración › Sistema › Notificaciones, activa Google Chrome y quita «No molestar».",
+ "If you did not see it, your Mac is hiding it: open System Settings › Notifications › Google Chrome and allow them.":"Si no lo has visto, tu Mac lo está ocultando: abre Ajustes del Sistema › Notificaciones › Google Chrome y permítelas.",
+ "If you did not see it, allow the notifications of this browser in the settings of your device.":"Si no lo has visto, permite las notificaciones de este navegador en los ajustes de tu dispositivo.",
+ "We have sent you a test notification":"Te hemos enviado un aviso de prueba",
+ "Send me a test":"Enviarme uno de prueba",
 };

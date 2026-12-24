@@ -10,6 +10,15 @@ const script=()=>'/sw.js?lang='+(locale==='es'?'es':'en')+'&api='+encodeURICompo
 export const keyBytes=(k:string)=>Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 const current=async()=>(await navigator.serviceWorker.getRegistration('/'))?.pushManager.getSubscription()??null;
 const CHANGED='skintandem-push';
+/** S26-H: shown by this browser itself, without the server: if it is not seen, the computer is hiding Chrome's notifications. */
+export async function testNotice(){
+ const reg=await navigator.serviceWorker.getRegistration('/');if(!reg)throw new Error('NO_WORKER');
+ await reg.showNotification('SkinTandem',{body:tr('This is how we will let you know.'),icon:'/apple-icon.png',badge:'/apple-icon.png',tag:'test'});
+}
+/** Where each system hides them. */
+export const noticeHelp=(agent:string)=>/Windows/.test(agent)?tr('If you did not see it, Windows is hiding it: open Settings › System › Notifications, turn on Google Chrome and turn off Do not disturb.')
+ :/Macintosh/.test(agent)?tr('If you did not see it, your Mac is hiding it: open System Settings › Notifications › Google Chrome and allow them.')
+ :tr('If you did not see it, allow the notifications of this browser in the settings of your device.');
 
 export async function turnOn(api:Api):Promise<PushState>{
  if(await Notification.requestPermission()!=='granted')return Notification.permission==='denied'?'blocked':'off';
@@ -32,16 +41,17 @@ export async function turnOff(api:Api):Promise<void>{
  window.dispatchEvent(new Event(CHANGED));
 }
 export function usePush(api:Api){
- const [state,setState]=useState<PushState|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [state,setState]=useState<PushState|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[tested,setTested]=useState(false);
  useEffect(()=>{
   let live=true;
   const read=async()=>{const s:PushState=!supported()?'unsupported':Notification.permission==='denied'?'blocked':await current().catch(()=>null)?'on':'off';if(live)setState(s)};
   void read();window.addEventListener(CHANGED,read);return()=>{live=false;window.removeEventListener(CHANGED,read)};
  },[]);
  const set=useCallback(async(on:boolean)=>{setBusy(true);setError('');
-  try{if(on)setState(await turnOn(api));else{await turnOff(api);setState('off')}window.dispatchEvent(new Event(CHANGED))}
+  try{if(on){const now=await turnOn(api);setState(now);if(now==='on')await testNotice().then(()=>setTested(true),()=>{})}else{await turnOff(api);setState('off')}window.dispatchEvent(new Event(CHANGED))}
   catch{setError(tr('This browser could not turn them on. Try again.'))}finally{setBusy(false)}},[api]);
- return {state,busy,error,set};
+ const test=useCallback(async()=>{setError('');try{await testNotice();setTested(true)}catch{setError(tr('This browser could not turn them on. Try again.'))}},[]);
+ return {state,busy,error,set,tested,test};
 }
 /** Once per visit to the site: the same browser, now with this account and language. */
 export async function renewPush(api:Api){try{if(supported()&&Notification.permission==='granted'&&await current())await turnOn(api)}catch{/* next visit */}}

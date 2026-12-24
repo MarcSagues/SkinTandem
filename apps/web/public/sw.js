@@ -25,8 +25,6 @@ const text = kind => (T[kind] || (/^(OFFER|TRADE)_SENT$|^OFFER_CREATED$/.test(ki
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => e.waitUntil((async () => {
-  const open = await self.clients.matchAll({ type: 'window' });
-  if (open.some(c => c.visibilityState === 'visible' && c.focused)) return; // already looking at SkinTandem
   let news = [];
   try {
     const get = (path, headers) => fetch(API + path, { credentials: 'include', cache: 'no-store', headers });
@@ -36,6 +34,9 @@ self.addEventListener('push', e => e.waitUntil((async () => {
     if (r && r.ok) news = (await r.json()).filter(n => !n.read_at && Date.now() - Date.parse(n.created_at) < 15 * 60_000);
   } catch { /* offline or signed out: a neutral notice below */ }
   const n = news[0], trade = n && n.trade_id && /^[A-Za-z0-9_-]{1,100}$/.test(n.trade_id) ? n.trade_id : null;
+  // S26-H: only skipped when that very trade is on screen; in any other page of the site it is still news.
+  const open = await self.clients.matchAll({ type: 'window' });
+  if (trade && open.some(c => c.visibilityState === 'visible' && c.focused && new URL(c.url).pathname === '/trades/' + trade)) return;
   // One notice per trade: a newer one takes its place.
   await self.registration.showNotification('SkinTandem', { body: n ? text(n.kind) : NEWS[es ? 0 : 1], icon: '/apple-icon.png', badge: '/apple-icon.png', tag: trade || 'news', renotify: true, data: { path: trade ? '/trades/' + trade : '/' } });
 })()));

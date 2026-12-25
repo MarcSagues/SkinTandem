@@ -34,7 +34,7 @@ export default function Spanish(){return <>
   <li>si activas la publicación automática, más o menos cada 6 horas.</li></ul>
  <h2>Qué ven los demás</h2>
  <ul><li><strong>Cualquiera, sin cuenta:</strong> las skins que publicas, con su desgaste, patrón, pegatinas, precio y lo que aceptas. No ve de quién son. Aun así, con los datos exactos de una skin alguien podría buscar a su dueño en webs que indexan inventarios públicos.</li>
-  <li><strong>Los usuarios registrados:</strong> tu nombre y avatar de Steam, tus anuncios y búsquedas, y las skins intercambiables que has sincronizado. También un enlace a tu perfil de Steam, que puedes ocultar en Ajustes.</li>
+  <li><strong>Los usuarios registrados:</strong> tu nombre y avatar de Steam, tus anuncios y búsquedas, y las skins intercambiables que has sincronizado. También enlaces a tu perfil de Steam y a tu ficha de CSGO-Rep, que puedes ocultar en Ajustes. CSGO-Rep es una web ajena: no le mandamos datos por nuestra cuenta, pero el enlace lleva tu SteamID.</li>
   <li><strong>Solo si lo activas:</strong> tu ficha en la página Traders con el valor total estimado de tu inventario. Puedes quitarla cuando quieras en Ajustes y seguir intercambiando igual.</li>
   <li><strong>Quien tiene un acuerdo contigo:</strong> tu Trade URL, para poder enviarte la oferta.</li>
   <li><strong>Los moderadores:</strong> el mensaje que se denuncia y, en una disputa o al revisar un acuerdo roto, los datos y el chat de ese intercambio, hasta 200 mensajes. Son personas autorizadas por el responsable y obligadas a guardar el secreto.</li></ul>

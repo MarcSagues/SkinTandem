@@ -47,6 +47,7 @@ export default function Profile({id,actor,api,onOwnInventory,onMakeOffer,onSetti
  const name=profile?.display_name??'';
  // S10-P: only a steamcommunity.com profile URL is ever linked.
  const steamUrl=profile?.steam_profile_url&&/^https:\/\/steamcommunity\.com\/profiles\/7656119\d{10}$/.test(profile.steam_profile_url)?profile.steam_profile_url:null;
+ const repUrl=own?null:csgoRepUrl(steamUrl);
  const offer=(itemId?:string)=>onMakeOffer({recipientId:id,recipientName:name,offeredAssetIds:[],requestedAssetIds:itemId?[itemId]:[]});
  const asListing=(x:Item):Listing=>({...x,listing_id:x.id,owner_name:name,accepts_items_i_own:false,mine:own});
  const listed=page?.items??[],rest=useMemo(()=>(all??[]).filter(x=>!x.listed&&!x.reserved&&x.tradable!==false).sort((a,b)=>b.price_minor-a.price_minor),[all]),more=useMore(rest.length,40,id);
@@ -64,10 +65,12 @@ export default function Profile({id,actor,api,onOwnInventory,onMakeOffer,onSetti
     </div>
     <div className="profile-actions">
      {steamUrl&&<a className="btn outline" href={steamUrl} target="_blank" rel="noopener noreferrer">{tr('Steam profile ↗')}</a>}
+     {repUrl&&<a className="btn outline" href={repUrl} target="_blank" rel="noopener noreferrer">CSGO-Rep ↗</a>}
      {own?<><button className="btn" onClick={onOwnInventory}>{tr('Manage inventory')}</button>{onSettings&&<button className="btn outline" onClick={onSettings}>{tr('Settings')}</button>}</>
       :<>{profile.blocked_by_me?<button className="btn" disabled={busy} onClick={()=>void setBlocked(false)}>{tr('Unblock')}</button>:<button className="btn primary" onClick={()=>offer()}>{tr('Make offer')}</button>}{!profile.blocked_by_me&&<button className="textbtn profile-report" onClick={()=>setBlocking(true)}>{tr('Block')}</button>}<button className="textbtn profile-report" aria-label={tr('Report trader')} onClick={()=>setReporting(true)}>{tr('Report')}</button></>}
     </div>
     <dl className="profile-facts">{profileFacts(profile).map(f=><div key={f.label}><dt>{f.label}</dt><dd className={f.tone}>{f.value}</dd></div>)}</dl>
+    {repUrl&&<small className="profile-rep">{tr('CSGO-Rep is another site, with reviews of money trades. Many good traders have no page there.')}</small>}
    </header>
    <h2 className="profile-listed">{own?tr('Your skins on the Market'):tr('Skins on offer')}{page?.total?<span>{page.total}</span>:null}</h2>
    {listed.length?<div className="marketgrid profile-grid">{grid(listed)}</div>
@@ -80,3 +83,6 @@ export default function Profile({id,actor,api,onOwnInventory,onMakeOffer,onSetti
   {reporting&&profile&&<ReportDialog api={api} targetKind="USER" targetId={id} subject={name} onClose={()=>setReporting(false)}/>}
  </>;
 }
+
+/** S26-AB: the same trader on csgo-rep.com, where people review money trades. Only a link: nothing is read from there. No Steam link, no this. */
+export const csgoRepUrl=(steamUrl:string|null|undefined)=>{const id=/^https:\/\/steamcommunity\.com\/profiles\/(7656119\d{10})$/.exec(steamUrl??'')?.[1];return id?'https://csgo-rep.com/profile/'+id:null};

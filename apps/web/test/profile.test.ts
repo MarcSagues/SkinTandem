@@ -24,3 +24,9 @@ test('S10-P: the Steam profile link is shown only for a steamcommunity.com profi
  assert.match(src,/steamcommunity\\\.com\\\/profiles\\\/7656119\\d\{10\}\$/);
  assert.match(src,/rel="noopener noreferrer"/);
 });
+
+test('S26-AB: the CSGO-Rep link exists only when the Steam profile is shown',async()=>{
+ const {csgoRepUrl}=await import('../app/components/Profile');
+ assert.equal(csgoRepUrl('https://steamcommunity.com/profiles/76561198000000001'),'https://csgo-rep.com/profile/76561198000000001');
+ for(const x of [null,undefined,'','https://steamcommunity.com/id/name','https://evil.example/profiles/76561198000000001'])assert.equal(csgoRepUrl(x),null);
+});

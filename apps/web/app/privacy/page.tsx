@@ -39,7 +39,7 @@ export default async function Page(props:LegalProps){
   <li>if you turn on automatic listing, about every 6 hours.</li></ul>
  <h2>What other people see</h2>
  <ul><li><strong>Anyone, without an account:</strong> the skins you list, with their wear, pattern, stickers, price and what you accept. They do not see whose they are. Even so, with the exact details of a skin someone could look for its owner on sites that index public inventories.</li>
-  <li><strong>Registered users:</strong> your Steam name and avatar, your listings and requests, and the tradable skins you have synced. Also a link to your Steam profile, which you can hide in Settings.</li>
+  <li><strong>Registered users:</strong> your Steam name and avatar, your listings and requests, and the tradable skins you have synced. Also links to your Steam profile and your CSGO-Rep page, which you can hide in Settings. CSGO-Rep is an unrelated site: we send it no data ourselves, but the link carries your SteamID.</li>
   <li><strong>Only if you turn it on:</strong> your entry on the Traders page with the estimated total value of your inventory. You can remove it at any time in Settings and keep trading as before.</li>
   <li><strong>A trader who has an agreement with you:</strong> your Trade URL, so that they can send you the offer.</li>
   <li><strong>Moderators:</strong> the message that is reported and, in a dispute or when reviewing a broken agreement, the details and chat of that trade, up to 200 messages. They are people authorised by the controller and bound to secrecy.</li></ul>

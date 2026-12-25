@@ -18,7 +18,8 @@ with sync_playwright() as p:
     # S26-X: SMOKE_BROWSER=webkit runs the same visit in Safari's engine, and firefox in Firefox.
     engine=os.environ.get("SMOKE_BROWSER","chromium")
     if engine=="chromium": browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"),headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-    else: browser=getattr(p,engine).launch(headless=True)
+    # Safari allows 100 changes of address in 10 seconds. A person makes two per screen; at full speed this script gets there.
+    else: browser=getattr(p,engine).launch(headless=True,slow_mo=150 if engine=="webkit" else 0)
     SEEN='for(const a of ["alice","bob","charlie","mod","mod2"])try{localStorage.setItem("skintandem.welcome."+a,"1")}catch{}'
     # S25-C: the first visit shows what to set up; closing it is remembered.
     first=browser.new_page();first.goto(URL);first.get_by_role("button",name=re.compile("Alice")).first.click()

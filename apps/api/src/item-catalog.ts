@@ -5,7 +5,7 @@ import {resolve} from 'node:path';
 export type CatalogRow={catalog_key:string;title:string;category:string;wears:string[];icons:Record<string,string>|null;rarity_color?:string|null};
 type Raw=[title:string,category:string,wears:string,flags:string,icon:string|Record<string,string|null>|null,color:string|null];
 type Entry={row:CatalogRow;words:string[];flat:string;rank:number};
-const slug=(s:string)=>s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,120);
+export const slug=(s:string)=>s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,120);
 const plain=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 /** Two titles are the same item whether or not they carry the ★ (the demo data has none). */
 export const itemKey=(title:string)=>title.replace(/★\s*/g,'').toLowerCase().trim();
@@ -19,7 +19,7 @@ function entry(row:CatalogRow):Entry{
  // Normal version first, then StatTrak™ and Souvenir; weapons before stickers, cases and the rest.
  return {row,words,flat:words.join(''),rank:(WEAPONS.has(row.category)?0:10)+(row.title.includes('StatTrak™')?1:row.title.startsWith('Souvenir ')?2:0)};
 }
-let all:{entries:Entry[];byKey:Map<string,CatalogRow>}|null=null;
+let all:{entries:Entry[];byKey:Map<string,CatalogRow>;bySlug:Map<string,CatalogRow>}|null=null;
 function load(){
  if(all)return all;
  const file=JSON.parse(readFileSync(resolve('apps/api/data/cs2-catalog.json'),'utf8')) as {prefix:string;items:Raw[]};
@@ -33,9 +33,11 @@ function load(){
   if(flags.includes('v'))add('Souvenir '+title,category,wears,icons,color);
   if(category==='sticker')add(title.replace(/^Sticker \|/,'Sticker Slab |'),'charm','',null,color);
  }
- return all={entries:rows.map(entry),byKey:new Map(rows.map(r=>[itemKey(r.title),r]))};
+ return all={entries:rows.map(entry),byKey:new Map(rows.map(r=>[itemKey(r.title),r])),bySlug:new Map(rows.filter(r=>!/^(★ )?(StatTrak™|Souvenir) /.test(r.title)).map(r=>[slug(r.title),r]))};
 }
 export const catalogItem=(title:string)=>load().byKey.get(itemKey(title));
+/** The plain version of a skin by its address: "ak-47-redline". */
+export const skinBySlug=(key:string)=>load().bySlug.get(key);
 function distance(a:string,b:string){let prev=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]!+1,prev[j]!+1,prev[j-1]!+(a[i-1]===b[j-1]?0:1));prev=next}return prev[b.length]!}
 /** Lower is better; Infinity does not match. Every typed word must start a word of the name, or be inside it. */
 function score(e:Entry,terms:string[],flat:string):number{

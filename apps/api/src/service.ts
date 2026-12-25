@@ -9,6 +9,7 @@ import { callReserve } from './staff.ts';
 import { TERMS_VERSION } from '../../../packages/contracts/src/index.ts';
 import type { CreateTradeDto, ReviseTradeDto, ListingDto, BulkListingDto, SettingsDto, RequestDto, MarketQueryDto } from '../../../packages/contracts/src/index.ts';
 import { searchCatalog, catalogItem } from './item-catalog.ts';
+import { groupSkins, skinList, skinPage } from './skin-pages.ts';
 import { MarketIndex, findListings, type Found, type IndexRow } from './market-index.ts';
 
 type Asset=Row & {stickers?:string[]|null;id:string;owner_id:string;title:string;category:string;wear:string;phase:string|null;price_minor:number;tradable:boolean;listed:boolean;float:string|number|null;paint_seed?:number|null;paint_index?:number|null;inspect_link?:string|null;float_source?:string|null;seed_source?:string|null;finish_source?:string|null};
@@ -192,6 +193,14 @@ export class MarketplaceService {
   this.visitorPages.set(key,{at:now,data});data.catch(()=>this.visitorPages.delete(key));
   return data;
  }
+ private skinGroups:{at:number;data:Promise<ReturnType<typeof groupSkins>>}|null=null;
+ /** S26-S: every listed skin, grouped. Once a minute for everybody. */
+ private groups(){
+  if(!this.skinGroups||Date.now()-this.skinGroups.at>(this.seenFor?60_000:0)){const data=this.index.ready().then(()=>groupSkins(this.index.by('value-low')));this.skinGroups={at:Date.now(),data};data.catch(()=>{this.skinGroups=null})}
+  return this.skinGroups.data;
+ }
+ async publicSkins(){return {items:skinList(await this.groups())}}
+ async publicSkin(slug:string){const page=skinPage(await this.groups(),slug);if(!page)fail(404,'NOT_FOUND','Unknown skin');return page!}
  async publicListing(id:string){
   const [row]=await this.db.query<Listing>(MARKET_SELECT+' AND l.id=$1',[id]);
   if(!row)fail(404,'NOT_FOUND','This listing is no longer available');

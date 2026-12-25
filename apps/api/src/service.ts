@@ -521,26 +521,12 @@ export class MarketplaceService {
     FROM revision_assets a LEFT JOIN inventory_items i ON i.id=a.asset_id LEFT JOIN steam_inventory_sync s ON s.user_id=a.snapshot_owner_id WHERE a.trade_id=$1 AND a.revision=$2`,[t.id,t.revision.number]);
   return !!n&&n.total>0&&n.gone===n.total;
  }
- /**
-  * S26-Z (Marc): people accept on Steam and forget to come back. When the skins of both have left, SkinTandem asks both, once per
-  * agreement. It does not complete the trade: a skin can also leave by a sale or another trade (ADR-007), so one of them has to say it.
-  */
- async askIfDone(id:string):Promise<boolean>{return this.db.transaction(async q=>{
-  await this.lockTradeWrites(q);
-  const [row]=await q.query<{initiator_id:string}>('SELECT initiator_id FROM trades WHERE id=$1',[id]);if(!row)return false;
-  const t=await this.load(q,id,row.initiator_id,true);if(!this.canComplete(t))return false;
-  const {pressed,seen}=await this.saidDone(q,t);if(pressed.length||seen.length||!await this.allLeft(q,t))return false;
-  if((await q.query("SELECT 1 FROM trade_events WHERE trade_id=$1 AND kind='SKINS_MOVED' AND payload->>'revision'=$2 LIMIT 1",[t.id,String(t.revision.number)])).length)return false;
-  await this.event(q,t,null,'SKINS_MOVED','It looks like the exchange is done: the agreed skins are no longer in your inventories. Do you have yours?',{source:'PUBLIC_INVENTORIES'});
-  return true;
- })}
- /** S16-D (ADR-016): one trader's word plus both public inventories, read after the agreement, without the agreed skins. */
+ /** S16-D (ADR-016): both public inventories, read after the agreement, without the agreed skins. S26-AA (Marc): nobody has to say it. */
  async completeByInventories(id:string):Promise<boolean>{return this.db.transaction(async q=>{
   await this.lockTradeWrites(q);
   const [row]=await q.query<{initiator_id:string}>('SELECT initiator_id FROM trades WHERE id=$1',[id]);if(!row)return false;
   const t=await this.load(q,id,row.initiator_id,true);if(!this.canComplete(t))return false;
-  const {pressed,seen}=await this.saidDone(q,t);if(!pressed.length&&!seen.length)return false;
-  if(!await this.allLeft(q,t))return false;
+  const {seen}=await this.saidDone(q,t);if(!await this.allLeft(q,t))return false;
   const offers=new Set(seen.map(o=>String(o.steam_offer_id)));
   await this.completeTrade(q,t,'EXCHANGE_COMPLETED','Exchange completed: the agreed skins have left both Steam inventories.',offers.size===1?[...offers][0]!:null,{source:'PUBLIC_INVENTORIES'});
   return true;
@@ -582,7 +568,7 @@ export class MarketplaceService {
     FROM trades t JOIN users a ON a.id=COALESCE(t.steam_sender_id,t.initiator_id) JOIN users b ON b.id=CASE WHEN a.id=t.initiator_id THEN t.recipient_id ELSE t.initiator_id END
      JOIN LATERAL (SELECT max(e.created_at) AS at FROM trade_events e WHERE e.trade_id=t.id AND e.kind='AGREEMENT_REACHED') g ON true
     WHERE t.status='AGREED' AND t.steam_offer_id IS NULL AND t.closure_requested_by IS NULL AND g.at<=$1::timestamptz-interval '12 hours' AND g.at>$1::timestamptz-interval '3 days'
-     AND NOT EXISTS(SELECT 1 FROM trade_events e WHERE e.trade_id=t.id AND e.kind IN ('EXCHANGE_CONFIRMED','SKINS_MOVED') AND e.created_at>=g.at)
+     AND NOT EXISTS(SELECT 1 FROM trade_events e WHERE e.trade_id=t.id AND e.kind='EXCHANGE_CONFIRMED' AND e.created_at>=g.at)
      AND NOT EXISTS(SELECT 1 FROM steam_offer_observations o WHERE o.trade_id=t.id AND o.state IN ('ACTIVE','NEEDS_CONFIRMATION','ACCEPTED','IN_ESCROW'))
     ORDER BY g.at LIMIT 200 FOR UPDATE OF t SKIP LOCKED`,[now.toISOString()]);
   let sent=0;

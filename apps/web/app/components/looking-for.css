@@ -2,6 +2,8 @@
 .lf-page h2,.lf-page h3,.lf-page p{margin:0}
 .lf-page .pagehead{margin-bottom:14px}
 .lf-tabs{margin-bottom:16px}.lf-tabs button span{color:var(--muted);font-weight:500;margin-left:3px}
+/* S26-X: at 320 px both names and their counts have to fit. */
+@media(max-width:420px){.lf-tabs button{white-space:normal;padding:9px 8px;min-width:0}}
 .lf-error{padding:11px 14px;margin-bottom:14px;border-radius:8px;color:var(--red);background:color-mix(in srgb,var(--red) 11%,var(--surface));border:1px solid color-mix(in srgb,var(--red) 38%,transparent)}
 .lf-hint{color:var(--muted);font-size:13px;line-height:1.45}
 .lf-swap{display:grid;grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);gap:14px;align-items:center}

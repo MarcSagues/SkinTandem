@@ -46,7 +46,7 @@ export class ApiController {
  @Get('catalog') async catalog(@Actor()actor:string,@Query('q')q?:string){await this.svc.actor(actor);return this.svc.catalog(q?parse(z.string().max(100),q):'')}
  @Get('listings/:id') async listing(@Actor()actor:string,@Param('id')id:string){return this.svc.listing(await this.svc.actor(actor),parse(Id,id))}
  @Get('market') async marketPage(@Actor() actor:string,@Query()query:Record<string,unknown>){return this.svc.marketPage(await this.svc.actor(actor),parse(MarketQuery,query))}
- @Get('listings') async market(@Actor() actor:string,@Query('category')cat?:string,@Query('q')q?:string,@Query('acceptsOwn')own?:string){return this.svc.market(await this.svc.actor(actor),cat?parse(Category,cat):undefined,q,own==='true')}
+ @Get('listings') async market(@Actor() actor:string,@Query('category')cat?:string,@Query('q')q?:string,@Query('acceptsOwn')own?:string){return this.svc.market(await this.svc.actor(actor),cat?parse(Category,cat):undefined,typeof q==='string'?q:undefined,own==='true')}
  @Post('listings') async postListing(@Actor() actor:string,@Body()body:unknown){return this.svc.createListing(await this.svc.actor(actor),parse(ListingInput,body))}
  @Post('listings/bulk') async postListings(@Actor() actor:string,@Body()body:unknown){return this.svc.createListings(await this.svc.actor(actor),parse(BulkListingInput,body))}
  @HttpCode(200) @Post('listings/bulk-close') async closeListings(@Actor() actor:string,@Body()body:unknown){return this.svc.closeListings(await this.svc.actor(actor),parse(BulkUnlistInput,body).assetIds)}

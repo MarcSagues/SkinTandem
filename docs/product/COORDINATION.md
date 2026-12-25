@@ -122,6 +122,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-L | P0 | VERIFY | Claude | - | infra/deploy, scripts/site.sh, docs/qa/production.md | Marc (2026-12-25): que no entre nadie todavía. Cuenta atrás hasta el 12 de enero y enlace privado, desde Caddy. |
 | S26-M | P0 | VERIFY | Claude | - | infra/deploy/closed, fecha de los textos | Marc (2026-12-25): adelantar el lanzamiento del 12 de enero al 28 o 29 de diciembre. Queda el 29 a las 18:00. |
 | S26-N | P0 | VERIFY | Claude | - | logo, color, iconos y tarjetas en web, cuenta atrás y extensión | Marc (2026-12-25): marca nueva con sus archivos, `#FF9D0A` como color principal, sin tocar la lógica. |
+| S26-O | P1 | VERIFY | Claude | - | icono y color de la app de iPhone | Marca nueva de S26-N en iOS. Se fusiona cuando pase la prueba en el simulador. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

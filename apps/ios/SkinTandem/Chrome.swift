@@ -49,7 +49,7 @@ final class OfflineView: UIView {
         text.numberOfLines = 0
         text.textAlignment = .center
         var style = UIButton.Configuration.filled()
-        style.baseBackgroundColor = UIColor(red: 1, green: 0.72, blue: 0.3, alpha: 1)
+        style.baseBackgroundColor = UIColor(red: 1, green: 0.616, blue: 0.039, alpha: 1)
         style.baseForegroundColor = .black
         style.title = String(localized: "Try again")
         let button = UIButton(configuration: style, primaryAction: UIAction { _ in retry() })

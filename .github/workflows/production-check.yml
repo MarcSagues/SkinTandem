@@ -6,6 +6,7 @@ on:
       - '.github/workflows/production-check.yml'
       - 'scripts/check-production.sh'
       - 'scripts/staging-smoke.mjs'
+      - 'scripts/site-closed-check.mjs'
       - 'infra/deploy/**'
       - 'infra/db/migrations/**'
       - 'apps/web/**'

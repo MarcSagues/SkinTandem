@@ -135,8 +135,12 @@ services:
     environment:
       DOMAIN: ${DOMAIN}
       CADDY_LOCAL_CERTS: ${CADDY_LOCAL_CERTS:-}
+      # open, or closed: a countdown for everybody without the pass. Change them with scripts/site.sh.
+      SITE_MODE: ${SITE_MODE:-open}
+      SITE_PASS: ${SITE_PASS:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./closed:/srv/closed:ro
       - caddy_data:/data
       - caddy_config:/config
 volumes:

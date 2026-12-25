@@ -57,3 +57,20 @@ prod cp backup:/backups ./copias        # sácalas del servidor, cifradas
 
 - Las copias viven en el mismo disco que la base: **no sirven si se pierde el servidor**. Hay que copiarlas fuera cada día, cifradas, y guardar aparte `infra/deploy/.env.production`. Sin `TRADE_LINK_KEY` los Trade URL guardados no se pueden leer.
 - La CI (`production-check.yml`) ejecuta `verify` en cada PR que toca el despliegue.
+
+## Cerrar la web antes del lanzamiento (S26-L)
+
+En el servidor, desde `/opt/skintandem`:
+
+```sh
+sh scripts/site.sh close     # cuenta atrás para todo el mundo; enseña el enlace privado
+sh scripts/site.sh status    # qué ve la gente ahora
+sh scripts/site.sh open      # abre la web
+```
+
+- **Quién entra:** quien abra el enlace privado. Deja una cookie de 60 días en ese navegador. `newlink` lo cambia y anula el anterior. Solo va en `.env.production`, nunca en el repositorio ni en un chat público.
+- **Qué sigue respondiendo:** `/privacy` y `/terms` (las piden las tiendas), la salud de la API (la vigila `uptime.yml`) y la extensión con su propia clave.
+- **No se abre sola.** Al llegar a cero, la página espera y entra en cuanto se ejecuta `open`.
+- **La fecha** está solo en `data-opens`, en `infra/deploy/closed/index.html`, con el texto de reserva al lado. Se cambia sin reiniciar nada.
+- La app de iPhone no puede usar el enlace: verá la cuenta atrás hasta que se abra.
+- Es una cortina, no un candado: los datos los protege la sesión, como siempre. Los plazos de los acuerdos abiertos siguen corriendo.

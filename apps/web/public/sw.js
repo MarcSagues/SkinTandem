@@ -12,6 +12,7 @@ const T = {
   SEND_REMINDER_3: ['Te quedan menos de 3 horas para enviar la oferta en Steam', 'Less than 3 hours left to send the offer on Steam'],
   SEND_OVERDUE: ['Ha pasado el plazo para enviar la oferta en Steam', 'The time to send the offer on Steam has passed'],
   EXCHANGE_CONFIRMED: ['¿Ya tienes tus skins? Confírmalo.', 'Do you have your skins? Confirm it.'],
+  SKINS_MOVED: ['Parece que el intercambio está hecho. ¿Tienes tus skins?', 'It looks like the exchange is done. Do you have your skins?'],
   EXCHANGE_COMPLETED: ['Intercambio completado', 'Trade completed'],
   STEAM_ACCEPTED_BY_BOTH: ['Intercambio completado', 'Trade completed'],
   AGREEMENT_CANCELED: ['Han cancelado el intercambio', 'The trade was canceled'],

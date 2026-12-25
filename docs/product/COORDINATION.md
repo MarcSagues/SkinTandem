@@ -127,6 +127,8 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-Q | P1 | VERIFY | Claude | - | apps/api/src/skin-alerts.ts, migración 035, SavedSkins.tsx, privacidad | Marc (2026-12-25): avisos de coincidencias y favoritos. No fusionar hasta después del 29. |
 | S26-R | P1 | VERIFY | Claude | - | packages/pricing/src/skinport.ts, migración 036, ADR-020 | Marc (2026-12-25): precios de ventas reales de Skinport. Apagado hasta tener su permiso por escrito. |
 | S26-S | P1 | VERIFY | Claude | - | apps/web/app/skins/, apps/api/src/skin-pages.ts, sitemap | Marc (2026-12-25): una página pública por skin para buscadores. No fusionar hasta después del 29. |
+| S26-T | P1 | VERIFY | Claude | - | apps/web/app/page.tsx, Workspace.tsx, SignIn.tsx, Market.tsx | Marc (2026-12-25): velocidad en móvil. No fusionar hasta después del 29. |
+| S26-U | P1 | VERIFY | Claude | - | S26-Q, R, S y T juntas | Las cuatro mejoras de después del lanzamiento en un solo PR. Es el que se fusiona, después del 29. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

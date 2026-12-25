@@ -243,7 +243,7 @@ function CategoryPanel({name,weapons,weapon,onWeapon,skins,skin,onSkin,loading}:
  </section>;
 }
 export default function Market({openSaved=0,onSignIn,api,reloadKey=0,onMakeOffer,onProfile,onNewRequest,onInventory,memory}:MarketProps){
- const guest=!!onSignIn,kept=useSaved(api,guest,reloadKey),hearts=guest?undefined:kept;
+ const guest=!!onSignIn,kept=useSaved(api,guest),hearts=guest?undefined:kept;
  const [showSaved,setShowSaved]=useState(false);
  useEffect(()=>{if(openSaved)setShowSaved(true)},[openSaved]);
  // S06-M: coming back to the Market finds it as it was left: search, filters, order and the listings already loaded.

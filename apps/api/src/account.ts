@@ -29,10 +29,11 @@ export class AccountService {
       exportedAt: new Date().toISOString(), account: account ?? null,
       // Never the Trade URL token: the user already has it on Steam, and an export is a file that travels.
       tradingSetup: (await q('SELECT partner_account_id,inventory_visibility,updated_at FROM steam_trading_setup WHERE user_id=$1'))[0] ?? null,
-      settings: (await q('SELECT default_margin_pct,default_max_discount_pct,show_in_traders,show_steam_profile,auto_list_since,auto_list_min_minor FROM user_settings WHERE user_id=$1'))[0] ?? null,
+      settings: (await q('SELECT default_margin_pct,default_max_discount_pct,show_in_traders,show_steam_profile,auto_list_since,auto_list_min_minor,skin_alerts FROM user_settings WHERE user_id=$1'))[0] ?? null,
       inventory: await q('SELECT title,wear,float,phase,steam_asset_id,listed,sampled_at,removed_at FROM inventory_items WHERE owner_id=$1 ORDER BY title,id'),
       listings: await q('SELECT id,asset_id,status,created_at FROM listings WHERE owner_id=$1 ORDER BY created_at'),
       requests: await q('SELECT id,target_kind,target_category,target_title,active,created_at FROM requests WHERE owner_id=$1 ORDER BY created_at'),
+      savedSkins: await q('SELECT listing_id,created_at FROM favourites WHERE user_id=$1 ORDER BY created_at'),
       trades: await q('SELECT id,status,steam_offer_id,created_at,updated_at FROM trades WHERE initiator_id=$1 OR recipient_id=$1 ORDER BY created_at'),
       messagesSent: await q('SELECT trade_id,body,created_at FROM messages WHERE sender_id=$1 ORDER BY created_at'),
       reportsSent: await q('SELECT target_kind,reason,note,status,created_at FROM reports WHERE reporter_id=$1 ORDER BY created_at'),
@@ -74,6 +75,7 @@ export class AccountService {
       // S25-C (ADR-017): what a moderator confirmed keeps counting for its 90 days if this Steam account comes back. Only a keyed hash is kept.
       if (user.steam_id && this.identityHash) await q.query("INSERT INTO penalty_records(sanction_id,identity_hash,created_at) SELECT id,$2,created_at FROM sanctions WHERE user_id=$1 AND trade_id IS NOT NULL AND issued_by IS NOT NULL AND revoked_at IS NULL AND created_at>now()-interval '90 days' ON CONFLICT DO NOTHING", [actor, this.identityHash(String(user.steam_id))]);
       for (const sql of [
+        'DELETE FROM favourites WHERE user_id=$1',
         'DELETE FROM listings WHERE owner_id=$1',
         'DELETE FROM request_targets WHERE request_id IN (SELECT id FROM requests WHERE owner_id=$1)',
         'DELETE FROM request_assets WHERE request_id IN (SELECT id FROM requests WHERE owner_id=$1)',

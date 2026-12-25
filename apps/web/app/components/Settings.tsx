@@ -9,6 +9,7 @@ import {canHaveExtension,useExtension,installedText} from '../extension';
 import AccountData from './AccountData';
 import {PushSetting} from './PushPrompt';
 import {HeatmapsSetting} from './HeatmapsPrompt';
+import SkinAlertsSetting from './SkinAlertsSetting';
 import AutoListSetting from './AutoListSetting';
 import Avatar from './Avatar';
 import {money} from './Market';
@@ -46,7 +47,7 @@ export default function Settings({api,me,onSetupChanged,onExtension}:{api:Api;me
    <section id="account" aria-label={tr('Account')}><div className="set-account"><Avatar name={me?.display_name??'?'} hash={me?.avatar_hash}/><div><strong>{me?.display_name}</strong><small>{me?.identity_verified?tr('Signed in with your verified Steam account'):tr('Demo account')}</small></div></div>
     <div className="set-rows set-directory"><div className="set-row"><div><label htmlFor="set-directory"><strong>{tr('Show me in Traders')}</strong></label><small>{tr('Your name and the estimated total value of your public inventory, for anyone signed in. Off unless you turn it on. It does not change your listings.')}</small></div><input id="set-directory" type="checkbox" checked={shown??false} disabled={shown===null} onChange={e=>void show(e.target.checked)}/></div>
      <div className="set-row"><div><label htmlFor="set-steam-profile"><strong>{tr('Show my Steam profile')}</strong></label><small>{tr('A link to it on your SkinTandem profile. Whoever trades with you still sees it on Steam.')}</small></div><input id="set-steam-profile" type="checkbox" checked={steamShown??true} disabled={steamShown===null} onChange={e=>void showSteam(e.target.checked)}/></div>
-     <PushSetting api={api}/>{!me?.is_moderator&&<HeatmapsSetting/>}</div></section>
+     <PushSetting api={api}/><SkinAlertsSetting api={api}/>{!me?.is_moderator&&<HeatmapsSetting/>}</div></section>
    <section id="steam" aria-labelledby="steam-title"><h2 id="steam-title">{tr('Steam trading')}</h2><div className="set-rows"><TradingSetupPanel api={api} onChanged={onSetupChanged}/></div></section>
    <section id="listings" aria-labelledby="defaults-title"><h2 id="defaults-title">{tr('Listing defaults')}</h2><AutoListSetting api={api}/>
     <form className="set-rows" onSubmit={e=>void save(e)}>

@@ -160,6 +160,8 @@ export const ES:Record<string,string>={
  "They refresh automatically; check again later.":"Se actualizan solas; vuelve más tarde.",
  "CSFloat · median of the 3 lowest buy-now prices · refreshed at least daily, every 13 min for listed items":"CSFloat · mediana de los 3 precios de compra directa más bajos · se actualiza al menos una vez al día, y cada 13 min para objetos en el mercado",
  "· Skinport listing median when CSFloat has too few listings":"· mediana de Skinport cuando CSFloat tiene pocos anuncios",
+ "· Skinport sales when CSFloat has too few listings":"· ventas de Skinport cuando CSFloat tiene pocos anuncios",
+ "Skinport · median of recent sales":"Skinport · mediana de ventas recientes",
  "Skinport · listing medians":"Skinport · medianas de anuncios",
  "{0} of {1} items have an estimate; totals include only those.":"{0} de {1} objetos tienen estimación; los totales solo incluyen esos.",
  "{0} Doppler {1} phase to be priced.":"{0} Doppler {1} conocer la fase para tener precio.",

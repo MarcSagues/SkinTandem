@@ -105,3 +105,13 @@ test('CSFloat stays the main feed while it runs, even when Skinport refreshed la
   assert.equal(r['AK-47 | Priced']!.price_source, 'Skinport (listing median)');
   assert.equal(((await sync.status(ACTOR)).pricing as { fallback: unknown }).fallback, null);
 }));
+
+test('S26-R: the source says when the price is a median of sales, and the status too', async () => {
+  await fixture(async (db, sync) => {
+    await db.exec(`UPDATE skinport_catalog SET basis='sale_30',price_minor=700,quantity=0 WHERE market_hash_name='AK-47 | Thin (Field-Tested)'`);
+    const [r] = await db.query<{ price_minor: number; price_source: string }>("SELECT price_minor,price_source FROM valued_inventory_items WHERE title LIKE 'AK-47 | Thin%'");
+    assert.equal(r!.price_minor, 700); assert.equal(r!.price_source, 'Skinport (median of sales, last 30 days) · fallback: CSFloat had no current estimate');
+    assert.equal(((await sync.status(ACTOR)).pricing as { sales?: boolean }).sales, true);
+    await assert.rejects(db.exec(`UPDATE skinport_catalog SET basis='listing' WHERE market_hash_name='AK-47 | Thin (Field-Tested)'`), 'a listing median still needs a listing');
+  });
+});

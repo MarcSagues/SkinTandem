@@ -19,7 +19,8 @@ sql() { prod exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U skintandem -d ski
 is() { [[ "$2" == "$3" ]] || { echo "FAIL $1: «$2», expected «$3»" >&2; exit 1; }; echo "PASS $1"; }
 schema() { sql 'SELECT max(version) FROM schema_migrations'; }
 front() { curl -ksS -o /dev/null -w "%{http_code} %header{x-site}" "https://skintandem.lvh.me$1"; }
-prod up -d --build --wait --wait-timeout 240 || { ss -ltnp | grep -E ':(80|443) ' || true; sleep 10; prod up -d --wait --wait-timeout 240; }
+prod up -d --build --wait --wait-timeout 240 || { sudo ss -ltnp | grep -E ':(80|443) ' || true; sleep 10; prod up -d --wait --wait-timeout 240 --force-recreate caddy; }
+is 'the live version answers' "$(front /api/v1/health/ready)" '200 '
 is 'the live version runs' "$(schema)" "$LIVE_SCHEMA"
 sql "INSERT INTO users(id,steam_id,display_name,identity_verified) VALUES('u1','76561190000000001','Owner',true),('u2','76561190000000002','Friend',true);
      INSERT INTO staff_roles(user_id,role) VALUES('u1','moderator'),('u2','moderator'); INSERT INTO user_settings(user_id) VALUES('u1')"

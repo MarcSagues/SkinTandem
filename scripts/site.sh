@@ -32,11 +32,14 @@ apply() { # mode pass
     put SITE_MODE "$MODE"; put SITE_PASS "$PASS"
     echo "$out" | tail -n 5 >&2; echo "Nothing changed: the site stays $MODE." >&2; exit 1
   fi
-  # Ports 80 and 443 can take a moment to be free after the old one stops.
-  for try in 1 2 3 4; do
-    if out=$(prod up -d --no-deps caddy 2>&1); then break; fi
-    [ "$try" -lt 4 ] || { echo "$out" >&2; exit 1; }
-    sleep 5
+  # Ports 80 and 443 can take a moment to be free after the old one stops. A container that could not take them starts
+  # later without them, so every new try makes a new one.
+  again=
+  for try in 1 2 3 4 5 6; do
+    # shellcheck disable=SC2086
+    if out=$(prod up -d --no-deps $again caddy 2>&1); then break; fi
+    [ "$try" -lt 6 ] || { echo "$out" >&2; exit 1; }
+    again=--force-recreate; sleep 5
   done
   now=$(seen); [ "$now" = "$1" ] || { echo "Set to $1, but people see: $now. Check: docker compose -f compose.prod.yaml --env-file $ENV_FILE logs --since 5m caddy" >&2; exit 1; }
 }

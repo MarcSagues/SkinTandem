@@ -3,6 +3,9 @@
 // Sending stays on Steam's own button.
 (function () {
   'use strict';
+  // Spanish or English, by the browser's language, like the notifications in background.js.
+  var es = /^(es|ca|gl|eu)/.test(chrome.i18n.getUILanguage());
+  function t(en, sp) { return es ? sp : en; }
   var core = globalThis.SkinTandemCore;
   var handoff = core && core.parseHandoff(location.hash);
   if (!handoff) return;
@@ -21,7 +24,7 @@
     var box = document.createElement('div'), sh = box.attachShadow({ mode: 'open' });
     box.id = 'skintandem-helper-warning';
     sh.innerHTML = '<style>div{position:fixed;right:18px;bottom:18px;z-index:2147483000;width:300px;font:13px/1.45 system-ui,sans-serif;color:#e8e6df;background:#1c1c1a;border:1px solid #b5483b;border-radius:10px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.45)}b{display:block;color:#ff8a7a;margin-bottom:4px}</style>' +
-      '<div role="alert"><b>Not opened from SkinTandem</b>This link was not opened from a SkinTandem trade in this browser in the last 30 minutes, so the helper is off. If someone sent you this link, do not trade here. Otherwise open the trade on SkinTandem and press the Steam button again.</div>';
+      '<div role="alert"><b>' + t('Not opened from SkinTandem', 'No lo has abierto desde SkinTandem') + '</b>' + t('This link was not opened from a SkinTandem trade in this browser in the last 30 minutes, so the helper is off. If someone sent you this link, do not trade here. Otherwise open the trade on SkinTandem and press the Steam button again.', 'Este enlace no se ha abierto desde un intercambio de SkinTandem en este navegador en los últimos 30 minutos, así que la ayuda está apagada. Si te lo ha mandado alguien, no intercambies aquí. Si no, abre el intercambio en SkinTandem y pulsa otra vez el botón de Steam.') + '</div>';
     (document.body || document.documentElement).appendChild(box);
   }
 
@@ -40,19 +43,19 @@
     '.x{all:unset;cursor:pointer;color:#8d8a80;font-size:16px;padding:0 4px;width:auto;margin:0;background:none}' +
     '</style>' +
     '<div class="box" role="region" aria-label="SkinTandem helper">' +
-    '<div class="head"><b>SkinTandem</b><span><span class="code"></span> <button class="x" title="Hide" aria-label="Hide">×</button></span></div>' +
-    '<p class="summary"></p><button class="select">Add the agreed items</button><div class="msg" role="status"></div>' +
-    '<button class="report secondary" hidden>Report it to SkinTandem</button>' +
-    '<p>You review the offer and press Send yourself. SkinTandem never sends, accepts or confirms anything, and Valve has not authorised this extension.</p></div>';
+    '<div class="head"><b>SkinTandem</b><span><span class="code"></span> <button class="x" title="' + t('Hide', 'Ocultar') + '" aria-label="' + t('Hide', 'Ocultar') + '">×</button></span></div>' +
+    '<p class="summary"></p><button class="select">' + t('Add the agreed items', 'Añadir las skins acordadas') + '</button><div class="msg" role="status"></div>' +
+    '<button class="report secondary" hidden>' + t('Report it to SkinTandem', 'Avisar a SkinTandem') + '</button>' +
+    '<p>' + t('You review the offer and press Send yourself. SkinTandem never sends, accepts or confirms anything, and Valve has not authorised this extension.', 'Tú revisas la oferta y pulsas Enviar. SkinTandem nunca envía, acepta ni confirma nada, y Valve no ha autorizado esta extensión.') + '</p></div>';
   var $ = function (s) { return shadow.querySelector(s); };
   $('.code').textContent = handoff.code;
-  $('.summary').textContent = 'You give ' + handoff.give.length + ' item' + (handoff.give.length === 1 ? '' : 's') + ' · you receive ' + handoff.receive.length + '.';
+  $('.summary').textContent = t('You give ' + handoff.give.length + ' item' + (handoff.give.length === 1 ? '' : 's') + ' · you receive ' + handoff.receive.length + '.', 'Das ' + handoff.give.length + ' · recibes ' + handoff.receive.length + '.');
   $('.x').addEventListener('click', function () { host.remove(); });
   function say(text, tone) { var m = $('.msg'); m.textContent = text; m.className = 'msg ' + (tone || ''); }
 
   var selectBtn = $('.select');
   function select() {
-    selectBtn.hidden = true; say('Adding the agreed items…');
+    selectBtn.hidden = true; say(t('Adding the agreed items…', 'Añadiendo las skins acordadas…'));
     window.postMessage({ source: 'skintandem-ext', type: 'SELECT', give: handoff.give, receive: handoff.receive, note: core.offerNote(handoff) }, location.origin);
   }
   selectBtn.addEventListener('click', select);
@@ -63,19 +66,19 @@
     var d = e.data;
     if (e.source !== window || !d || d.source !== 'skintandem-page') return;
     if (d.type === 'SELECT_RESULT') {
-      if (d.ok) { say(d.selected + ' agreed item' + (d.selected === 1 ? '' : 's') + ' added. Check both sides, then send the offer.', 'ok'); return; }
-      selectBtn.hidden = false; selectBtn.textContent = 'Try again';
-      if (d.reason === 'ITEMS_MISSING') say(d.missing + ' agreed item' + (d.missing === 1 ? ' was' : 's were') + ' not found (' + d.missingGive + ' yours, ' + d.missingReceive + ' theirs). Nothing was added. If an inventory did not load, try again; otherwise ask in the SkinTandem chat.', 'bad');
-      else if (d.reason === 'EXTRA_ITEMS') say('This offer has items that were not agreed. Remove them, or close this window and open the trade from SkinTandem again.', 'bad');
-      else if (d.reason === 'NOT_ADDED') say('Steam did not take every agreed item. Check both sides before you send.', 'bad');
-      else say('Steam\'s trade window changed and the helper could not add anything. Add the items by hand.', 'bad');
+      if (d.ok) { say(t(d.selected + ' agreed item' + (d.selected === 1 ? '' : 's') + ' added. Check both sides, then send the offer.', 'Skins añadidas: ' + d.selected + '. Revisa los dos lados y envía la oferta.'), 'ok'); return; }
+      selectBtn.hidden = false; selectBtn.textContent = t('Try again', 'Reintentar');
+      if (d.reason === 'ITEMS_MISSING') say(t(d.missing + ' agreed item' + (d.missing === 1 ? ' was' : 's were') + ' not found (' + d.missingGive + ' yours, ' + d.missingReceive + ' theirs). Nothing was added. If an inventory did not load, try again; otherwise ask in the SkinTandem chat.', 'Skins acordadas que faltan: ' + d.missing + ' (tuyas: ' + d.missingGive + ', de la otra persona: ' + d.missingReceive + '). No se ha añadido nada. Si no ha cargado un inventario, reinténtalo; si no, pregunta en el chat de SkinTandem.'), 'bad');
+      else if (d.reason === 'EXTRA_ITEMS') say(t('This offer has items that were not agreed. Remove them, or close this window and open the trade from SkinTandem again.', 'Esta oferta tiene objetos que no habéis acordado. Quítalos, o cierra esta ventana y abre otra vez el intercambio desde SkinTandem.'), 'bad');
+      else if (d.reason === 'NOT_ADDED') say(t('Steam did not take every agreed item. Check both sides before you send.', 'Steam no ha añadido todas las skins acordadas. Revisa los dos lados antes de enviar.'), 'bad');
+      else say(t('Steam\'s trade window changed and the helper could not add anything. Add the items by hand.', 'La ventana de Steam ha cambiado y no se ha podido añadir nada. Añade las skins a mano.'), 'bad');
     } else if (d.type === 'OFFER_SENT' && /^[1-9][0-9]{0,19}$/.test(String(d.offerId))) {
       reported = core.returnUrl(handoff, d.offerId);
       // Remember which SkinTandem trade this offer belongs to, so the trade offers page can recognise it later
       // even if the message was edited. Stored only in this browser.
       try { chrome.storage.local.get({ offers: {} }, function (s) { var o = s.offers || {}; o[d.offerId] = handoff.code; var k = Object.keys(o); while (k.length > 200) delete o[k.shift()]; chrome.storage.local.set({ offers: o }); }); } catch (e) { /* storage unavailable */ }
-      say('Offer ' + d.offerId + ' created. Confirm it in the Steam app if Steam asks, then report it.', 'ok');
-      var r = $('.report'); r.hidden = !reported; r.textContent = 'Report offer ' + d.offerId + ' to SkinTandem';
+      say(t('Offer ' + d.offerId + ' created. Confirm it in the Steam app if Steam asks, then report it.', 'Oferta ' + d.offerId + ' creada. Confírmala en la app de Steam si te lo pide y luego avisa a SkinTandem.'), 'ok');
+      var r = $('.report'); r.hidden = !reported; r.textContent = t('Report offer ' + d.offerId + ' to SkinTandem', 'Avisar a SkinTandem de la oferta ' + d.offerId);
     }
   });
   (document.body || document.documentElement).appendChild(host);

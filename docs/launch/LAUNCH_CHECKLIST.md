@@ -25,7 +25,7 @@
 - [ ] **[M]** Mapas de calor: crear el proyecto en clarity.microsoft.com y pasar su identificador (no es secreto). Va en `NEXT_PUBLIC_CLARITY_ID` y hay que reconstruir `web`.
 - [x] Tope de 5 ofertas sin responder por destinatario (S26-G).
 - [x] DMARC en `_dmarc.skintandem.com` (`p=quarantine`, 24-12).
-- [ ] **[M]** Extensión 0.6.0 enviada a la tienda de Chrome (la 0.5.0 leía Steam en segundo plano).
+- [ ] **[M]** Extensión 0.6.1 enviada a la tienda de Chrome (la 0.5.0 leía Steam en segundo plano).
 - [ ] **[C]** Dar de alta `sitemap.xml` en Google Search Console (**[M]** inicia sesión).
 
 ## El día antes

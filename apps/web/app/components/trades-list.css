@@ -11,7 +11,7 @@
 .tl-swap{width:20px;height:20px;fill:none;stroke:var(--muted);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tl-go{color:var(--muted);font-size:20px}
 @media(max-width:1150px){
- .trade-list-row{grid-template-columns:minmax(0,1fr) auto;gap:12px}
+ .trade-list-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
  .trade-list-row .trade-list-status{grid-column:2;grid-row:1;text-align:right;justify-self:end}
  .trade-list-row .trade-list-items{grid-column:1/-1;grid-row:2}
  .trade-list-row .trade-list-balance{grid-column:1/-1;grid-row:3;display:flex;justify-content:space-between;align-items:baseline}

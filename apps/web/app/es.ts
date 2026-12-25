@@ -69,6 +69,7 @@ export const ES:Record<string,string>={
  "We can't reach SkinTandem. Check your connection and try again.":"No podemos conectar con SkinTandem. Revisa tu conexión y vuelve a intentarlo.",
  "SkinTandem is taking too long to answer. Try again.":"SkinTandem tarda demasiado en responder. Vuelve a intentarlo.",
  "That is too large to send.":"Es demasiado grande para enviarlo.",
+ "Remove the characters that cannot be read and try again":"Quita los caracteres que no se pueden leer y vuelve a intentarlo",
  "SkinTandem is restarting or busy. Try again in a moment.":"SkinTandem se está reiniciando o está ocupado. Prueba en un momento.",
  "No successful inventory sync yet. Select Sync with Steam to import tradable items.":"Aún no se ha sincronizado tu inventario. Pulsa Sincronizar con Steam para importar los objetos intercambiables.",
  "The latest sync did not finish successfully. Try Sync with Steam again.":"La última sincronización no terminó bien. Vuelve a pulsar Sincronizar con Steam.",

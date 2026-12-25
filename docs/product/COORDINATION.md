@@ -118,7 +118,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-H | P0 | DONE | Claude | S26-G | apps/web/app/extension.ts, apps/web/app/push.ts, apps/web/public/sw.js | Primera prueba real: la web no reconocía la extensión si otra tocaba la página, y avisos que Windows oculta. |
 | S26-I | P1 | DONE | Claude | S26-H | apps/api/src/service.ts, packages/trade-domain, apps/web/app/handed-phase.ts, infra/db | Cualquiera de los dos envía la oferta acordada en Steam: el primero que la abre. Migración 033. |
 | S26-J | P2 | DONE | Claude | S26-I | docs/product | Anotar el despliegue de S26-G, S26-H y S26-I. |
-| S26-L | P0 | REVIEW | Claude | - | infra/deploy, scripts/site.sh, docs/qa/production.md | Marc (2026-12-25): que no entre nadie todavía. Cuenta atrás hasta el 12 de enero y enlace privado, desde Caddy. |
+| S26-L | P0 | VERIFY | Claude | - | infra/deploy, scripts/site.sh, docs/qa/production.md | Marc (2026-12-25): que no entre nadie todavía. Cuenta atrás hasta el 12 de enero y enlace privado, desde Caddy. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

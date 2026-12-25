@@ -107,3 +107,5 @@ body>.main{flex:1 0 auto;width:100%}
 .trade-party,.trade-party>div,.room-heading>*{min-width:0}.room-heading>.btn{flex:none}
 .trade-party h1,.trade-party .trade-name{overflow-wrap:anywhere}.trade-party .trade-name{max-width:100%;text-align:left;white-space:normal}
 .trade-list-row>*{min-width:0;overflow-wrap:anywhere}
+/* S26-Y: margin or fixed price. */
+.price-mode{margin-bottom:12px}.price-mode button{flex:1;white-space:normal}.trade-skin .own-price{display:block;color:var(--accent)}

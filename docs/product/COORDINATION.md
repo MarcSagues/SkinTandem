@@ -127,6 +127,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-V | P0 | VERIFY | Claude | - | infra/deploy/compose.prod.yaml, scripts/check-upgrade.sh | El ensayo de despliegue fallaba a veces por el puerto 443 de las máquinas de GitHub y habría frenado la publicación automática. |
 | S26-W | P0 | VERIFY | Claude | - | HandedPanel.tsx, EditListing.tsx, Settings.tsx, currency.ts, not-found.tsx | Marc (2026-12-25): probar bien la web en busca de errores antes del 29. |
 | S26-X | P0 | VERIFY | Claude | - | app.ts, controller.ts, site.css, trades-list.css, looking-for.css, browser-smoke.yml | Marc (2026-12-25): revisión exhaustiva antes del 29. |
+| S26-Y | P0 | VERIFY | Claude | - | 035_own_price.sql, service.ts, contracts, EditListing.tsx, listing-terms.ts | Marc (2026-12-25): poner un precio propio a una skin con patrón o float especial. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

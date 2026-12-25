@@ -16,7 +16,7 @@ export default function Spanish(){return <>
  <h2>Preguntas frecuentes</h2>
  <h3>¿Cuánto cuesta?</h3><p>Nada. No hay comisiones, depósitos, saldo ni compras.</p>
  <h3>¿Puedo vender skins por dinero?</h3><p>No. Aquí solo se cambian skins por skins.</p>
- <h3>¿De dónde salen los precios?</h3><p>Son estimaciones de otros mercados, para comparar las dos partes. No son ofertas de compra, y un patrón, un float o unas pegatinas raras pueden valer más o menos.</p>
+ <h3>¿De dónde salen los precios?</h3><p>Son estimaciones de otros mercados, para comparar las dos partes. No son ofertas de compra, y un patrón, un float o unas pegatinas raras pueden valer más o menos. Para esos casos, el dueño puede poner un precio fijo; el balance del intercambio sigue usando las estimaciones.</p>
  <h3>¿Y si acordamos y la otra persona no lo envía?</h3><p>Pasadas 24 horas puedes cancelar sin que te cueste nada. Una persona revisa qué pasó y escucha a la otra parte antes de decidir. Si lo confirma: primero un aviso; después, 2, 7 y 30 días sin intercambiar. No hay sanciones automáticas y todas se pueden apelar.</p>
  <h3>¿Podéis deshacer un intercambio?</h3><p>No. Pasa en Steam, así que solo Steam puede. Durante los siete días siguientes, Steam deja a cada parte revertirlo.</p>
  <h3>¿Necesito la extensión de Chrome?</h3><p>No, es opcional. Cuando pulsas su botón, añade las skins acordadas a la ventana de Steam o mira una vez cómo va tu oferta. Nunca abre Steam por su cuenta ni envía o acepta nada por ti. Valve no la ha autorizado ni revisado, y Steam puede limitar las cuentas que usan herramientas de terceros: sin ella puedes hacer lo mismo a mano.</p>

@@ -74,3 +74,11 @@ const fail=m=>{console.error(m);process.exit(1)};
 })();
 JS
 echo 'PASS web CSP and legal pages'
+# S26-L: closed before the launch. A countdown for everybody, and the private link lets you in.
+export SITE_MODE=closed SITE_PASS="$(openssl rand -hex 12)"
+compose up -d --no-deps caddy
+gateway=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(compose ps -q caddy)")
+sleep 3
+docker run --rm --network "${project}_default" --add-host "$DOMAIN:$gateway" -e SITE_PASS -e NODE_EXTRA_CA_CERTS=/checks/root.crt \
+  -v "$tmp/root.crt:/checks/root.crt:ro" -v "$PWD/scripts/site-closed-check.mjs:/checks/closed.mjs:ro" \
+  node:22-alpine node /checks/closed.mjs "https://$DOMAIN"

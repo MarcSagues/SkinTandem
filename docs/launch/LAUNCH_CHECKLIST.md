@@ -5,6 +5,8 @@
 ## Imprescindible antes de la campaña
 
 - [x] **[C]** Desplegado `4d9e789` el 24-12 (migraciones 031 y 032), con copia previa.
+- [ ] **[M]** Cerrar la web hasta el lanzamiento: `sh scripts/site.sh close` en el servidor ([cómo](../qa/production.md)).
+- [ ] **[M]** 12 de enero, 18:00: `sh scripts/site.sh open`. No se abre sola.
 - [ ] **[M]** Copias fuera del servidor: Hetzner › servidor › Backups › Enable Backups. 20 % del plan (1,45 € al mes con el actual). Copia el disco entero, así que incluye la base, sus volcados y `.env.production`.
 - [ ] **[M]** Recomendable, por si se pierde la cuenta de Hetzner: `scp root@skintandem.com:/opt/skintandem/infra/deploy/.env.production .` desde tu ordenador y guardarlo en un gestor de contraseñas.
 - [x] Dos moderadores: Marc y Forsa (24-12).

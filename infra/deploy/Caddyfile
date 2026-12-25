@@ -6,7 +6,48 @@
 	{$CADDY_LOCAL_CERTS}
 }
 
+# S26-L: before the launch, SITE_MODE=closed shows a countdown (closed/) to everybody without the private pass.
+# Change it only with scripts/site.sh, which makes the pass, checks this file and leaves the site as it was if something is wrong.
+# It is a curtain, not a lock: every private request still needs its own session.
+(site_open) {
+}
+(site_closed) {
+	# The private link leaves the pass in this browser for 60 days. Lax: it has to come back from the Steam sign-in.
+	@pass expression `"{$SITE_PASS}" != "" && path("/entrar/{$SITE_PASS}")`
+	handle @pass {
+		header Set-Cookie "st_pass={$SITE_PASS}; Path=/; Max-Age=5184000; Secure; HttpOnly; SameSite=Lax"
+		header Cache-Control no-store
+		redir * / 302
+	}
+	# Still there for everybody: what the countdown and the legal pages load, the checks of .github/workflows/uptime.yml,
+	# and the extension, which only answers to its own key.
+	@out {
+		not expression `"{$SITE_PASS}" != "" && {http.request.cookie.st_pass} == "{$SITE_PASS}"`
+		not path /privacy /terms /_next/static/* /assets/* /icon* /apple-icon* /favicon.ico /manifest.webmanifest /opengraph-image* /robots.txt /sw.js /.well-known/* /api/v1/health/* /api/v1/public/status /api/v1/extension/* /metrics /metrics/* /docs /docs/* /docs-json /docs-yaml
+	}
+	handle @out {
+		header Cache-Control no-store
+		header X-Site closed
+		handle /api/* {
+			header Retry-After 3600
+			header Content-Type application/json
+			respond `{"code":"NOT_OPEN","message":"SkinTandem is not open yet."}` 503
+		}
+		@page path / /soon/*
+		handle @page {
+			header Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+			root * /srv/closed
+			uri strip_prefix /soon
+			file_server
+		}
+		handle {
+			redir * / 302
+		}
+	}
+}
+
 {$DOMAIN} {
+	import site_{$SITE_MODE:open}
 	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000"

@@ -7,11 +7,14 @@ if [[ ${GITHUB_ACTIONS:-} != true || ${RUNNER_ENVIRONMENT:-} != github-hosted ]]
 LIVE=2f235a55835909100627976c897ecee58d18bc03 LIVE_SCHEMA=033_steam_sender
 : "${SHA:?}" "${HOW:?}"
 repo=https://github.com/MarcSagues/SkinTandem src=$PWD site=/tmp/srv/skintandem
-export CURL_OPTS=-k
+export CURL_OPTS=-k PUBLISH_ON=127.0.0.1:
 mkdir -p /tmp/srv
 if [[ $HOW == git ]]; then git clone -q "$repo" "$site"; git -C "$site" checkout -q "$LIVE"
 else mkdir "$site"; curl -fsSL "https://codeload.github.com/MarcSagues/SkinTandem/tar.gz/$LIVE" | tar -xz --strip-components=1 -C "$site"; fi
 cd "$site"; env=infra/deploy/.env.production
+# GitHub's machines have a program of their own on 127.0.0.2:443: the live version publishes on 127.0.0.1 too.
+grep -q PUBLISH_ON infra/deploy/compose.prod.yaml || sed -i "s#'80:80', '443:443', '443:443/udp'#'127.0.0.1:80:80', '127.0.0.1:443:443', '127.0.0.1:443:443/udp'#" infra/deploy/compose.prod.yaml
+grep -Eq "PUBLISH_ON|127.0.0.1:443:443" infra/deploy/compose.prod.yaml
 sh scripts/setup-production.sh skintandem.lvh.me >/dev/null
 sed -i 's/^NEXT_PUBLIC_OPERATOR_NAME=.*/NEXT_PUBLIC_OPERATOR_NAME=CI Operator/; s/^NEXT_PUBLIC_CONTACT_EMAIL=.*/NEXT_PUBLIC_CONTACT_EMAIL=ci@example.test/' "$env"
 prod() { docker compose -f infra/deploy/compose.prod.yaml --env-file "$env" "$@"; }

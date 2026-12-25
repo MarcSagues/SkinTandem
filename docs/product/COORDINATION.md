@@ -129,6 +129,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-S | P1 | VERIFY | Claude | - | apps/web/app/skins/, apps/api/src/skin-pages.ts, sitemap | Marc (2026-12-25): una página pública por skin para buscadores. No fusionar hasta después del 29. |
 | S26-T | P1 | VERIFY | Claude | - | apps/web/app/page.tsx, Workspace.tsx, SignIn.tsx, Market.tsx | Marc (2026-12-25): velocidad en móvil. No fusionar hasta después del 29. |
 | S26-U | P1 | VERIFY | Claude | - | S26-Q, R, S y T juntas | Las cuatro mejoras de después del lanzamiento en un solo PR. Es el que se fusiona, después del 29. |
+| S26-V | P0 | VERIFY | Claude | - | infra/deploy/compose.prod.yaml, scripts/check-upgrade.sh | El ensayo de despliegue fallaba a veces por el puerto 443 de las máquinas de GitHub y habría frenado la publicación automática. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

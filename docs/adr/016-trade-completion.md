@@ -35,3 +35,6 @@ Completing the first real trade hid every listing of both traders (394): the clo
 - When the two public inventories proved the exchange, that reading counts and nothing is hidden.
 - After any other ending, SkinTandem reads both inventories again by itself, and retries a failed reading.
 - The same sweep renews an inventory with active listings 18 hours after its last reading, before the 24-hour limit hides it, while the owner has a session from the last weeks. At most five inventories every three minutes.
+
+## Nobody comes back (S26-Z, 2026-12-25)
+Since S26-K the extension opens Steam only when asked, so two people who accept on Steam and close the tab leave the agreement open. The sweep now also reads the public inventories of agreements nobody has said anything about: one inventory first and, only if all its agreed skins have left, the other. When both are gone it asks both traders, once per agreement (`SKINS_MOVED`). One "I have my skins" then completes it with the usual rule. The inventories alone still complete nothing: a skin can leave by a sale or another trade. At most four agreements every three minutes, each every 15 minutes the first day and every 3 hours until day 15.

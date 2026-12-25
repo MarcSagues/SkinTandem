@@ -34,6 +34,7 @@ export default async function Page(props:LegalProps){
  <p>We read your public Steam inventory in these cases:</p>
  <ul><li>when you sync it;</li>
   <li>when there is an offer with your skins;</li>
+  <li>while you have an agreed trade, to ask you both whether it is done: up to every 15 minutes the first day and every 3 hours after that, for 15 days at most;</li>
   <li>when one of you says that the exchange is done, or when an agreement ends;</li>
   <li>while you have skins listed, about once a day;</li>
   <li>if you turn on automatic listing, about every 6 hours.</li></ul>

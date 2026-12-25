@@ -96,8 +96,8 @@ test('"I have my skins" from both completes it; from one it only asks the other'
 test('the sweep looks again until the public inventories catch up, without reading Steam on every pass', async () => {
   const s = await setup();
   try {
-    await s.done.sweep();
-    assert.equal(s.reads.length, 0, 'nobody said anything: nothing is read');
+    await s.done.sweep(); await s.done.sweep();
+    assert.equal(s.reads.length, 1, 'nobody said anything: one inventory is read, once (S26-Z)'); s.reads.length = 0;
     await s.market.confirmReceived('alice', s.id);
     assert.equal(await s.done.sweep(), 0);
     assert.equal(s.reads.length, 2);
@@ -184,5 +184,29 @@ test('S26-E: a pass renews up to 20 inventories and stops when Steam fails twice
     s.fail(false);
     assert.equal(await s.done.refresh(), 20); assert.equal(await s.done.refresh(), 20);
     s.pass(9 * 60_000); assert.equal(await s.done.refresh(), 5, 'including the two that failed');
+  } finally { await s.db.close(); }
+});
+
+test('S26-Z: nobody came back; the skins of both left → both are asked once, and one tap completes it', async () => {
+  const s = await setup();
+  try {
+    const asked = async (u: string) => (await s.db.query("SELECT 1 FROM notifications WHERE user_id=$1 AND trade_id=$2 AND kind='SKINS_MOVED'", [u, s.id])).length;
+    s.reads.length = 0;
+    await s.done.sweep();
+    const first = s.reads[0]!, second = first === 'alice' ? 'bob' : 'alice', skin = (u: string) => u === 'alice' ? 'a-knife' : 'b-gloves';
+    assert.deepEqual(s.reads.filter(x => x !== first), [], 'the other inventory is not read while the first still has its skins');
+    s.gone.add(skin(first)); await s.done.sweep();
+    assert.equal(await asked('alice'), 0, 'not again before 15 minutes, and one side alone is not enough');
+    s.pass(16 * 60_000); await s.done.sweep(); assert.equal(await asked('alice'), 0);
+    s.gone.add(skin(second)); s.pass(16 * 60_000); s.fail(true); await s.done.sweep();
+    assert.equal(await asked('alice'), 0, 'a failed read says nothing');
+    s.fail(false); s.pass(16 * 60_000); await s.done.sweep();
+    assert.deepEqual([await asked('alice'), await asked('bob')], [1, 1]);
+    assert.equal(await status(s.db, s.id), 'AGREED', 'it asks; it does not complete');
+    s.pass(4 * 3_600_000); await s.done.sweep();
+    assert.equal(await asked('bob'), 1, 'once per agreement');
+    await s.market.confirmReceived('bob', s.id);
+    assert.equal(await s.done.check(s.id), true);
+    assert.equal(await status(s.db, s.id), 'CLOSED_UNVERIFIED');
   } finally { await s.db.close(); }
 });

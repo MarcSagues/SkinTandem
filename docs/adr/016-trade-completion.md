@@ -36,5 +36,11 @@ Completing the first real trade hid every listing of both traders (394): the clo
 - After any other ending, SkinTandem reads both inventories again by itself, and retries a failed reading.
 - The same sweep renews an inventory with active listings 18 hours after its last reading, before the 24-hour limit hides it, while the owner has a session from the last weeks. At most five inventories every three minutes.
 
-## Nobody comes back (S26-Z, 2026-12-25)
-Since S26-K the extension opens Steam only when asked, so two people who accept on Steam and close the tab leave the agreement open. The sweep now also reads the public inventories of agreements nobody has said anything about: one inventory first and, only if all its agreed skins have left, the other. When both are gone it asks both traders, once per agreement (`SKINS_MOVED`). One "I have my skins" then completes it with the usual rule. The inventories alone still complete nothing: a skin can leave by a sale or another trade. At most four agreements every three minutes, each every 15 minutes the first day and every 3 hours until day 15.
+## Nobody comes back (S26-Z and S26-AA, 2026-12-25)
+Since S26-K the extension opens Steam only when asked, so two people who accept on Steam and close the tab left the agreement open. The sweep now also reads the public inventories of agreements nobody has said anything about: one inventory first and, only if all its agreed skins have left, the other.
+
+**Marc's decision: when every agreed skin has left both inventories after the agreement, the trade is completed by itself.** S26-Z only asked, and one "yes" completed it with the same evidence, so asking protected nobody. This changes the rule above and in ADR-007: the inventories alone are now enough. One inventory alone is not.
+
+- Residual risk: both people sell or trade those same skins elsewhere and the trade shows as completed. It gives no reputation, moves nothing, and stays unverified; reports remain, and the room says how.
+- At most four agreements every three minutes, each every 5 minutes for two hours, every 15 the first day and every 3 hours until day 15.
+- CSFloat (public code of its extension, read 2026-12-25) asks Steam every 3 minutes from the user's browser with their session, for trade history and offers. SkinTandem 0.5 did a lighter version of that; ADR-019 removed it.

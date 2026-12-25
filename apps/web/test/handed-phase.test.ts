@@ -21,9 +21,6 @@ test('confirming counts only for the revision agreed now; completed is not "clos
  assert.deepEqual(both({events:[ev('EXCHANGE_CONFIRMED','bob')]}),['confirm','checking']);
  assert.deepEqual(both({events:[ev('EXCHANGE_CONFIRMED','bob',1)]}),['send','wait-send']);
  assert.deepEqual(both({status:'CLOSED_UNVERIFIED',events:[ev('EXCHANGE_COMPLETED',null)]}),['done','done']);
- assert.deepEqual(both({events:[ev('SKINS_MOVED',null)]}),['moved','moved'],'S26-Z: both are asked');
- assert.deepEqual(both({events:[ev('SKINS_MOVED',null),ev('EXCHANGE_CONFIRMED','bob')]}),['confirm','checking']);
- assert.deepEqual(both({events:[ev('SKINS_MOVED',null,1)]}),['send','wait-send'],'another version');
  assert.deepEqual(both({status:'CLOSED_UNVERIFIED'}),['other','other']);
 });
 test('the Steam window opens from one place only, for either of the two while nobody has sent it',()=>{

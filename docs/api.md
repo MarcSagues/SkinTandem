@@ -188,5 +188,6 @@ When present, the optional attachments object contains arrays of stickers and ch
 
 - `GET /me/push` (public key), `POST /me/push` and `DELETE /me/push` `{endpoint}`: browser notifications (ADR-018).
 - `PATCH /me/directory` accepts `visible` and/or `steamProfile`: hides the Steam profile link and the search by SteamID (S25-C).
+- `GET /public/skins` and `/public/skins/:slug`: every skin on offer and the page of one, without traders (S26-S). An unknown skin is 404; one that nobody offers is not.
 - `GET` and `PUT /me/auto-list` `{on, minMinor}`: list new skins by themselves (S25-C).
 - `POST /public/visit` `{source}`, `POST /public/client-error`, `GET /public/status`: no sign-in, no figures. `GET /admin/launch`: moderators (S26-B).

@@ -273,6 +273,7 @@ export const ES:Record<string,string>={
  "Could not prepare your data":"No se han podido preparar tus datos",
  "Could not delete your account":"No se ha podido borrar tu cuenta",
  "Your data":"Tus datos",
+ "All skins":"Todas las skins",
  "Privacy":"Privacidad",
  "Download my data":"Descargar mis datos",
  "Delete account":"Borrar cuenta",

@@ -15,7 +15,7 @@ test('S10-L: the account menu replaces the sign-out strip and offers profile, in
  assert.match(html,/Marc, account menu/);
  assert.doesNotMatch(html,/role="menu"/,'closed until the user opens it');
  const {readFileSync}=await import('node:fs');
- const page=readFileSync(new URL('../app/page.tsx',import.meta.url),'utf8');
+ const page=['../app/page.tsx','../app/components/Workspace.tsx'].map(p=>readFileSync(new URL(p,import.meta.url),'utf8')).join('\n');
  assert.doesNotMatch(page,/<small>Signed in with Steam<\/small>/,'no more strip outside the demo');
  assert.doesNotMatch(page,/demo-logout/);
 });

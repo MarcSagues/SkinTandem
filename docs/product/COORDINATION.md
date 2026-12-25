@@ -125,6 +125,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-O | P1 | VERIFY | Claude | - | icono y color de la app de iPhone | Marca nueva de S26-N en iOS. Se fusiona cuando pase la prueba en el simulador. |
 | S26-P | P0 | VERIFY | Claude | - | scripts/auto-deploy.sh, scripts/deploy.sh, docs/qa/production.md | Marc (2026-12-25): que la web se actualice sola con cada cambio en main. El servidor pregunta a GitHub cada 5 minutos y publica solo si las pruebas están en verde. |
 | S26-V | P0 | VERIFY | Claude | - | infra/deploy/compose.prod.yaml, scripts/check-upgrade.sh | El ensayo de despliegue fallaba a veces por el puerto 443 de las máquinas de GitHub y habría frenado la publicación automática. |
+| S26-W | P0 | VERIFY | Claude | - | HandedPanel.tsx, EditListing.tsx, Settings.tsx, currency.ts, not-found.tsx | Marc (2026-12-25): probar bien la web en busca de errores antes del 29. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

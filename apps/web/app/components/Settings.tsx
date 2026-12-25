@@ -9,6 +9,7 @@ import {canHaveExtension,useExtension,installedText} from '../extension';
 import AccountData from './AccountData';
 import {PushSetting} from './PushPrompt';
 import {HeatmapsSetting} from './HeatmapsPrompt';
+import {parsePercent} from '../percent';
 import AutoListSetting from './AutoListSetting';
 import Avatar from './Avatar';
 import {money} from './Market';
@@ -30,13 +31,13 @@ export default function Settings({api,me,onSetupChanged,onExtension}:{api:Api;me
  const preview=resolveMode(look.mode,typeof matchMedia==='function'&&matchMedia('(prefers-color-scheme: light)').matches);
  async function save(e:React.FormEvent){
   e.preventDefault();setMsg(null);
-  const m=Number(margin),d=discount.trim()===''?null:Number(discount);
+  const m=parsePercent(margin),d=discount.trim()===''?null:parsePercent(discount);
   if(margin.trim()===''||!Number.isFinite(m)||m<-90||m>500||(d!==null&&(!Number.isFinite(d)||d<0||d>95))){setMsg({tone:'red',text:tr('Margin must be between −90 % and 500 %; discount between 0 % and 95 %, or empty for no minimum.')});return}
   setState('saving');
   try{await api('/me/settings','PATCH',{defaultMarginPct:m,defaultMaxDiscountPct:d});setMsg({tone:'green',text:tr('Saved. New listings start with these values.')})}
   catch(err){setMsg({tone:'red',text:err instanceof Error?err.message:tr('Could not save')})}finally{setState('ready')}
  }
- const m=Number(margin),d=discount.trim()===''?null:Number(discount),known=margin.trim()!==''&&Number.isFinite(m)&&(d===null||Number.isFinite(d));
+ const m=parsePercent(margin),d=discount.trim()===''?null:parsePercent(discount),known=margin.trim()!==''&&Number.isFinite(m)&&(d===null||Number.isFinite(d));
  const ask=100_00*(1+m/100),sections=[['account',tr('Account')],['steam',tr('Steam trading')],['listings',tr('Listing defaults')],['appearance',tr('Appearance')],...(canHaveExtension()?[['extension',tr('Browser extension')]]:[]),['data',tr('Your data')]];
  const tile=(mode:'dark'|'light')=>{const t=themeTokens(mode,look.accent);return <b key={mode} style={{background:t.bg,'--line':t['border-light'],'--accent':t.accent} as React.CSSProperties}/>};
  return <section className="set-page">
@@ -50,8 +51,8 @@ export default function Settings({api,me,onSetupChanged,onExtension}:{api:Api;me
    <section id="steam" aria-labelledby="steam-title"><h2 id="steam-title">{tr('Steam trading')}</h2><div className="set-rows"><TradingSetupPanel api={api} onChanged={onSetupChanged}/></div></section>
    <section id="listings" aria-labelledby="defaults-title"><h2 id="defaults-title">{tr('Listing defaults')}</h2><AutoListSetting api={api}/>
     <form className="set-rows" onSubmit={e=>void save(e)}>
-     <div className="set-row"><div><label htmlFor="set-margin"><strong>{tr('Asking margin')}</strong></label><small>{tr('Added to the market estimate to get your asking value.')}</small></div><span className="set-num"><input id="set-margin" type="number" step=".5" min="-90" max="500" className="input" value={margin} onChange={e=>setMargin(e.target.value)} disabled={state==='loading'}/>%</span></div>
-     <div className="set-row"><div><label htmlFor="set-discount"><strong>{tr('Maximum discount')}</strong></label><small>{tr('How far below your asking value. Other traders get a warning under it; offers are never blocked.')}</small></div><span className="set-num"><input id="set-discount" type="number" step=".5" min="0" max="95" className="input" placeholder={tr('None')} value={discount} onChange={e=>setDiscount(e.target.value)} disabled={state==='loading'}/>%</span></div>
+     <div className="set-row"><div><label htmlFor="set-margin"><strong>{tr('Asking margin')}</strong></label><small>{tr('Added to the market estimate to get your asking value.')}</small></div><span className="set-num"><input id="set-margin" inputMode="text" className="input" value={margin} onChange={e=>setMargin(e.target.value)} disabled={state==='loading'}/>%</span></div>
+     <div className="set-row"><div><label htmlFor="set-discount"><strong>{tr('Maximum discount')}</strong></label><small>{tr('How far below your asking value. Other traders get a warning under it; offers are never blocked.')}</small></div><span className="set-num"><input id="set-discount" inputMode="decimal" className="input" placeholder={tr('None')} value={discount} onChange={e=>setDiscount(e.target.value)} disabled={state==='loading'}/>%</span></div>
      {known&&<p className="set-example" aria-live="polite">{tr('Example: a skin estimated at {0} is listed for',money(100_00))} <strong>{money(Math.round(ask))}</strong>{d!==null&&<> {tr('and warns below')} <strong>{money(Math.round(ask*(1-d/100)))}</strong></>}.</p>}
      <div className="set-save"><button className="btn primary sm" disabled={state!=='ready'}>{state==='saving'?tr('Saving…'):tr('Save defaults')}</button>{msg?<div className={'mi-feedback '+msg.tone} role={msg.tone==='red'?'alert':'status'}>{msg.text}</div>:<small className="muted">{tr('Only for new listings. Each one can be changed.')}</small>}</div>
     </form></section>

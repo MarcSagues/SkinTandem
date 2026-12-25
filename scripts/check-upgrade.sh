@@ -4,7 +4,7 @@
 # When a version is published, move LIVE to it.
 set -euo pipefail
 if [[ ${GITHUB_ACTIONS:-} != true || ${RUNNER_ENVIRONMENT:-} != github-hosted ]]; then echo 'Only in the disposable GitHub-hosted workflow.' >&2; exit 1; fi
-LIVE=2f235a55835909100627976c897ecee58d18bc03 LIVE_SCHEMA=033_either_sender
+LIVE=2f235a55835909100627976c897ecee58d18bc03 LIVE_SCHEMA=033_steam_sender
 : "${SHA:?}" "${HOW:?}"
 repo=https://github.com/MarcSagues/SkinTandem src=$PWD site=/tmp/srv/skintandem
 export CURL_OPTS=-k

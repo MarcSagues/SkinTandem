@@ -9,7 +9,7 @@ import {type Item,categories,money,SkinVisual,AppliedStickers,LocalModal,Availab
 import type {ListingDefaults} from './Settings';
 import type {Api} from '../api-types';
 type WantKind='open'|'category'|'item'|'range';
-type ListingForm={kind:WantKind;category:string;title:string;min:string;max:string;margin:string;discount:string};
+type ListingForm={kind:WantKind;category:string;title:string;min:string;max:string;margin:string;discount:string;own:boolean;price:string};
 const formFor=(item:Item,defaults:ListingDefaults={defaultMarginPct:DEFAULT_MARGIN_PCT,defaultMaxDiscountPct:null}):ListingForm=>({
  kind:(['open','category','item','range'].includes(item.wanted_kind??'')?item.wanted_kind:'open') as WantKind,
  category:item.wanted_category??'knife',title:item.wanted_title??'',
@@ -18,7 +18,12 @@ const formFor=(item:Item,defaults:ListingDefaults={defaultMarginPct:DEFAULT_MARG
  // S09-A: +8 % and no minimum unless this listing already set its own terms.
  // S06-A: a new listing starts from the account defaults (Settings); an existing one keeps its own terms.
  margin:String(item.listing_id?item.ask_margin_pct??DEFAULT_MARGIN_PCT:defaults.defaultMarginPct),discount:item.listing_id?(item.max_discount_pct!=null?String(item.max_discount_pct):''):(defaults.defaultMaxDiscountPct!=null?String(defaults.defaultMaxDiscountPct):''),
+ // S26-Y (Marc): a rare pattern or float is worth more than the estimate, so the owner can write the price.
+ own:!!(item.listing_id&&item.ask_minor),price:item.listing_id&&item.ask_minor?fromEuroCents(item.ask_minor):'',
 });const fieldCents=(input:string)=>toEuroCents(input)??NaN;
+
+/** The owner's price in EUR cents, or null when it is not a price. */
+const ownCents=(input:string)=>{const n=toEuroCents(input);return n!=null&&Number.isSafeInteger(n)&&n>=1&&n<=100_000_000?n:null};
 
 export default function EditListing({item:editing,api,defaults,titles=[],onClose,onSaved}:{item:Item;api:Api;defaults?:ListingDefaults;titles?:string[];onClose:()=>void;onSaved:(message:string)=>Promise<void>}){
  const [form,setForm]=useState<ListingForm>(()=>formFor(editing,defaults)),[busy,setBusy]=useState(false),[error,setError]=useState(''),[catalog,setCatalog]=useState<string[]>([]);
@@ -31,10 +36,11 @@ export default function EditListing({item:editing,api,defaults,titles=[],onClose
  function close(){if(!busy)onClose()}
  function patch(value:Partial<ListingForm>){setForm(current=>({...current,...value}))}
  function listingTerms(){
-  const marginPct=parsePercent(form.margin),maxDiscountPct=form.discount.trim()===''?null:parsePercent(form.discount);
-  if(form.margin.trim()===''||!Number.isFinite(marginPct)||marginPct<-90||marginPct>500)throw new Error(tr('Enter an asking margin between −90 % and 500 %.'));
+  const marginPct=form.own?editing.ask_margin_pct??DEFAULT_MARGIN_PCT:parsePercent(form.margin),maxDiscountPct=form.discount.trim()===''?null:parsePercent(form.discount),askMinor=form.own?ownCents(form.price):null;
+  if(form.own&&askMinor===null)throw new Error(tr('Enter your price, for example 250.'));
+  if(!form.own&&(form.margin.trim()===''||!Number.isFinite(marginPct)||marginPct<-90||marginPct>500))throw new Error(tr('Enter an asking margin between −90 % and 500 %.'));
   if(maxDiscountPct!==null&&(!Number.isFinite(maxDiscountPct)||maxDiscountPct<0||maxDiscountPct>95))throw new Error(tr('Enter a maximum discount between 0 % and 95 %, or leave it empty for no minimum.'));
-  return {marginPct,maxDiscountPct};
+  return {marginPct,maxDiscountPct,askMinor};
  }
  function wants(){
   switch(form.kind){
@@ -71,13 +77,15 @@ export default function EditListing({item:editing,api,defaults,titles=[],onClose
 /** S09-A: asking margin and optional minimum, with a live preview. The minimum only warns; it never blocks. */
 function ListingTermsFields({form,item,patch}:{form:ListingForm;item:Item;patch:(v:Partial<ListingForm>)=>void}){
  const margin=parsePercent(form.margin),discount=form.discount.trim()===''?null:parsePercent(form.discount);
- const preview={...item,listing_id:'preview',ask_margin_pct:Number.isFinite(margin)?margin:DEFAULT_MARGIN_PCT,max_discount_pct:discount!==null&&Number.isFinite(discount)?discount:null};
- const ask=askingPrice(preview),min=minimumOffer(preview);
+ const preview={...item,listing_id:'preview',ask_margin_pct:Number.isFinite(margin)?margin:DEFAULT_MARGIN_PCT,ask_minor:form.own?ownCents(form.price):null,max_discount_pct:discount!==null&&Number.isFinite(discount)?discount:null};
+ const ask=form.own&&!preview.ask_minor?null:askingPrice(preview),min=ask===null?null:minimumOffer(preview);
  return <fieldset className="listing-terms"><legend>{tr('Price')}</legend>
+  <div className="segment price-mode" role="group" aria-label={tr('How to set the price')}>{([[false,tr('Margin on the estimate')],[true,tr('Fixed price')]] as const).map(([own,label])=><button type="button" key={label} aria-pressed={form.own===own} className={form.own===own?'active':''} onClick={()=>patch({own,...(own&&!form.price&&ask!==null?{price:fromEuroCents(ask)}:{})})}>{label}</button>)}</div>
   <div className="rangefields">
-   <label className="field">{tr('Asking margin (%)')}<input inputMode="text" className="input" value={form.margin} onChange={e=>patch({margin:e.target.value})} required/></label>
+   {form.own?<label className="field">{tr('Your price ({0})',currencySymbol)}<input inputMode="decimal" className="input" value={form.price} onChange={e=>patch({price:e.target.value})} required/></label>
+   :<label className="field">{tr('Asking margin (%)')}<input inputMode="text" className="input" value={form.margin} onChange={e=>patch({margin:e.target.value})} required/></label>}
    <label className="field">{tr('Maximum discount (%)')}<input inputMode="decimal" className="input" placeholder={tr('No minimum')} value={form.discount} onChange={e=>patch({discount:e.target.value})}/></label>
   </div>
-  <small>{ask===null?tr('Asking price appears once this skin has an estimate.'):tr('Asking {0} (estimate {1}{2} %).',money(ask),form.margin.trim()&&margin>=0?'+':'',form.margin||0)} {min!==null?tr('Offers below {0} show a warning to both sides; they are never blocked.',money(min)):tr('No minimum: any offer can be sent.')}</small>
+  <small>{form.own?tr('For a rare pattern, float or stickers. Others see your price and how far it is from the estimate, which the trade balance still uses.'):ask===null?tr('This skin has no estimate yet. Set a fixed price if you want to show one.'):tr('Asking {0} (estimate {1}{2} %).',money(ask),form.margin.trim()&&margin>=0?'+':'',form.margin||0)} {min!==null?tr('Offers below {0} show a warning to both sides; they are never blocked.',money(min)):tr('No minimum: any offer can be sent.')}</small>
  </fieldset>;
 }

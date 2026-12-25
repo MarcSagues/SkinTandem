@@ -31,7 +31,7 @@ export class AccountService {
       tradingSetup: (await q('SELECT partner_account_id,inventory_visibility,updated_at FROM steam_trading_setup WHERE user_id=$1'))[0] ?? null,
       settings: (await q('SELECT default_margin_pct,default_max_discount_pct,show_in_traders,show_steam_profile,auto_list_since,auto_list_min_minor,skin_alerts FROM user_settings WHERE user_id=$1'))[0] ?? null,
       inventory: await q('SELECT title,wear,float,phase,steam_asset_id,listed,sampled_at,removed_at FROM inventory_items WHERE owner_id=$1 ORDER BY title,id'),
-      listings: await q('SELECT id,asset_id,status,created_at FROM listings WHERE owner_id=$1 ORDER BY created_at'),
+      listings: await q('SELECT id,asset_id,status,ask_margin_pct,ask_minor,created_at FROM listings WHERE owner_id=$1 ORDER BY created_at'),
       requests: await q('SELECT id,target_kind,target_category,target_title,active,created_at FROM requests WHERE owner_id=$1 ORDER BY created_at'),
       savedSkins: await q('SELECT listing_id,created_at FROM favourites WHERE user_id=$1 ORDER BY created_at'),
       trades: await q('SELECT id,status,steam_offer_id,created_at,updated_at FROM trades WHERE initiator_id=$1 OR recipient_id=$1 ORDER BY created_at'),

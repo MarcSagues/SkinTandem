@@ -29,7 +29,7 @@ export type Item = ItemDetails & {
  price_minor:number; tradable:boolean; listed:boolean; float?:string|number|null;
  catalog_key?:string; source?:string|null; sampled_at?:string|null; price_source?:string|null; price_observed_at?:string|null; reserved?:boolean;
  rarity?:string|null; rarity_color?:string|null; collection?:string|null;
- listing_id?:string|null; wanted_kind?:string|null; wanted_category?:string|null; ask_margin_pct?:number|null; max_discount_pct?:number|null;
+ listing_id?:string|null; wanted_kind?:string|null; wanted_category?:string|null; ask_margin_pct?:number|null;ask_minor?:number|null; max_discount_pct?:number|null;
  /** A missing catalog quote remains unavailable, never a zero-value estimate. */
  price_known?:boolean; icon_path?:string|null; sync_required?:boolean;
  wanted_title?:string|null; wanted_min_minor?:number|null; wanted_max_minor?:number|null;
@@ -111,7 +111,7 @@ export function SkinInfo({item,onClick,children}:{item:Item;onClick?:()=>void;ch
   {parts.length>1&&<div className="itemtype">{parts[0]}</div>}
   {onClick?<button type="button" className="itemname skin-title-button" title={item.title} onClick={onClick}>{display}</button>:<div className="itemname" title={item.title}>{display}</div>}
   <div className="pricebar"><span className="price" title={estimateTitle(item)}><PriceTag item={item}/></span>{(!item.tradable||item.reserved||item.sync_required)&&<Availability item={item}/>}</div>
-  {askingPrice(item)!==null&&<div className="asking-line" title={tr('Asking price = estimate + the seller\'s margin. A minimum only warns; offers are never blocked.')}>{tr('Asking')}{' '}{money(askingPrice(item)!)}<Deal item={item}/>{minimumOffer(item)!==null&&<> {' '}{tr('· min')}{' '}{money(minimumOffer(item)!)}</>}</div>}
+  {askingPrice(item)!==null&&<div className="asking-line" title={item.ask_minor?tr('Price set by the owner. A minimum only warns; offers are never blocked.'):tr('Asking price = estimate + the seller\'s margin. A minimum only warns; offers are never blocked.')}>{tr('Asking')}{' '}{money(askingPrice(item)!)}<Deal item={item}/>{minimumOffer(item)!==null&&<> {' '}{tr('· min')}{' '}{money(minimumOffer(item)!)}</>}</div>}
   {/* S10-G: one line of facts (float · phase · Fade % · pattern); stickers are on the image, the rest in the pop-up. */}
   {(()=>{const f=cardFacts(item);return <div className="itemdata" title={metadataTooltip(item)}><span>{f.left}</span>{f.right&&<span>{f.right}</span>}</div>})()}
   {valid&&<div className="floatline" title={tr('Float {0}',formatItemFloat(item.float))}><i style={{left:`${Math.min(100,Math.max(0,float!*100))}%`}}/></div>}

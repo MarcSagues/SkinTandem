@@ -26,7 +26,7 @@ export default async function Page(props:LegalProps){
  <h2>Common questions</h2>
  <h3>What does it cost?</h3><p>Nothing. There are no fees, deposits, balance or purchases.</p>
  <h3>Can I sell skins for money?</h3><p>No. Here you only trade skins for skins.</p>
- <h3>Where do the prices come from?</h3><p>They are estimates from other markets, to compare both sides. They are not offers to buy, and rare patterns, floats and stickers can be worth more or less.</p>
+ <h3>Where do the prices come from?</h3><p>They are estimates from other markets, to compare both sides. They are not offers to buy, and rare patterns, floats and stickers can be worth more or less. For those, the owner can set a fixed price; the balance of a trade still uses the estimates.</p>
  <h3>What if I agree and the other person does not send it?</h3><p>After 24 hours you can cancel at no cost to you. A person looks at what happened and hears the other trader before deciding. If they confirm it: a warning first, then 2, 7 and 30 days without trading. No penalty is automatic, and every one can be appealed.</p>
  <h3>Can you undo a trade?</h3><p>No. It happens on Steam, so only Steam can. For seven days after a trade, Steam lets each side reverse it.</p>
  <h3>Do I need the Chrome extension?</h3><p>No, it is optional. When you press its button, it adds the agreed skins to the Steam window or looks once at how your offer is going. It never opens Steam by itself, and never sends or accepts anything for you. Valve has not authorised or reviewed it, and Steam can restrict accounts that use third-party tools: you can do the same by hand without it.</p>

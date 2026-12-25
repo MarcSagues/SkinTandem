@@ -30,7 +30,9 @@ export const moneyRound=formatter(currency,rate,{maximumFractionDigits:0,minimum
 export const currencySymbol=new Intl.NumberFormat(moneyLocale,{style:'currency',currency,...display(currency)}).formatToParts(0).find(p=>p.type==='currency')?.value??currency;
 /** What a person typed in their currency → euro cents. Empty → null; not an amount → undefined. */
 export function toEuroCents(text:string,by=rate):number|null|undefined{
- const t=text.trim().replace(',','.');
+ // "1.200,50" and "1,200.50": with thousands, the last separator followed by one or two digits is the decimal one.
+ const raw=text.trim().replace(/\s/g,''),grouped=/^[1-9]\d{0,2}([.,])\d{3}(\1\d{3})*(?:[.,]\d{1,2})?$/.test(raw);
+ const t=grouped?raw.replace(/[.,](?=\d{3}(?!\d))/g,'').replace(',','.'):raw.replace(',','.');
  if(!t)return null;
  return /^\d{1,10}(\.\d{1,2})?$/.test(t)?Math.round(Number(t)/by*100):undefined;
 }

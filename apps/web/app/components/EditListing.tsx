@@ -1,5 +1,6 @@
 'use client';
 // S26-F (Marc): the same window edits a listing from the Inventory and from the Market, without leaving either.
+import {parsePercent} from '../percent';
 import {useEffect,useState,type FormEvent} from 'react';
 import {tr} from '../i18n';
 import {askingPrice,minimumOffer,DEFAULT_MARGIN_PCT} from '../listing-terms';
@@ -30,7 +31,7 @@ export default function EditListing({item:editing,api,defaults,titles=[],onClose
  function close(){if(!busy)onClose()}
  function patch(value:Partial<ListingForm>){setForm(current=>({...current,...value}))}
  function listingTerms(){
-  const marginPct=Number(form.margin),maxDiscountPct=form.discount.trim()===''?null:Number(form.discount);
+  const marginPct=parsePercent(form.margin),maxDiscountPct=form.discount.trim()===''?null:parsePercent(form.discount);
   if(form.margin.trim()===''||!Number.isFinite(marginPct)||marginPct<-90||marginPct>500)throw new Error(tr('Enter an asking margin between −90 % and 500 %.'));
   if(maxDiscountPct!==null&&(!Number.isFinite(maxDiscountPct)||maxDiscountPct<0||maxDiscountPct>95))throw new Error(tr('Enter a maximum discount between 0 % and 95 %, or leave it empty for no minimum.'));
   return {marginPct,maxDiscountPct};
@@ -60,7 +61,7 @@ export default function EditListing({item:editing,api,defaults,titles=[],onClose
      ].map(([kind,label,description])=><label key={kind} className={`mi-wants-choice${form.kind===kind?' selected':''}`}><input type="radio" name="wants-kind" checked={form.kind===kind} onChange={()=>patch({kind:kind as WantKind})}/><span><strong>{label}</strong><small>{description}</small></span></label>)}</div>
     {form.kind==='category'&&<label className="field">{tr('Accepted category')}<select className="select" value={form.category} onChange={e=>patch({category:e.target.value})}>{categories.filter(c=>c.id!=='all').map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
     {form.kind==='item'&&<label className="field">{tr('Exact skin name')}<input list="mi-catalog-list" className="input full" placeholder={tr('e.g. AK-47 | Vulcan')} value={form.title} maxLength={160} minLength={2} onChange={e=>patch({title:e.target.value})} required/><datalist id="mi-catalog-list">{[...new Set([...catalog,...titles])].map(title=><option key={title} value={title}/>)}</datalist></label>}
-    {form.kind==='range'&&<><div className="rangefields"><label className="field">{tr('Minimum ({0})',currencySymbol)}<input type="number" min="0" step=".01" className="input" value={form.min} onChange={e=>patch({min:e.target.value})} required/></label><label className="field">{tr('Maximum ({0})',currencySymbol)}<input type="number" min=".01" step=".01" className="input" value={form.max} onChange={e=>patch({max:e.target.value})} required/></label></div><small>{tr('These are estimated item values, not cash payments.')}</small></>}
+    {form.kind==='range'&&<><div className="rangefields"><label className="field">{tr('Minimum ({0})',currencySymbol)}<input inputMode="decimal" className="input" value={form.min} onChange={e=>patch({min:e.target.value})} required/></label><label className="field">{tr('Maximum ({0})',currencySymbol)}<input inputMode="decimal" className="input" value={form.max} onChange={e=>patch({max:e.target.value})} required/></label></div><small>{tr('These are estimated item values, not cash payments.')}</small></>}
     <ListingTermsFields form={form} item={editing} patch={patch}/>
     {error&&<div className="mi-feedback red" role="alert">{error}</div>}
    </form>
@@ -69,13 +70,13 @@ export default function EditListing({item:editing,api,defaults,titles=[],onClose
 
 /** S09-A: asking margin and optional minimum, with a live preview. The minimum only warns; it never blocks. */
 function ListingTermsFields({form,item,patch}:{form:ListingForm;item:Item;patch:(v:Partial<ListingForm>)=>void}){
- const margin=Number(form.margin),discount=form.discount.trim()===''?null:Number(form.discount);
+ const margin=parsePercent(form.margin),discount=form.discount.trim()===''?null:parsePercent(form.discount);
  const preview={...item,listing_id:'preview',ask_margin_pct:Number.isFinite(margin)?margin:DEFAULT_MARGIN_PCT,max_discount_pct:discount!==null&&Number.isFinite(discount)?discount:null};
  const ask=askingPrice(preview),min=minimumOffer(preview);
  return <fieldset className="listing-terms"><legend>{tr('Price')}</legend>
   <div className="rangefields">
-   <label className="field">{tr('Asking margin (%)')}<input type="number" step=".5" min="-90" max="500" className="input" value={form.margin} onChange={e=>patch({margin:e.target.value})} required/></label>
-   <label className="field">{tr('Maximum discount (%)')}<input type="number" step=".5" min="0" max="95" className="input" placeholder={tr('No minimum')} value={form.discount} onChange={e=>patch({discount:e.target.value})}/></label>
+   <label className="field">{tr('Asking margin (%)')}<input inputMode="text" className="input" value={form.margin} onChange={e=>patch({margin:e.target.value})} required/></label>
+   <label className="field">{tr('Maximum discount (%)')}<input inputMode="decimal" className="input" placeholder={tr('No minimum')} value={form.discount} onChange={e=>patch({discount:e.target.value})}/></label>
   </div>
   <small>{ask===null?tr('Asking price appears once this skin has an estimate.'):tr('Asking {0} (estimate {1}{2} %).',money(ask),form.margin.trim()&&margin>=0?'+':'',form.margin||0)} {min!==null?tr('Offers below {0} show a warning to both sides; they are never blocked.',money(min)):tr('No minimum: any offer can be sent.')}</small>
  </fieldset>;

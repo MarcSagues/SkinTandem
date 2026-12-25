@@ -71,7 +71,7 @@ function AgreementCaseView({api,item,onBack,onDone}:{api:Api;item:OpenAgreementC
    <div className="mod-chat">{f.messages.length?f.messages.map(m=><p key={m.id} className={m.moderation_status==='HIDDEN'?'hidden':''}><small>{nameOf(m.sender_id)} · {when(m.created_at)}{m.moderation_status==='HIDDEN'?' · hidden':''}</small>{m.body}</p>):<p className="small muted">No messages.</p>}</div>
    {!item.explained&&<p className="small">They have until {when(item.explain_until)} to explain. Until then you can only close it without consequences.</p>}
    <Decision options={[['DISMISSED','Close without consequences'],...(item.explained?[['CONFIRMED',`Confirm: ${penalty(item.penalty_days)}`] as [string,string]]:[])]} canResolve={item.canResolve} busy={busy} noteLabel="Reason. If you confirm it, the trader reads it: say what happened and which rule it breaks" onSubmit={(d,n)=>void resolve(d,n)}/>
-   <p className="small muted">If the evidence is not enough, close it. If you confirm it, the trader can appeal and another moderator decides.</p>
+   <p className="small muted">If the evidence is not enough, close it. If you confirm it, the trader can appeal once.</p>
   </section>}</>;
 }
 function AgreementsView({api,onFlash,onChanged}:{api:Api;onFlash:(m:string)=>void;onChanged:()=>void}){
@@ -94,6 +94,7 @@ function SanctionsView({api,onFlash}:{api:Api;onFlash:(m:string)=>void}){
   <h2 className="mod-section">Open appeals ({o.appeals.length})</h2>
   {o.appeals.length?<div className="mod-list">{o.appeals.map(a=><article key={a.id} className="panel mod-card"><div className="mod-card-head"><span className="status warning">{SANCTION_LABELS[a.kind]}</span><small>appealed {when(a.created_at)}</small></div>
    <p><strong>{a.user_name}</strong> · issued by {a.issued_by_name}{a.ends_at?` · until ${when(a.ends_at)}`:''}</p><p className="small">Sanction: “{a.sanction_note}”</p><p className="small">Appeal: “{a.note}”</p>
+   {a.onlyModerator&&<p className="small safety-notice" role="note">You issued this sanction and there is no other moderator. Read it again with what the trader says, as if it were the first time.</p>}
    <Decision options={[['REVOKED','Lift sanction'],['UPHELD','Keep sanction']]} canResolve={a.canResolve} busy={busy} blockedReason="You issued this sanction. Another moderator must decide the appeal." noteLabel="Decision note (sent to the trader; kept in the audit log)" onSubmit={(d,n)=>void act(`/admin/appeals/${a.id}/resolve`,{decision:d,note:n},d==='REVOKED'?'Appeal accepted. Sanction lifted.':'Appeal reviewed. Sanction kept.')}/>
   </article>)}</div>:<div className="empty compact">No open appeals.</div>}
   <h2 className="mod-section">Active sanctions ({o.sanctions.length})</h2>

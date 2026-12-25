@@ -245,6 +245,31 @@ test('a confirmed case can be appealed, and another moderator decides', async ()
   } finally { await db.close(); }
 });
 
+test('S26-K: with a single moderator, whoever confirmed the case decides the appeal, never one of their own trades', async () => {
+  const { db, m } = await setup();
+  try {
+    const t = await agree(db, m, 60), mod = new ModerationService(db);
+    await m.cancelAgreement('alice', t.id, t.version);
+    const id = (await cases(db, 'alice'))[0]!.id; await mod.explainAgreementCase('alice', id, 'x'); await confirm(mod, id);
+    const [mine] = await mod.mySanctions('alice') as unknown as { id: string }[];
+    await mod.appeal('alice', mine!.id, 'Bob asked me to cancel');
+    type Appeal = { id: string; canResolve: boolean; onlyModerator: boolean };
+    const appeal = async () => ((await mod.sanctionsOverview('mod')) as unknown as { appeals: Appeal[] }).appeals[0]!;
+    // The trader being a moderator does not make them a second one: nobody decides their own appeal.
+    await db.query("DELETE FROM staff_roles WHERE user_id<>'mod'"); await db.query("INSERT INTO staff_roles(user_id,role) VALUES('alice','moderator')");
+    const own = await appeal(); assert.deepEqual([own.canResolve, own.onlyModerator], [true, true]);
+    await assert.rejects(mod.resolveAppeal('alice', own.id, { decision: 'REVOKED', note: 'x' }), { code: 'CONFLICT_OF_INTEREST' });
+    // As soon as there is somebody else, it is theirs, in the service and in the database.
+    await db.query("INSERT INTO staff_roles(user_id,role) VALUES('charlie','moderator')");
+    assert.deepEqual([(await appeal()).canResolve, (await appeal()).onlyModerator], [false, false]);
+    await assert.rejects(mod.resolveAppeal('mod', own.id, { decision: 'UPHELD', note: 'x' }), { code: 'SECOND_MODERATOR_REQUIRED' });
+    await assert.rejects(db.query("UPDATE appeals SET status='UPHELD',resolved_at=now(),resolved_by='mod',resolution_note='x' WHERE id=$1", [own.id]), /different moderator/);
+    await db.query("DELETE FROM staff_roles WHERE user_id='charlie'");
+    await mod.resolveAppeal('mod', own.id, { decision: 'REVOKED', note: 'Agreed by both' });
+    assert.equal((await db.query('SELECT 1 FROM sanctions WHERE revoked_at IS NULL')).length, 0);
+  } finally { await db.close(); }
+});
+
 test('1000 skins are listed and taken off the Market in one request each', async () => {
   const { db, m } = await setup();
   try {

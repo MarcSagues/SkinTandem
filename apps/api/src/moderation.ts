@@ -359,6 +359,11 @@ export class ModerationService {
     });
   }
 
+  /** Somebody other than whoever issued the sanction, and than the trader, who could decide the appeal. The database checks it too. */
+  private async otherModerator(q: SQL, issuer: string, trader: string) {
+    return (await q.query("SELECT 1 FROM staff_roles WHERE role='moderator' AND user_id NOT IN ($1,$2) LIMIT 1", [issuer, trader])).length > 0;
+  }
+
   async sanctionsOverview(actor: string) {
     await this.requireModerator(this.db, actor);
     const appeals = await this.db.query(
@@ -370,8 +375,10 @@ export class ModerationService {
               EXISTS(SELECT 1 FROM appeals a WHERE a.sanction_id=s.id AND a.status='OPEN') AS appeal_open
          FROM sanctions s JOIN users u ON u.id=s.user_id LEFT JOIN users iu ON iu.id=s.issued_by
         WHERE s.revoked_at IS NULL AND (s.kind<>'RESTRICTED' OR s.ends_at>now()) ORDER BY s.created_at DESC,s.id LIMIT 100`);
+    // S26-K: with a single moderator, whoever issued the sanction looks at the appeal again (`onlyModerator`).
+    const own = await Promise.all(appeals.map(async a => a.issued_by === actor && a.user_id !== actor && !(await this.otherModerator(this.db, actor, String(a.user_id)))));
     return {
-      appeals: appeals.map(a => ({ ...a, created_at: iso(a.created_at), ends_at: iso(a.ends_at), canResolve: a.issued_by !== actor && a.user_id !== actor })),
+      appeals: appeals.map((a, i) => ({ ...a, created_at: iso(a.created_at), ends_at: iso(a.ends_at), onlyModerator: own[i], canResolve: a.user_id !== actor && (a.issued_by !== actor || own[i]) })),
       sanctions: sanctions.map(s => ({ ...s, created_at: iso(s.created_at), ends_at: iso(s.ends_at), canRevoke: s.user_id !== actor && !s.appeal_open })),
     };
   }
@@ -383,7 +390,7 @@ export class ModerationService {
       if (!a) fail(404, 'NOT_FOUND', 'Appeal not found');
       const [s] = await q.query<{ issued_by: string; revoked_at: string | null }>('SELECT issued_by,revoked_at FROM sanctions WHERE id=$1 FOR UPDATE', [a.sanction_id]);
       if (a.user_id === actor) fail(403, 'CONFLICT_OF_INTEREST', 'You cannot decide your own appeal');
-      if (s!.issued_by === actor) fail(403, 'SECOND_MODERATOR_REQUIRED', 'A moderator other than the one who issued the sanction must decide the appeal');
+      if (s!.issued_by === actor && await this.otherModerator(q, actor, a.user_id)) fail(403, 'SECOND_MODERATOR_REQUIRED', 'A moderator other than the one who issued the sanction must decide the appeal');
       if (a.status !== 'OPEN') fail(409, 'ALREADY_RESOLVED', 'This appeal was already decided');
       await q.query('UPDATE appeals SET status=$1,resolved_at=now(),resolved_by=$2,resolution_note=$3 WHERE id=$4', [dto.decision, actor, dto.note, id]);
       if (dto.decision === 'REVOKED' && !s!.revoked_at) await q.query('UPDATE sanctions SET revoked_at=now(),revoked_by=$1,revoke_note=$2 WHERE id=$3', [actor, dto.note, a.sanction_id]);

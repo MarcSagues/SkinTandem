@@ -56,6 +56,19 @@ ALTER TABLE moderation_actions ADD CONSTRAINT moderation_actions_subject_check C
 -- `trade_id` is what marks a sanction as a broken agreement, whoever issued it. At most one per trade.
 CREATE UNIQUE INDEX sanctions_one_per_agreement_idx ON sanctions(trade_id) WHERE trade_id IS NOT NULL;
 
+-- One moderator is enough (Marc, 2026-12-25). An appeal goes to a different moderator whenever there is one who is neither the
+-- issuer nor the trader; if there is none, the issuer decides it again. Without this, an appeal would stay open for ever.
+CREATE OR REPLACE FUNCTION appeals_second_reviewer() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.resolved_by IS NOT NULL AND EXISTS (
+        SELECT 1 FROM sanctions s JOIN staff_roles r ON r.role = 'moderator' AND r.user_id NOT IN (s.issued_by, s.user_id)
+         WHERE s.id = NEW.sanction_id AND s.issued_by = NEW.resolved_by) THEN
+        RAISE EXCEPTION 'An appeal must be decided by a different moderator' USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
 -- Sanctions applied by themselves since migration 030 and never looked at by a person become cases. An appeal is the trader's
 -- explanation. Those a moderator already lifted or upheld stay as they are.
 CREATE TEMP TABLE unreviewed ON COMMIT DROP AS

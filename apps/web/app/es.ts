@@ -659,7 +659,7 @@ export const ES:Record<string,string>={
  "Listing:":"Anuncio:",
  "Lifted:":"Retirada:",
  "Appeal:":"Apelación:",
- "under review by another moderator":"la revisa otro moderador",
+ "under review":"en revisión",
  "reviewed, sanction kept":"revisada, se mantiene la sanción",
  "Why should this be reconsidered? (required)":"¿Por qué deberíamos reconsiderarlo? (obligatorio)",
  "Send appeal":"Enviar apelación",

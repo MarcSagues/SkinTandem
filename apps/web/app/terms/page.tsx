@@ -48,7 +48,7 @@ export default async function Page(props:LegalProps){
  <h2>Moderation and appeals</h2>
  <p>Depending on severity, repetition and harm, a moderator can remove listings or messages, warn you, or stop you from trading for up to 90 days per decision. We will tell you what happened, which rule we applied, how long the measure lasts and how to challenge it.</p>
  <p>During a restriction you cannot list, make or accept offers or write in the chat, and your listings and your entry on the Traders page are hidden. You can still decline or withdraw offers, report, appeal, download your data and ask us to delete your account.</p>
- <p>You can appeal each decision once, and a different moderator reviews it. If none is left without a conflict of interest, we lift the penalty. If new evidence appears later, write to us. You can always go to court or use any other remedy the law gives you.</p>
+ <p>You can appeal each decision once. A different moderator reviews it if there is one; if not, whoever made it looks at it again with what you tell us and explains the outcome. Nobody decides on their own trade: if there is no other moderator, there is no penalty. If new evidence appears later, write to us. You can always go to court or use any other remedy the law gives you.</p>
  <h2>Reporting content</h2>
  <p>If you have an account, use the report button. If you do not, or you believe something is illegal, write to <Mail/> and include:</p>
  <ul><li>the exact link or identifier of the content;</li>

@@ -43,7 +43,7 @@ export default function Spanish(){return <>
  <h2>Moderación y apelaciones</h2>
  <p>Según la gravedad, la repetición y el daño, un moderador puede retirar anuncios o mensajes, avisarte o impedirte intercambiar hasta 90 días por decisión. Te diremos qué pasó, qué norma aplicamos, cuánto dura la medida y cómo recurrirla.</p>
  <p>Durante una restricción no puedes publicar, hacer o aceptar ofertas ni escribir en el chat, y no se ven tus anuncios ni tu ficha en Traders. Sí puedes rechazar o retirar ofertas, denunciar, apelar, descargar tus datos y pedir que borremos tu cuenta.</p>
- <p>Puedes apelar una vez cada decisión, y la revisa un moderador distinto. Si no queda ninguno sin conflicto de interés, anulamos la sanción. Si más tarde aparecen pruebas nuevas, escríbenos. Siempre puedes acudir a los tribunales o a las demás vías que te dé la ley.</p>
+ <p>Puedes apelar una vez cada decisión. La revisa un moderador distinto si lo hay; si no, quien la tomó vuelve a mirarla con lo que nos cuentes y te explica el resultado. Nadie decide en un intercambio suyo: si no queda otro moderador, no hay sanción. Si más tarde aparecen pruebas nuevas, escríbenos. Siempre puedes acudir a los tribunales o a las demás vías que te dé la ley.</p>
  <h2>Denunciar contenido</h2>
  <p>Si tienes cuenta, usa el botón de denunciar. Si no la tienes, o crees que algo es ilegal, escribe a <Mail/> e incluye:</p>
  <ul><li>el enlace exacto o el identificador del contenido;</li>

@@ -5,9 +5,11 @@
 ## Imprescindible antes de la campaña
 
 - [x] **[C]** Desplegado `4d9e789` el 24-12 (migraciones 031 y 032), con copia previa.
+- [ ] **[M]** Cerrar la web hasta el lanzamiento: `sh scripts/site.sh close` en el servidor ([cómo](../qa/production.md)).
+- [ ] **[M]** 12 de enero, 18:00: `sh scripts/site.sh open`. No se abre sola.
 - [ ] **[M]** Copias fuera del servidor: Hetzner › servidor › Backups › Enable Backups. 20 % del plan (1,45 € al mes con el actual). Copia el disco entero, así que incluye la base, sus volcados y `.env.production`.
 - [ ] **[M]** Recomendable, por si se pierde la cuenta de Hetzner: `scp root@skintandem.com:/opt/skintandem/infra/deploy/.env.production .` desde tu ordenador y guardarlo en un gestor de contraseñas.
-- [x] Dos moderadores: Marc y Forsa (24-12).
+- [ ] **[M]** Marc será el único moderador (25-12). Quitar el rol a Forsa **después** de desplegar S26-K ([cómo](../runbook.md)): antes, una apelación contra una sanción de Marc se quedaría sin quien la decida.
 - [x] Segundo factor en Hetzner y cortafuegos (24-12).
 - [ ] **[M]** Segundo factor en GitHub, Cloudflare y el correo; SSH solo con clave.
 - [ ] **[M]** Avisos de GitHub por correo activados (Settings › Notifications › Actions) y, mejor, un webhook de Discord.
@@ -17,7 +19,7 @@
 
 - [ ] **[C]** Desplegar S26-K (migración 034): ninguna sanción sin moderador, 18+ y condiciones aceptadas, Traders voluntario y casos cerrados borrados a los 90 días. Espera el permiso de Marc.
 - [ ] **[M]** Que un abogado lea las condiciones y la privacidad de S26-K.
-- [ ] **[M]** Contratos de encargado de tratamiento con Hetzner, Cloudflare y el proveedor del correo, y un acuerdo de confidencialidad con quien modere.
+- [ ] **[M]** Contratos de encargado de tratamiento con Hetzner, Cloudflare y el proveedor del correo, y un acuerdo de confidencialidad si algún día modera alguien más.
 - [ ] **[M]** Revisar los acuerdos rotos en Moderación › Agreements: el trader tiene 24 h para explicarse y a los 30 días se cierran solos.
 - [ ] **[M]** Contestar a CSFloat o decidir seguir solo con Skinport, y confirmar que sus condiciones permiten enseñar los precios.
 - [x] `www.skintandem.com` redirige.

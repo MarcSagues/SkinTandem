@@ -62,7 +62,7 @@ export function SanctionDialog({api,userId,userName,reportId,disputeId,listingId
  const validDays=Number.isInteger(days)&&days>=1&&days<=90;
  async function submit(){setBusy(true);setErr('');try{await api('/admin/sanctions','POST',{userId,kind,note:note.trim(),...(kind==='RESTRICTED'?{days}:{}),...(kind==='LISTING_REMOVED'?{listingId}:{}),...(reportId?{reportId}:{}),...(disputeId?{disputeId}:{})});onDone(tr('{0} issued to {1}.',SANCTION_LABELS[kind],userName))}catch(e){setErr(e instanceof Error?e.message:tr('Sanction failed'))}finally{setBusy(false)}}
  return <Dialog label={tr('Sanction {0}',userName)} title={tr('Sanction {0}',userName)} onClose={onClose} footer={<><button className="btn outline" onClick={onClose}>{tr('Cancel')}</button><button className="btn primary" disabled={busy||!note.trim()||(kind==='RESTRICTED'&&!validDays)} onClick={()=>void submit()}>{tr('Issue sanction')}</button></>}>
-  <p className="small">{tr('You decide what fits this case. The trader is notified with your note and can appeal; another moderator decides the appeal. Sanctions are not shown on public profiles.')}</p>
+  <p className="small">{tr('You decide what fits this case. The trader is notified with your note and can appeal once. Sanctions are not shown on public profiles.')}</p>
   <fieldset className="sanction-kinds"><legend className="sr-only">{tr('Sanction type')}</legend>
    <label className="switchrow"><input type="radio" name="kind" checked={kind==='WARNING'} onChange={()=>setKind('WARNING')}/> {' '}{tr('Warning: notice only, no restriction')}</label>
    {listingId&&<label className="switchrow"><input type="radio" name="kind" checked={kind==='LISTING_REMOVED'} onChange={()=>setKind('LISTING_REMOVED')}/> {' '}{tr('Remove listing')}{listingTitle?`: ${listingTitle}`:''}</label>}
@@ -104,7 +104,7 @@ export function AccountNotices({api,onClose,onChanged}:{api:Api;onClose:()=>void
    {s.listing_title&&<p className="small">{tr('Listing:')}{' '}{s.listing_title}</p>}
    <p>{trServer(s.note)}</p>
    {s.revoked_at&&<p className="small">{tr('Lifted:')}{' '}{s.revoke_note}</p>}
-   {s.appeal_status?<p className="small">{tr('Appeal:')}{' '}{s.appeal_status==='OPEN'?tr('under review by another moderator'):s.appeal_status==='REVOKED'?tr('accepted'):tr('reviewed, sanction kept')}{s.appeal_resolution?` · ${s.appeal_resolution}`:''}</p>
+   {s.appeal_status?<p className="small">{tr('Appeal:')}{' '}{s.appeal_status==='OPEN'?tr('under review'):s.appeal_status==='REVOKED'?tr('accepted'):tr('reviewed, sanction kept')}{s.appeal_resolution?` · ${s.appeal_resolution}`:''}</p>
     :!s.revoked_at&&(appealing===s.id?<div className="decision"><label className="field">{tr('Why should this be reconsidered? (required)')}<textarea rows={3} maxLength={1000} value={note} onChange={e=>setNote(e.target.value)}/></label><div className="decision-actions"><button className="btn sm primary" disabled={busy||!note.trim()} onClick={()=>void appeal(s.id)}>{tr('Send appeal')}</button><button className="btn sm outline" onClick={()=>setAppealing(null)}>{tr('Cancel')}</button></div><small>{tr('You can appeal each sanction once.')}</small></div>
     :<button className="btn sm outline" onClick={()=>{setAppealing(s.id);setNote('')}}>{tr('Appeal')}</button>)}
   </article>)}

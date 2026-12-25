@@ -1,6 +1,6 @@
 # ADR-006 — Sanctions and appeals
 
-> **Changed by ADR-019 (S26-K, not deployed yet):** point 1 holds again: no sanction is issued without a moderator (ADR-017 had made an exception). Closed cases are deleted after 90 days.
+> **Changed by ADR-019 (S26-K, not deployed yet):** point 1 holds again: no sanction is issued without a moderator (ADR-017 had made an exception). Closed cases are deleted after 90 days. With a single moderator, the issuer also decides the appeal.
 
 - **Date:** 2026-12-19
 - **Status:** Accepted for the local MVP. Marc asked to continue with sanctions without fixing a penalty policy, so the mechanism leaves the choice to the moderator and ships with conservative limits. A written penalty policy and a legal review are required before public beta.

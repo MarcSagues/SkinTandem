@@ -112,12 +112,10 @@ Real Steam sign-in (ADR-001 approved). The API refuses to start if any of these 
 **Moderators** are granted by hand, once the person has signed in at least once:
 ```sql
 INSERT INTO staff_roles(user_id, role) SELECT id, 'moderator' FROM users WHERE steam_id = '7656119XXXXXXXXXX';
--- Reserve: reviews only the cases that involve every moderator (S26-K).
-UPDATE staff_roles SET role = 'reserve' WHERE user_id = (SELECT id FROM users WHERE steam_id = '7656119XXXXXXXXXX');
 -- To take it back:
 DELETE FROM staff_roles WHERE user_id = (SELECT id FROM users WHERE steam_id = '7656119XXXXXXXXXX');
 ```
-One moderator is enough since S26-K.
+One moderator is enough since S26-K. To make somebody a reserve, who reviews only the cases that involve every moderator: `sh scripts/staff.sh reserve "Name"` on the server.
 
 **First live sign-in (checklist):**
 1. Deploy with the variables above; `GET /api/v1/health/ready` → `ready`.

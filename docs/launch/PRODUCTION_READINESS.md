@@ -42,7 +42,7 @@ Ya estaba bien y no se toca: contenedores sin privilegios y con memoria limitada
 | Conexiones | 10 por proceso, con tiempos máximos |
 | Memoria y registros | Límite por contenedor; registros de 5 × 10 MB |
 | Apagado | 1,4 s con carga |
-| Despliegue y vuelta atrás | A mano, por SHA, con imágenes anteriores etiquetadas. Unos 5 s de corte |
+| Despliegue y vuelta atrás | `scripts/deploy.sh <sha>` en el servidor: copia, imágenes anteriores etiquetadas, y vuelta atrás automática si no arranca. Unos 5 s de corte |
 | Caída del servidor | Vuelve solo al encender. Perderlo entero depende de R4 |
 
 ## iPhone, más adelante

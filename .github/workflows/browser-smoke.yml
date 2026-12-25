@@ -36,3 +36,38 @@ jobs:
         run: |
           "$RUNNER_TEMP/smoke/bin/python" -m playwright install --with-deps chromium
           "$RUNNER_TEMP/smoke/bin/python" apps/extension/test/e2e-fixture.py
+  # S26-X: iPhones and Macs use Safari's engine. The same visit, with nothing from Steam.
+  other-browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, firefox]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          python -m venv "$RUNNER_TEMP/smoke"
+          "$RUNNER_TEMP/smoke/bin/python" -m pip install playwright==1.62.0
+          "$RUNNER_TEMP/smoke/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Fresh demo only
+        env:
+          SMOKE_BROWSER: ${{ matrix.browser }}
+        run: |
+          PGLITE_PATH=memory:// pnpm dev:api &
+          api=$!
+          pnpm dev:web &
+          web=$!
+          trap 'kill "$api" "$web" || true' EXIT
+          curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:4000/api/v1/health/ready | grep -q '"status":"ready"'
+          curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:3000/ >/dev/null
+          "$RUNNER_TEMP/smoke/bin/python" apps/web/test/browser-smoke.py

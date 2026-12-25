@@ -15,7 +15,10 @@ def shot(page,name):
         page.screenshot(path=str(Path(SCREEN_DIR)/name),full_page=True)
 
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"),headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+    # S26-X: SMOKE_BROWSER=webkit runs the same visit in Safari's engine, and firefox in Firefox.
+    engine=os.environ.get("SMOKE_BROWSER","chromium")
+    if engine=="chromium": browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"),headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+    else: browser=getattr(p,engine).launch(headless=True)
     SEEN='for(const a of ["alice","bob","charlie","mod","mod2"])try{localStorage.setItem("skintandem.welcome."+a,"1")}catch{}'
     # S25-C: the first visit shows what to set up; closing it is remembered.
     first=browser.new_page();first.goto(URL);first.get_by_role("button",name=re.compile("Alice")).first.click()

@@ -1,5 +1,5 @@
 'use client';
-import {tr} from '../i18n';
+import {tr,intl} from '../i18n';
 import {money} from '../currency';
 import Avatar from './Avatar';
 import {Pic,Pics,SwapMark,EmptySwap,type Picture} from './Swap';
@@ -45,7 +45,7 @@ function WantPics({r,size}:{r:Wanting;size?:'sm'|'md'|'lg'}){
 }
 const wantsText=(x:Match)=>x.wanted_kind==='open'?tr('Open to offers'):x.wanted_kind==='category'?anyCategory(x.wanted_category):x.wanted_kind==='item'?x.wanted_title||tr('Specific skin'):money(x.wanted_min_minor||0)+'–'+money(x.wanted_max_minor||0);
 const priceHint=(x:LFItem)=>estimateTooltip(x);
-const balanceText=(delta:number,pct?:number)=>(delta===0?tr('Even trade'):(delta>0?tr('In your favor +'):tr('In their favor '))+money(Math.abs(delta)))+(typeof pct==='number'&&Number.isFinite(pct)?' ('+(pct>0?'+':'')+pct.toFixed(1)+'%)':'');
+const balanceText=(delta:number,pct?:number)=>(delta===0?tr('Even trade'):(delta>0?tr('In your favor +'):tr('In their favor '))+money(Math.abs(delta)))+(typeof pct==='number'&&Number.isFinite(pct)?' ('+(pct>0?'+':'')+pct.toLocaleString(intl,{maximumFractionDigits:1})+' %)':'');
 /** The conditions of a request in one line. The tolerance only means something when there is a value to compare. */
 const requestMeta=(r:Pick<Request,'wear'|'phase'|'tolerance'|'max_float'>,priced=true)=>[r.wear?wearLabels[r.wear]:tr('Any condition'),Number(r.max_float)<1&&Number(r.max_float)!==(r.wear?maxByWear[r.wear]:1)?tr('Float ≤ ')+Number(r.max_float):null,priced?'±'+r.tolerance+'\u00a0%':null].filter(Boolean).join(' · ');
 type FormState={id?:string;target:Target;wear:Wear|null;maxFloat:string;phase:string|null;tolerance:number;offeredAssetIds:string[];alsoWant:AlsoWant[];icon?:string|null};

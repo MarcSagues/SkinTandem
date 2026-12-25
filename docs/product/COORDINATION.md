@@ -121,6 +121,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-K | P0 | VERIFY | Claude | S26-I | apps/api/src, apps/extension, apps/web/app, infra/db/migrations/034_human_review_and_consent.sql, docs/adr/019-human-review-and-consent.md | Condiciones y privacidad del lanzamiento, y lo que prometen: ninguna sanción sin moderador, extensión solo con botón y sin leer Steam en segundo plano, 18+, Traders voluntario, recordar sesión opcional y casos cerrados borrados a los 90 días. |
 | S26-L | P0 | VERIFY | Claude | - | infra/deploy, scripts/site.sh, docs/qa/production.md | Marc (2026-12-25): que no entre nadie todavía. Cuenta atrás hasta el 12 de enero y enlace privado, desde Caddy. |
 | S26-M | P0 | VERIFY | Claude | - | infra/deploy/closed, fecha de los textos | Marc (2026-12-25): adelantar el lanzamiento del 12 de enero al 28 o 29 de diciembre. Queda el 29 a las 18:00. |
+| S26-N | P0 | VERIFY | Claude | - | logo, color, iconos y tarjetas en web, cuenta atrás y extensión | Marc (2026-12-25): marca nueva con sus archivos, `#FF9D0A` como color principal, sin tocar la lógica. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

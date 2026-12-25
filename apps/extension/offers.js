@@ -22,8 +22,10 @@
   }
   function note(n) {
     var host = document.createElement('div'), sh = host.attachShadow({ mode: 'open' });
-    sh.innerHTML = '<style>div{position:fixed;right:18px;bottom:18px;z-index:2147483000;max-width:300px;font:13px/1.45 system-ui,sans-serif;color:#e8e6df;background:#1c1c1a;border:1px solid #3a3a35;border-radius:10px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.45)}b{color:#f5b301}</style><div role="status"></div>';
-    sh.querySelector('div').innerHTML = '<b>SkinTandem</b> noted ' + n + ' trade offer' + (n === 1 ? '' : 's') + '. SkinTandem updates the trade.';
+    sh.innerHTML = '<style>div{position:fixed;right:18px;bottom:18px;z-index:2147483000;max-width:300px;font:13px/1.45 system-ui,sans-serif;color:#e8e6df;background:#1c1c1a;border:1px solid #3a3a35;border-radius:10px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.45)}b{color:#ff9d0a}</style><div role="status"></div>';
+    sh.querySelector('div').innerHTML = /^(es|ca|gl|eu)/.test(chrome.i18n.getUILanguage())
+      ? '<b>SkinTandem</b> ha anotado ' + n + (n === 1 ? ' oferta' : ' ofertas') + '. SkinTandem actualiza el intercambio.'
+      : '<b>SkinTandem</b> noted ' + n + ' trade offer' + (n === 1 ? '' : 's') + '. SkinTandem updates the trade.';
     document.body.appendChild(host); setTimeout(function () { host.remove(); }, 7000);
   }
   chrome.storage.local.get({ offers: {}, pending: [] }, function (s) {

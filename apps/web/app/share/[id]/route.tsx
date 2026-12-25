@@ -1,5 +1,6 @@
 // S20-E: the 1200×630 picture a chat or social network shows for a listing's link.
 import {ImageResponse} from 'next/og';
+import {BRAND_COLOR,LOGO_PATH,LOGO_VIEWBOX} from '../../components/Brandmark';
 import {drawable,readListing,listingPreview,listingImage,rarityHex} from '../../public-listing';
 /** The skin's picture, or null: the card is still useful without it. */
 async function picture(url:string|null):Promise<string|null>{
@@ -17,14 +18,14 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
  return new ImageResponse(<div style={{width:'100%',height:'100%',display:'flex',background:'#151514',color:'#f4f1e8'}}>
   <div style={{width:600,height:'100%',display:'flex',flexDirection:'column',padding:'56px 0 52px 60px'}}>
    <div style={{display:'flex',alignItems:'center'}}>
-    <svg width="52" height="44" viewBox="10 12 28 24"><path fill="#ffb84c" d="M10 12h28l-6 9H10zM16 27h22v9H10z"/></svg>
+    <svg width="50" height="46" viewBox={LOGO_VIEWBOX}><path fill={BRAND_COLOR} d={LOGO_PATH}/></svg>
     <span style={{marginLeft:16,fontSize:32,letterSpacing:1}}>SKINTANDEM</span>
    </div>
    <div style={{display:'flex',flexDirection:'column',marginTop:'auto',marginBottom:'auto'}}>
     {name?<span style={{fontSize:34,color:'#b9b6ab'}}>{weapon}</span>:null}
     <span style={{fontSize:(name||weapon!).length>22?50:66,lineHeight:1.1,marginTop:6}}>{name||weapon}</span>
     <span style={{fontSize:28,color:'#b9b6ab',marginTop:18}}>{facts.join(' · ')}</span>
-    {price?<div style={{display:'flex',alignItems:'baseline',marginTop:26}}><span style={{fontSize:58,color:'#ffb84c'}}>{price}</span><span style={{fontSize:26,color:'#b9b6ab',marginLeft:14}}>est.</span></div>:null}
+    {price?<div style={{display:'flex',alignItems:'baseline',marginTop:26}}><span style={{fontSize:58,color:BRAND_COLOR}}>{price}</span><span style={{fontSize:26,color:'#b9b6ab',marginLeft:14}}>est.</span></div>:null}
    </div>
    <span style={{fontSize:27,color:'#b9b6ab'}}>Offer your skins for it. No fees.</span>
   </div>

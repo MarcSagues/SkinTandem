@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "SkinTandem Helper",
   "short_name": "SkinTandem",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Adds the items you agreed on SkinTandem to Steam's trade window when you press its button. You check and send it yourself.",
   "permissions": ["storage", "alarms", "notifications"],
   "host_permissions": ["https://steamcommunity.com/*", "https://skintandem.com/*", "http://localhost:4000/*", "http://127.0.0.1:4000/*", "https://skintandem-staging.lvh.me/*"],

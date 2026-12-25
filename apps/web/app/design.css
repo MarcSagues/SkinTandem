@@ -67,7 +67,7 @@ details.filtergroup[open]{padding-bottom:12px}
 /* S06-D (Marc): top navigation — slimmer, aligned with the page, pill links, counts instead of dots. */
 .topbar{height:58px;gap:22px;padding-inline:max(18px,calc((100vw - 1920px)/2 + 18px));background:var(--bg);border-bottom:1px solid var(--hairline)}
 .brand{font-size:24px}
-.brandmark{width:26px;height:26px}
+.brandmark{width:29px;height:26px}
 .navlinks{height:auto;gap:2px;align-items:center}
 .navlink{height:36px;padding:0 12px;border-radius:8px;font-size:14px;font-weight:600;color:var(--muted);box-shadow:none}
 .navlink:hover{color:var(--text);background:var(--surface-2)}

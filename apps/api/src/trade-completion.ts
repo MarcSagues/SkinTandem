@@ -12,14 +12,14 @@ import type { LogFn } from './observability.ts';
 export const TRADE_COMPLETION = 'TRADE_COMPLETION';
 type Holdings = { verifyHolding(owner: string, assetIds: readonly string[]): Promise<{ verified: boolean; missing: string[] }> };
 type Sighting = { code: string; offerId: string; state: string; seenAt: string };
-const TOKEN_DAYS = 180, MAX_TOKENS = 5, RECHECK_MS = 8 * 60_000, GIVE_UP_HOURS = 48, PER_PASS = 20, FORGOTTEN_MS = 15 * 60_000, FORGOTTEN_LATER_MS = 3 * 3_600_000;
+const TOKEN_DAYS = 180, MAX_TOKENS = 5, RECHECK_MS = 8 * 60_000, GIVE_UP_HOURS = 48, PER_PASS = 20, FORGOTTEN_FIRST_MS = 5 * 60_000, FORGOTTEN_MS = 15 * 60_000, FORGOTTEN_LATER_MS = 3 * 3_600_000;
 const hash = (token: string) => createHash('sha256').update('skintandem-extension-v1\n' + token).digest('hex');
 
 /**
  * S16-D (ADR-016). How SkinTandem learns that an exchange is done, without asking both people to do anything:
- *  - one trader's word (their extension saw the offer accepted, or they pressed "I have my skins"), and
- *  - the other trader's word, or both public Steam inventories no longer holding the agreed skins.
- * One word alone never completes a trade, and neither does an inventory change alone (ADR-007). The trade is closed as
+ *  - every agreed skin left both public Steam inventories after the agreement (S26-AA: nobody has to say it), or
+ *  - both traders' word (their extension saw the offer accepted, or they pressed "I have my skins").
+ * One word alone never completes a trade, and neither does a single inventory. The trade is closed as
  * unverified: no reputation, no claim about what Steam did.
  */
 export class TradeCompletion {
@@ -80,18 +80,18 @@ export class TradeCompletion {
   }
   /**
    * S26-Z: agreements nobody has said anything about. Reads one inventory and, only if every agreed skin has left it, the other one;
-   * then asks both traders. Every 15 minutes the first day and every 3 hours after that, up to 4 agreements a pass.
+   * then the trade is completed (S26-AA). Every 5 minutes the first two hours, every 15 the first day and every 3 hours after that, up to 4 agreements a pass.
    */
-  private async askForgotten(): Promise<number> {
+  private async completeForgotten(): Promise<number> {
     const open = await this.db.query<{ id: string; hours: number }>(`SELECT t.id,(extract(epoch FROM now()-g.at)/3600)::float8 AS hours FROM trades t
         JOIN LATERAL (SELECT max(e.created_at) AS at FROM trade_events e WHERE e.trade_id=t.id AND e.kind='AGREEMENT_REACHED') g ON true
       WHERE t.status IN ('AGREED','PENDING_ON_STEAM') AND t.closure_requested_by IS NULL AND g.at>now()-interval '15 days'
-        AND NOT EXISTS(SELECT 1 FROM trade_events e WHERE e.trade_id=t.id AND e.kind IN ('EXCHANGE_CONFIRMED','SKINS_MOVED') AND e.created_at>=g.at)
+        AND NOT EXISTS(SELECT 1 FROM trade_events e WHERE e.trade_id=t.id AND e.kind='EXCHANGE_CONFIRMED' AND e.created_at>=g.at)
         AND NOT EXISTS(SELECT 1 FROM steam_offer_observations o WHERE o.trade_id=t.id AND o.state='ACCEPTED')
       ORDER BY g.at DESC LIMIT 500`);
     const seen = (id: string) => this.looked.get(id) ?? 0;
-    const due = open.filter(t => this.now() - seen(t.id) >= (t.hours < 24 ? FORGOTTEN_MS : FORGOTTEN_LATER_MS)).sort((a, b) => seen(a.id) - seen(b.id)).slice(0, 4);
-    let asked = 0, failed = 0;
+    const due = open.filter(t => this.now() - seen(t.id) >= (t.hours < 2 ? FORGOTTEN_FIRST_MS : t.hours < 24 ? FORGOTTEN_MS : FORGOTTEN_LATER_MS)).sort((a, b) => seen(a.id) - seen(b.id)).slice(0, 4);
+    let completed = 0, failed = 0;
     for (const { id } of due) {
       if (failed >= 2) break; // Steam wants us slower.
       this.looked.set(id, this.now());
@@ -105,9 +105,9 @@ export class TradeCompletion {
         left = r.verified && r.missing.length === ids.length;
         if (this.pauseMs) await new Promise(res => setTimeout(res, this.pauseMs));
       }
-      if (left && await this.market.askIfDone(id)) asked++;
+      if (left && await this.market.completeByInventories(id)) completed++;
     }
-    return asked;
+    return completed;
   }
   /** Steam's public inventory can lag, so trades with one word are looked at again for two days. */
   async sweep() {
@@ -122,7 +122,7 @@ export class TradeCompletion {
     let completed = 0;
     // People waiting for their trade to complete go first; the spaced reads can take a minute.
     for (const { id } of open.filter(t => this.now() - (this.checked.get(t.id) ?? 0) >= RECHECK_MS).slice(0, 5)) if (await this.check(id)) completed++;
-    await this.askForgotten();
+    completed += await this.completeForgotten();
     await this.refresh();
     await this.autoList?.run();
     return completed;

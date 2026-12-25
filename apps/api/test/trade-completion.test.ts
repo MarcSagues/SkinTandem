@@ -53,14 +53,14 @@ test('one browser saw it accepted and the skins left both inventories → comple
   } finally { await s.db.close(); }
 });
 
-test('skins leaving the inventories without anyone\'s word never complete a trade (ADR-007)', async () => {
+test('an offer that is only waiting does not complete anything while the skins are at home; both gone does, with no word (S26-AA)', async () => {
   const s = await setup();
   try {
-    s.gone.add('a-knife'); s.gone.add('b-gloves');
-    assert.equal(await s.done.check(s.id), false);
     await s.market.observeSteam('alice', [{ code: s.code, offerId: '5550001', state: 'ACTIVE', seenAt: now() }]);
-    assert.equal(await s.done.check(s.id), false, 'an offer that is only waiting is not a word');
+    assert.equal(await s.done.check(s.id), false);
     assert.equal(await status(s.db, s.id), 'AGREED');
+    s.gone.add('a-knife'); s.gone.add('b-gloves');
+    assert.equal(await s.done.check(s.id), true);
   } finally { await s.db.close(); }
 });
 
@@ -187,26 +187,21 @@ test('S26-E: a pass renews up to 20 inventories and stops when Steam fails twice
   } finally { await s.db.close(); }
 });
 
-test('S26-Z: nobody came back; the skins of both left → both are asked once, and one tap completes it', async () => {
+test('S26-AA: nobody came back; once the skins of both have left, the trade completes by itself', async () => {
   const s = await setup();
   try {
-    const asked = async (u: string) => (await s.db.query("SELECT 1 FROM notifications WHERE user_id=$1 AND trade_id=$2 AND kind='SKINS_MOVED'", [u, s.id])).length;
-    s.reads.length = 0;
     await s.done.sweep();
     const first = s.reads[0]!, second = first === 'alice' ? 'bob' : 'alice', skin = (u: string) => u === 'alice' ? 'a-knife' : 'b-gloves';
     assert.deepEqual(s.reads.filter(x => x !== first), [], 'the other inventory is not read while the first still has its skins');
-    s.gone.add(skin(first)); await s.done.sweep();
-    assert.equal(await asked('alice'), 0, 'not again before 15 minutes, and one side alone is not enough');
-    s.pass(16 * 60_000); await s.done.sweep(); assert.equal(await asked('alice'), 0);
-    s.gone.add(skin(second)); s.pass(16 * 60_000); s.fail(true); await s.done.sweep();
-    assert.equal(await asked('alice'), 0, 'a failed read says nothing');
-    s.fail(false); s.pass(16 * 60_000); await s.done.sweep();
-    assert.deepEqual([await asked('alice'), await asked('bob')], [1, 1]);
-    assert.equal(await status(s.db, s.id), 'AGREED', 'it asks; it does not complete');
-    s.pass(4 * 3_600_000); await s.done.sweep();
-    assert.equal(await asked('bob'), 1, 'once per agreement');
-    await s.market.confirmReceived('bob', s.id);
-    assert.equal(await s.done.check(s.id), true);
+    s.gone.add(skin(first)); s.pass(16 * 60_000); await s.done.sweep();
+    assert.equal(await status(s.db, s.id), 'AGREED', 'one side alone is not enough');
+    s.gone.add(skin(second)); await s.done.sweep();
+    assert.equal(await status(s.db, s.id), 'AGREED', 'not again so soon');
+    s.pass(16 * 60_000); s.fail(true); await s.done.sweep();
+    assert.equal(await status(s.db, s.id), 'AGREED', 'a failed read says nothing');
+    s.fail(false); s.pass(16 * 60_000);
+    assert.equal(await s.done.sweep(), 1);
     assert.equal(await status(s.db, s.id), 'CLOSED_UNVERIFIED');
+    for (const u of ['alice', 'bob']) assert.equal((await s.db.query("SELECT 1 FROM notifications WHERE user_id=$1 AND trade_id=$2 AND kind='EXCHANGE_COMPLETED'", [u, s.id])).length, 1, u);
   } finally { await s.db.close(); }
 });

@@ -27,7 +27,6 @@ const EVENTS:Record<string,Says>={
  AGREEMENT_NOT_SENT:by('You canceled: the offer never arrived','{0} canceled: the offer was never sent'),
  EXCHANGE_CONFIRMED:by('You confirmed that you have your skins','{0} confirmed having their skins'),
  STEAM_ACCEPTED_BY_BOTH:all('Exchange completed'),
- SKINS_MOVED:all('The agreed skins left both inventories'),
  EXCHANGE_COMPLETED:all('Exchange completed'),
  CLOSURE_REQUESTED:by('You asked to close the agreement','{0} asked to close the agreement'),
  CLOSURE_WITHDRAWN:by('You withdrew the closure request','{0} withdrew the closure request'),

@@ -26,19 +26,18 @@ export default function HandedPanel({trade,actor,name,nameOf,busy,onConfirm,onCa
   'your-turn':[tr('Accept the offer on Steam'),tr('Accept it there only if it has exactly these skins.')],
   checking:[tr('Offer accepted'),tr('We are checking both inventories. It finishes by itself in a few minutes.')],
   confirm:[tr('Do you have your skins?'),tr('{0} says the exchange is done.',name)],
-  moved:[tr('Do you already have your skins?'),tr('The agreed skins are no longer in your inventories, so it looks like the exchange is done. Check yours on Steam and confirm it.')],
-  done:[tr('Exchange completed'),tr('Steam may still reverse it for 7 days.')],
+  done:[tr('Exchange completed'),tr('The agreed skins left both inventories or you both confirmed it. If you did not get yours, report it from Details and help. Steam may still reverse it for 7 days.')],
   other:[next,statusNotice(trade,false)],
  };
  const [title,text]=TEXT[phase],atSteam=['mobile','their-turn','your-turn'].includes(phase),onSteam=offerOnSteam(trade),accepted=(trade.steamObservations??[]).some(o=>o.state==='ACCEPTED');
  return <section className={'panel steam-panel handed '+phase}>
   <TradeProgress actor={actor} name={nameOf} input={input} compact/>
   <div className="handed-now" aria-live="polite"><h2>{title}</h2>{text&&<p>{text}</p>}
-   {report??(phase==='send'||phase==='wait-send'&&!taken?send:phase==='your-turn'||phase==='wait-send'?<a className="btn primary" href="https://steamcommunity.com/my/tradeoffers/" target="_blank" rel="noopener noreferrer">{tr('See my offers on Steam')}</a>:phase==='confirm'||phase==='moved'?<button type="button" className="btn primary" disabled={busy} onClick={onConfirm}>{tr('I have my skins')}</button>:null)}
+   {report??(phase==='send'||phase==='wait-send'&&!taken?send:phase==='your-turn'||phase==='wait-send'?<a className="btn primary" href="https://steamcommunity.com/my/tradeoffers/" target="_blank" rel="noopener noreferrer">{tr('See my offers on Steam')}</a>:phase==='confirm'?<button type="button" className="btn primary" disabled={busy} onClick={onConfirm}>{tr('I have my skins')}</button>:null)}
    {phase==='wait-send'&&taken&&!report&&send}
    {!report&&(atSteam||phase==='wait-send'||phase==='send')&&<SteamCheck/>}
    {(atSteam||phase==='wait-send')&&!report&&<button type="button" className="textbtn" disabled={busy} onClick={()=>setClaiming(true)}>{tr('I already have my skins')}</button>}
-   {(atSteam||phase==='send'||phase==='wait-send'||(['confirm','moved','checking'].includes(phase)&&!accepted))&&<button type="button" className="textbtn handed-cancel" disabled={busy} onClick={()=>setCanceling(true)}>{tr('Cancel trade')}</button>}
+   {(atSteam||phase==='send'||phase==='wait-send'||(['confirm','checking'].includes(phase)&&!accepted))&&<button type="button" className="textbtn handed-cancel" disabled={busy} onClick={()=>setCanceling(true)}>{tr('Cancel trade')}</button>}
    {/* S26-W: one tap here told the other person it was done, stopped the trade from being canceled for an hour and could end with a moderator. */}
    {claiming&&<LocalModal title={tr('Do you already have your skins?')} onClose={()=>setClaiming(false)} footer={<><button type="button" className="btn" onClick={()=>setClaiming(false)}>{tr('Not yet')}</button><button type="button" className="btn primary" disabled={busy} onClick={()=>{setClaiming(false);onConfirm()}}>{tr('Yes, I have them')}</button></>}><p>{tr('Say yes only if they are already in your Steam inventory. We tell {0} and check both inventories.',name)}</p><p>{tr('If it is not true, a moderator may look at it.')}</p></LocalModal>}
    {canceling&&<CancelTrade trade={trade} actor={actor} name={name} busy={busy} onSteam={onSteam} checking={claimWait(trade)} onClose={()=>setCanceling(false)} onCancel={()=>void onCancel().then(()=>setCanceling(false))}/>}

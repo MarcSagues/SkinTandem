@@ -28,6 +28,7 @@ export default function Spanish(){return <>
  <p>Leemos tu inventario público de Steam en estos casos:</p>
  <ul><li>cuando lo sincronizas;</li>
   <li>cuando hay una oferta con tus skins;</li>
+  <li>mientras tengas un intercambio acordado, para preguntaros si ya está hecho: hasta cada 15 minutos el primer día y cada 3 horas después, 15 días como mucho;</li>
   <li>cuando uno de los dos dice que el intercambio está hecho, o cuando un acuerdo termina;</li>
   <li>mientras tengas skins publicadas, más o menos una vez al día;</li>
   <li>si activas la publicación automática, más o menos cada 6 horas.</li></ul>

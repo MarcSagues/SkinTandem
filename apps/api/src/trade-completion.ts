@@ -12,7 +12,7 @@ import type { LogFn } from './observability.ts';
 export const TRADE_COMPLETION = 'TRADE_COMPLETION';
 type Holdings = { verifyHolding(owner: string, assetIds: readonly string[]): Promise<{ verified: boolean; missing: string[] }> };
 type Sighting = { code: string; offerId: string; state: string; seenAt: string };
-const TOKEN_DAYS = 180, MAX_TOKENS = 5, RECHECK_MS = 8 * 60_000, GIVE_UP_HOURS = 48, PER_PASS = 20;
+const TOKEN_DAYS = 180, MAX_TOKENS = 5, RECHECK_MS = 8 * 60_000, GIVE_UP_HOURS = 48, PER_PASS = 20, FORGOTTEN_MS = 15 * 60_000, FORGOTTEN_LATER_MS = 3 * 3_600_000;
 const hash = (token: string) => createHash('sha256').update('skintandem-extension-v1\n' + token).digest('hex');
 
 /**
@@ -25,6 +25,7 @@ const hash = (token: string) => createHash('sha256').update('skintandem-extensio
 export class TradeCompletion {
   private readonly checked = new Map<string, number>();
   private readonly read = new Map<string, number>();
+  private readonly looked = new Map<string, number>();
   constructor(private readonly db: Database, private readonly market: MarketplaceService, private readonly holdings: Holdings, private readonly now: () => number = Date.now, private readonly autoList?: { run(): Promise<number> }, private readonly pauseMs = 0) {}
 
   async received(actor: string, id: string) {
@@ -77,11 +78,43 @@ export class TradeCompletion {
     }
     return read;
   }
+  /**
+   * S26-Z: agreements nobody has said anything about. Reads one inventory and, only if every agreed skin has left it, the other one;
+   * then asks both traders. Every 15 minutes the first day and every 3 hours after that, up to 4 agreements a pass.
+   */
+  private async askForgotten(): Promise<number> {
+    const open = await this.db.query<{ id: string; hours: number }>(`SELECT t.id,(extract(epoch FROM now()-g.at)/3600)::float8 AS hours FROM trades t
+        JOIN LATERAL (SELECT max(e.created_at) AS at FROM trade_events e WHERE e.trade_id=t.id AND e.kind='AGREEMENT_REACHED') g ON true
+      WHERE t.status IN ('AGREED','PENDING_ON_STEAM') AND t.closure_requested_by IS NULL AND g.at>now()-interval '15 days'
+        AND NOT EXISTS(SELECT 1 FROM trade_events e WHERE e.trade_id=t.id AND e.kind IN ('EXCHANGE_CONFIRMED','SKINS_MOVED') AND e.created_at>=g.at)
+        AND NOT EXISTS(SELECT 1 FROM steam_offer_observations o WHERE o.trade_id=t.id AND o.state='ACCEPTED')
+      ORDER BY g.at DESC LIMIT 500`);
+    const seen = (id: string) => this.looked.get(id) ?? 0;
+    const due = open.filter(t => this.now() - seen(t.id) >= (t.hours < 24 ? FORGOTTEN_MS : FORGOTTEN_LATER_MS)).sort((a, b) => seen(a.id) - seen(b.id)).slice(0, 4);
+    let asked = 0, failed = 0;
+    for (const { id } of due) {
+      if (failed >= 2) break; // Steam wants us slower.
+      this.looked.set(id, this.now());
+      const sides = await this.db.query<{ owner: string; id: string }>('SELECT a.snapshot_owner_id AS owner,a.asset_id AS id FROM trades t JOIN revision_assets a ON a.trade_id=t.id AND a.revision=t.current_revision WHERE t.id=$1', [id]);
+      const owners = [...new Set(sides.map(s => s.owner))];
+      let left = owners.length === 2;
+      for (const owner of owners) {
+        if (!left) break;
+        const ids = sides.filter(s => s.owner === owner).map(s => s.id), r = await this.holdings.verifyHolding(owner, ids);
+        if (!r.verified) failed++;
+        left = r.verified && r.missing.length === ids.length;
+        if (this.pauseMs) await new Promise(res => setTimeout(res, this.pauseMs));
+      }
+      if (left && await this.market.askIfDone(id)) asked++;
+    }
+    return asked;
+  }
   /** Steam's public inventory can lag, so trades with one word are looked at again for two days. */
   async sweep() {
     await this.market.remindAgreements();
     await this.market.expireOffers();
     for (const [id, at] of this.checked) if (this.now() - at > GIVE_UP_HOURS * 3_600_000) this.checked.delete(id);
+    for (const [id, at] of this.looked) if (this.now() - at > GIVE_UP_HOURS * 3_600_000) this.looked.delete(id);
     const open = await this.db.query<{ id: string }>(`SELECT t.id FROM trades t WHERE t.status IN ('AGREED','PENDING_ON_STEAM') AND (
         EXISTS(SELECT 1 FROM steam_offer_observations o WHERE o.trade_id=t.id AND o.state='ACCEPTED' AND o.seen_at>now()-make_interval(hours=>$1::int))
         OR EXISTS(SELECT 1 FROM trade_events e WHERE e.trade_id=t.id AND e.kind='EXCHANGE_CONFIRMED' AND e.created_at>now()-make_interval(hours=>$1::int)))
@@ -89,6 +122,7 @@ export class TradeCompletion {
     let completed = 0;
     // People waiting for their trade to complete go first; the spaced reads can take a minute.
     for (const { id } of open.filter(t => this.now() - (this.checked.get(t.id) ?? 0) >= RECHECK_MS).slice(0, 5)) if (await this.check(id)) completed++;
+    await this.askForgotten();
     await this.refresh();
     await this.autoList?.run();
     return completed;

@@ -38,7 +38,7 @@ export function offerOnSteam(t:TradeDetail,now=Date.now()):boolean{
  if(sight)return !['DECLINED','CANCELED','EXPIRED','INVALID','COUNTERED'].includes(sight.state);
  return !!t.steamOfferId&&!confirmedBy(t).length&&now<(sendDeadline(t)?.getTime()??now);
 }
-export type Phase='send'|'wait-send'|'their-turn'|'your-turn'|'mobile'|'checking'|'confirm'|'done'|'canceled'|'other';
+export type Phase='send'|'wait-send'|'their-turn'|'your-turn'|'mobile'|'checking'|'confirm'|'moved'|'done'|'canceled'|'other';
 export function handedPhase(t:TradeDetail,actor:string):Phase{
  if(isCompleted(t))return 'done';
  if(canceledEvent(t))return 'canceled';
@@ -46,6 +46,8 @@ export function handedPhase(t:TradeDetail,actor:string):Phase{
  const sight=latestSighting(t.steamObservations??[]),said=new Set([...confirmedBy(t),...(t.steamObservations??[]).filter(o=>o.state==='ACCEPTED').map(o=>o.observerId)]);
  if(said.has(actor))return 'checking';
  if(said.size)return 'confirm';
+ // S26-Z: both inventories show the skins gone and nobody has said it yet.
+ if(t.events.some(e=>e.kind==='SKINS_MOVED'&&Number(e.payload?.revision)===t.revision.number))return 'moved';
  const sender=senderOf(t)===actor,failed=!!sight&&['DECLINED','CANCELED','EXPIRED','INVALID','COUNTERED'].includes(sight.state);
  if(!t.steamOfferId&&(!sight||failed))return sender?'send':'wait-send';
  if(failed||sight?.state==='IN_ESCROW')return 'other';

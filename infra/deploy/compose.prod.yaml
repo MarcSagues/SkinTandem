@@ -131,7 +131,8 @@ services:
     read_only: true
     mem_limit: 256m
     depends_on: [web, api]
-    ports: ['80:80', '443:443', '443:443/udp']
+    # PUBLISH_ON is only for the rehearsal in GitHub, whose machines use 127.0.0.2:443. Empty on the server: every address.
+    ports: ['${PUBLISH_ON:-}80:80', '${PUBLISH_ON:-}443:443', '${PUBLISH_ON:-}443:443/udp']
     environment:
       DOMAIN: ${DOMAIN}
       CADDY_LOCAL_CERTS: ${CADDY_LOCAL_CERTS:-}

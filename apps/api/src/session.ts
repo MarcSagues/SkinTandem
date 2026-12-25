@@ -3,11 +3,13 @@ import type { Database } from './db.ts';
 import { fail } from './errors.ts';
 
 export const SESSION_COOKIE='skintandem_session';
+/** S26-K (ADR-019): thirty days only for whoever ticks "Remember me". Otherwise the cookie goes with the browser, and this is the limit. */
+export const SHORT_SESSION_TTL_SECONDS=7*86400;
 export const SESSION_TTL_SECONDS=30*86400; // S06-J: thirty days, absolute, no implicit extension (ADR-003). "Sign out everywhere" revokes them all.
 export type SessionIdentity={actor:string;csrfToken:string;expiresAt:string};
-export type IssuedSession=SessionIdentity & {sessionToken:string};
+export type IssuedSession=SessionIdentity & {sessionToken:string;remember:boolean};
 export type SessionMode='DEMO'|'STEAM'|'DISABLED';
-export type VerifiedSteamAccount={verification:'VERIFIED';actor:string;steamId64:string};
+export type VerifiedSteamAccount={verification:'VERIFIED';actor:string;steamId64:string;remember?:boolean};
 const DEMO_ACTORS=new Set(['alice','bob','charlie','mod','mod2']);
 const TOKEN_PATTERN=/^[A-Za-z0-9_-]{43}$/;
 const HEX_PATTERN=/^[0-9a-f]{64}$/;
@@ -45,12 +47,13 @@ export class SessionService {
  async issueSteam(account:VerifiedSteamAccount,previousToken?:string):Promise<IssuedSession>{
   if(this.mode!=='STEAM')fail(403,'STEAM_LOGIN_DISABLED','Verified Steam sessions are not available');
   if(account.verification!=='VERIFIED'||DEMO_ACTORS.has(account.actor)||!isIndividualSteamId(account.steamId64))fail(401,'INVALID_STEAM_ACCOUNT','Verified Steam identity required');
-  return this.issueFor({actor:account.actor,mode:'STEAM',steamId64:account.steamId64},previousToken);
+  return this.issueFor({actor:account.actor,mode:'STEAM',steamId64:account.steamId64,remember:account.remember===true},previousToken);
  }
 
- private async issueFor(account:{actor:string;mode:'DEMO'}|{actor:string;mode:'STEAM';steamId64:string},previousToken?:string):Promise<IssuedSession>{
+ private async issueFor(account:{actor:string;mode:'DEMO'}|{actor:string;mode:'STEAM';steamId64:string;remember:boolean},previousToken?:string):Promise<IssuedSession>{
   const now=this.clock().toISOString();
-  const expiresAt=new Date(Date.parse(now)+SESSION_TTL_SECONDS*1000).toISOString();
+  const remember=account.mode==='DEMO'||account.remember;
+  const expiresAt=new Date(Date.parse(now)+(remember?SESSION_TTL_SECONDS:SHORT_SESSION_TTL_SECONDS)*1000).toISOString();
   const sessionToken=randomBytes(32).toString('base64url');
   const csrfToken=deriveCsrf(sessionToken);
   await this.db.transaction(async q=>{
@@ -62,7 +65,7 @@ export class SessionService {
    if(validToken(previousToken))await q.query('UPDATE app_sessions SET revoked_at=$2 WHERE session_hash=$1 AND revoked_at IS NULL AND auth_mode=$3',[hash(previousToken),now,account.mode]);
    await q.query('INSERT INTO app_sessions(session_hash,csrf_hash,actor_id,created_at,expires_at,auth_mode) VALUES($1,$2,$3,$4,$5,$6)',[hash(sessionToken),hash(csrfToken),account.actor,now,expiresAt,account.mode]);
   });
-  return {actor:account.actor,sessionToken,csrfToken,expiresAt};
+  return {actor:account.actor,sessionToken,csrfToken,expiresAt,remember};
  }
 
  // Identity derives solely from the server-side session row; no actor supplied

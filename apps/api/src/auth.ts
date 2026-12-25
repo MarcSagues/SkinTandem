@@ -64,6 +64,28 @@ export class SessionGuard implements CanActivate {
  }
 }
 
+const BEFORE_TERMS='skintandem:before-terms';
+/** A write that works before accepting the terms: accepting them, leaving, and deleting the account. */
+export const BeforeTerms=()=>SetMetadata(BEFORE_TERMS,true);
+/**
+ * S26-K (ADR-019): with real accounts, nobody trades, lists or writes without having said they are 18 and accepted the terms in force.
+ * Reading stays open, so the site can show what it is asking for. Runs after SessionGuard. The demo has no real people.
+ */
+@Injectable()
+export class TermsGuard implements CanActivate {
+ private readonly accepted=new Set<string>();
+ constructor(private readonly reflector:Reflector,private readonly hasAccepted:(actor:string)=>Promise<boolean>){}
+ async canActivate(ctx:ExecutionContext):Promise<boolean>{
+  const req=ctx.switchToHttp().getRequest<AuthenticatedRequest>(),actor=req.skinTandemIdentity?.actor;
+  if(!actor||['GET','HEAD','OPTIONS'].includes(req.method.toUpperCase())||this.accepted.has(actor))return true;
+  if(this.reflector.getAllAndOverride<boolean>(BEFORE_TERMS,[ctx.getHandler(),ctx.getClass()]))return true;
+  if(!await this.hasAccepted(actor))fail(403,'TERMS_REQUIRED','Confirm that you are 18 or older and accept the terms to continue');
+  if(this.accepted.size>=50_000)this.accepted.clear();
+  this.accepted.add(actor);
+  return true;
+ }
+}
+
 const DemoLogin=z.object({actor:z.enum(['alice','bob','charlie','mod','mod2'])}).strict();
 // Only these codes travel back to the web after a failed Steam sign-in; never messages or assertion data.
 const LOGIN_FAILURE_CODES=new Set(['STEAM_CHALLENGE_INVALID','STEAM_ASSERTION_INVALID','STEAM_ASSERTION_REPLAY','STEAM_ASSERTION_UNVERIFIED',
@@ -98,7 +120,7 @@ export class AuthController {
  async steamStart(@Req()req:Request,@Res()res:Response){
   res.setHeader('Cache-Control','no-store');
   if(this.settings.mode!=='steam')fail(503,'STEAM_LOGIN_DISABLED','Steam sign-in is not enabled in the local demo');
-  const challenge=await this.settings.flow.begin(typeof req.query.src==='string'&&/^[a-z0-9_.-]{1,40}$/.test(req.query.src)?req.query.src:undefined);
+  const challenge=await this.settings.flow.begin(typeof req.query.src==='string'&&/^[a-z0-9_.-]{1,40}$/.test(req.query.src)?req.query.src:undefined,req.query.remember==='1');
   res.cookie(STEAM_BINDING_COOKIE,challenge.browserBinding,{...bindingCookieOptions,maxAge:STEAM_LOGIN_TTL_SECONDS*1000});
   res.redirect(303,challenge.redirectUrl);
  }
@@ -118,7 +140,8 @@ export class AuthController {
    const binding=readCookie(req,STEAM_BINDING_COOKIE);
    if(state.length!==1||!binding)fail(401,'STEAM_CHALLENGE_INVALID','Steam login challenge is invalid or expired');
    const session=await flow.complete({state:state[0]!,browserBinding:binding,callbackUrl:`${callbackUrl}?${raw}`},sessionCookie(req));
-   res.cookie(SESSION_COOKIE,session.sessionToken,{...sessionCookieOptions(this.settings),maxAge:SESSION_TTL_SECONDS*1000});
+   // S26-K: without "Remember me" the cookie has no date, so it goes when the browser closes.
+   res.cookie(SESSION_COOKIE,session.sessionToken,{...sessionCookieOptions(this.settings),...(session.remember?{maxAge:SESSION_TTL_SECONDS*1000}:{})});
    res.redirect(303,`${webOrigin}/`);
   }catch(e){
    const code=e instanceof ApiError&&LOGIN_FAILURE_CODES.has(e.code)?e.code:'STEAM_LOGIN_FAILED';
@@ -149,6 +172,7 @@ export class AuthController {
   return {...identity,mode:this.settings.mode==='steam'?'steam':'local-demo'};
  }
 
+ @BeforeTerms()
  @Post('logout-all')
  @HttpCode(200)
  async logoutAll(@Actor()actor:string,@Res({passthrough:true})res:Response){
@@ -156,6 +180,7 @@ export class AuthController {
   return {signedOut:true};
  }
 
+ @BeforeTerms()
  @Post('logout')
  @HttpCode(200)
  async logout(@Req()req:Request,@Res({passthrough:true})res:Response){

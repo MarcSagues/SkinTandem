@@ -58,6 +58,21 @@ prod cp backup:/backups ./copias        # sácalas del servidor, cifradas
 - Las copias viven en el mismo disco que la base: **no sirven si se pierde el servidor**. Hay que copiarlas fuera cada día, cifradas, y guardar aparte `infra/deploy/.env.production`. Sin `TRADE_LINK_KEY` los Trade URL guardados no se pueden leer.
 - La CI (`production-check.yml`) ejecuta `verify` en cada PR que toca el despliegue.
 
+## Publicar una versión (S26-K)
+
+En el servidor, desde `/opt/skintandem`, con el SHA completo de `main`:
+
+```sh
+sh scripts/deploy.sh <sha>            # deja la web abierta o cerrada, como estuviera
+sh scripts/deploy.sh <sha> --close    # y además la cierra con la cuenta atrás
+```
+
+Hace una copia de la base y comprueba que se puede restaurar, guarda las imágenes anteriores (`prev-<fecha>`), cambia el código, construye, arranca y comprueba la web desde fuera. Si la versión nueva no responde, vuelve sola a la anterior. No toca `.env.production` ni los datos. Si había cambios hechos a mano en el servidor, los guarda al lado de la carpeta.
+
+La CI (`scripts/check-upgrade.sh`) lo ejecuta en cada PR partiendo de la versión publicada, también con una versión que no arranca. **Después de publicar, cambia `LIVE` en ese fichero.**
+
+Moderadores: `sh scripts/staff.sh list | reserve "Nombre" | moderator "Nombre"`.
+
 ## Cerrar la web antes del lanzamiento (S26-L)
 
 En el servidor, desde `/opt/skintandem`:

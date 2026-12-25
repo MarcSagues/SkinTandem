@@ -1,6 +1,6 @@
 // SkinTandem Helper · the small panel on Steam's trade offer page (isolated world). It only appears when the tab was
-// opened from SkinTandem: that press (checked with a digest) is what lets it add the agreed items by itself (S15-E, Marc,
-// 2026-12-23). Sending stays on Steam's own button.
+// opened from SkinTandem (checked with a digest), and it adds the agreed items only when you press its button (S26-K, ADR-019).
+// Sending stays on Steam's own button.
 (function () {
   'use strict';
   var core = globalThis.SkinTandemCore;
@@ -41,9 +41,9 @@
     '</style>' +
     '<div class="box" role="region" aria-label="SkinTandem helper">' +
     '<div class="head"><b>SkinTandem</b><span><span class="code"></span> <button class="x" title="Hide" aria-label="Hide">×</button></span></div>' +
-    '<p class="summary"></p><button class="select" hidden>Try again</button><div class="msg" role="status"></div>' +
+    '<p class="summary"></p><button class="select">Add the agreed items</button><div class="msg" role="status"></div>' +
     '<button class="report secondary" hidden>Report it to SkinTandem</button>' +
-    '<p>You review the offer and press Send yourself. SkinTandem never sends, accepts or confirms anything.</p></div>';
+    '<p>You review the offer and press Send yourself. SkinTandem never sends, accepts or confirms anything, and Valve has not authorised this extension.</p></div>';
   var $ = function (s) { return shadow.querySelector(s); };
   $('.code').textContent = handoff.code;
   $('.summary').textContent = 'You give ' + handoff.give.length + ' item' + (handoff.give.length === 1 ? '' : 's') + ' · you receive ' + handoff.receive.length + '.';
@@ -64,7 +64,7 @@
     if (e.source !== window || !d || d.source !== 'skintandem-page') return;
     if (d.type === 'SELECT_RESULT') {
       if (d.ok) { say(d.selected + ' agreed item' + (d.selected === 1 ? '' : 's') + ' added. Check both sides, then send the offer.', 'ok'); return; }
-      selectBtn.hidden = false;
+      selectBtn.hidden = false; selectBtn.textContent = 'Try again';
       if (d.reason === 'ITEMS_MISSING') say(d.missing + ' agreed item' + (d.missing === 1 ? ' was' : 's were') + ' not found (' + d.missingGive + ' yours, ' + d.missingReceive + ' theirs). Nothing was added. If an inventory did not load, try again; otherwise ask in the SkinTandem chat.', 'bad');
       else if (d.reason === 'EXTRA_ITEMS') say('This offer has items that were not agreed. Remove them, or close this window and open the trade from SkinTandem again.', 'bad');
       else if (d.reason === 'NOT_ADDED') say('Steam did not take every agreed item. Check both sides before you send.', 'bad');
@@ -79,6 +79,5 @@
     }
   });
   (document.body || document.documentElement).appendChild(host);
-  select();
   }
 })();

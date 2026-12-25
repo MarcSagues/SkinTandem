@@ -1,5 +1,7 @@
 # ADR-014 — Optional browser extension for the Steam handoff (proposal)
 
+> **Changed by ADR-019 (S26-K, not deployed yet):** the extension goes to Steam only when its button is pressed, and notes offers when the person opens their own offers page. It no longer reads the offers page in the background or fills the window without a press there.
+
 **Status:** phases 1–2 built (S15-B) and phase 3 built as display-only observations (S16-B), 2026-12-21, at Marc's request ("the web must say where each trade stands: sent or not, accepted…"). SkinTandem must keep working fully without it.
 ADR-013 is reserved for the pre-offer holding check (S14-C).
 

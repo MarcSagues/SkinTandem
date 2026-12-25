@@ -21,9 +21,9 @@ Ya estaba bien y no se toca: contenedores sin privilegios y con memoria limitada
 | R7 | P1 | Las ofertas sin respuesta no caducaban | Corregido (#93), 14 días |
 | R8 | P1 | Ranking de traders y buscador recorrían todos los inventarios | Corregido (#93) |
 | R9 | P1 | CSFloat rechaza al servidor: todos los precios son de Skinport | **Abierto**: necesita permiso del proveedor |
-| R10 | P1 | Textos legales y penalizaciones automáticas sin revisión profesional | **Abierto, Marc** |
+| R10 | P1 | Textos legales sin revisión profesional | **Abierto, Marc**. S26-K quita las penalizaciones automáticas (sin desplegar) |
 | R14 | P1 | Trampas para librarse de la penalización o retener skins | Corregido (#92) |
-| R15 | P1 | Hacen falta dos moderadores reales | Hecho (24-12): Marc y Forsa |
+| R15 | P1 | Moderadores | Marc es el único y Forsa, su reserva (25-12). Hace falta S26-K desplegada; hasta entonces, Forsa ve toda la moderación |
 | R16 | P1 | `www.skintandem.com` no responde | Corregido (24-12), redirige al dominio sin www |
 | R17 | P1 | Spam de ofertas sin tope propio | Corregido (S26-G): 5 ofertas sin responder por destinatario |
 | R11 | P2 | Una sola API en memoria | Tras el lanzamiento; aguanta unas 200 peticiones/s |
@@ -42,7 +42,7 @@ Ya estaba bien y no se toca: contenedores sin privilegios y con memoria limitada
 | Conexiones | 10 por proceso, con tiempos máximos |
 | Memoria y registros | Límite por contenedor; registros de 5 × 10 MB |
 | Apagado | 1,4 s con carga |
-| Despliegue y vuelta atrás | A mano, por SHA, con imágenes anteriores etiquetadas. Unos 5 s de corte |
+| Despliegue y vuelta atrás | `scripts/deploy.sh <sha>` en el servidor: copia, imágenes anteriores etiquetadas, y vuelta atrás automática si no arranca. Unos 5 s de corte |
 | Caída del servidor | Vuelve solo al encender. Perderlo entero depende de R4 |
 
 ## iPhone, más adelante
@@ -61,7 +61,7 @@ Se cumple cuando estén las cuatro cosas:
 
 1. `main` desplegado y funcionando en producción al menos una semana antes del 12 de enero.
 2. Copias fuera del servidor y `.env.production` a salvo.
-3. Dos moderadores reales.
+3. Un moderador real, Marc, y un reserva para sus propios casos.
 4. Un intercambio real completo y otro rechazado en Steam con esa versión.
 
 Sin la 2, un fallo de disco borra a todos los traders captados: ahí sería **NO-GO**. La revisión legal no la puedo valorar yo; recomiendo tenerla antes de invertir en publicidad.

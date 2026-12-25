@@ -66,16 +66,21 @@ export function statusLabel(status:TradeStatus,steamOutcome?:string|null){
 }
 
 // Moderation (0.5)
-export interface Me {id:string;display_name:string;avatar_hash?:string|null;identity_verified:boolean;is_moderator:boolean;restriction:{id:string;ends_at:string;note:string}|null;trade_setup:{configured:boolean;bound_to_verified_steam:boolean}}
+export interface Me {id:string;display_name:string;avatar_hash?:string|null;identity_verified:boolean;is_moderator:boolean;/** S26-K: reviews only the cases that involve every moderator. */is_reserve_moderator?:boolean;/** S26-K: the terms in force, and whether this account accepted them. */terms:{version:string;accepted:boolean};restriction:{id:string;ends_at:string;note:string}|null;trade_setup:{configured:boolean;bound_to_verified_steam:boolean}}
 export interface Dispute {id:string;opened_by:string;reason:string;note:string;status:'OPEN'|'RESOLVED'|'DISMISSED';created_at:string;resolved_at:string|null;resolution_note:string|null}
 export interface QueueReport {id:string;target_kind:'USER'|'MESSAGE'|'LISTING';target_id:string;reason:string;note:string|null;created_at:string;trade_id:string|null;reporter_id:string;reporter_name:string;subject_user_id:string;subject_name:string;message_body:string|null;message_status:'VISIBLE'|'HIDDEN'|null;listing_title:string|null;open_reports_on_target:number;canResolve:boolean}
 export interface QueueDispute {id:string;trade_id:string;reason:string;note:string;created_at:string;opened_by:string;opened_by_name:string;trade_status:string;steam_verification:string|null;initiator_id:string;recipient_id:string;initiator_name:string;recipient_name:string;canResolve:boolean}
-export interface ModerationQueue {reports:QueueReport[];disputes:QueueDispute[]}
+export interface ModerationQueue {reports:QueueReport[];disputes:QueueDispute[];agreementCases:number;reserve?:boolean}
 export interface DisputeCase {dispute:Dispute&{trade_id:string};trade:{id:string;initiator_id:string;recipient_id:string;initiator_name:string;recipient_name:string;status:string;steam_offer_id:string|null;steam_verification:string|null};items:{asset_id:string;side:string;snapshot_owner_id:string;snapshot_title:string;snapshot_price_minor:number}[];messages:{id:string;sender_id:string;body:string;moderation_status:'VISIBLE'|'HIDDEN';created_at:string}[];actions:{action:string;moderator_id:string;note:string;created_at:string}[];canResolve:boolean}
 
+// Broken agreements (S26-K, ADR-019)
+export type AgreementReason='CANCELED'|'NOT_SENT'|'WITHDRAWN'|'FALSE_CLAIM'|'CLOSED_ALONE';
+export interface MyAgreementCase {id:string;trade_id:string;reason:AgreementReason;status:'OPEN'|'CONFIRMED'|'DISMISSED'|'EXPIRED';statement:string|null;created_at:string;resolved_at:string|null;resolution_note:string|null}
+export interface OpenAgreementCase {id:string;trade_id:string;reason:AgreementReason;statement:string|null;created_at:string;user_id:string;user_name:string;other_name:string;explained:boolean;explain_until:string;confirmed_breaches:number;penalty_days:number;canResolve:boolean}
+export interface AgreementCaseFile {case:{id:string;user_id:string;reason:AgreementReason;statement:string|null;status:string;created_at:string};trade:{id:string;initiator_id:string;recipient_id:string;initiator_name:string;recipient_name:string;status:string;sender_id:string;steam_offer_id:string|null};items:{asset_id:string;snapshot_owner_id:string;snapshot_title:string;snapshot_price_minor:number}[];events:{id:string;actor_id:string|null;kind:string;created_at:string}[];sightings:{observer_id:string;steam_offer_id:string;state:string;seen_at:string}[];messages:{id:string;sender_id:string;body:string;moderation_status:'VISIBLE'|'HIDDEN';created_at:string}[]}
 // Sanctions (0.6)
 export interface MySanction {id:string;kind:'WARNING'|'LISTING_REMOVED'|'RESTRICTED';note:string;created_at:string;ends_at:string|null;revoked_at:string|null;revoke_note:string|null;listing_title:string|null;active:boolean;appeal_status:'OPEN'|'UPHELD'|'REVOKED'|null;appeal_resolution:string|null}
-export interface OpenAppeal {id:string;note:string;created_at:string;user_id:string;user_name:string;sanction_id:string;kind:string;sanction_note:string;ends_at:string|null;issued_by:string;issued_by_name:string;canResolve:boolean}
+export interface OpenAppeal {id:string;note:string;created_at:string;user_id:string;user_name:string;sanction_id:string;kind:string;sanction_note:string;ends_at:string|null;issued_by:string;issued_by_name:string;onlyModerator?:boolean;canResolve:boolean}
 export interface ActiveSanction {id:string;user_id:string;user_name:string;kind:string;note:string;created_at:string;ends_at:string|null;issued_by:string;issued_by_name:string;appeal_open:boolean;canRevoke:boolean}
 export interface SanctionsOverview {appeals:OpenAppeal[];sanctions:ActiveSanction[]}
 

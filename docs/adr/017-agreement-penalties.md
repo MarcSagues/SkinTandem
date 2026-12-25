@@ -1,5 +1,7 @@
 # ADR-017 — Canceling an agreement and automatic penalties (S25-A)
 
+> **Changed by ADR-019 (S26-K, not deployed yet):** breaking an agreement no longer applies a penalty. It opens a case that a moderator decides. The rules below still say when a case opens and about whom.
+
 **Status:** built 2026-12-24 at Marc's request ("after accepting there must be a way to cancel, and some penalty if you accept and do not send it"). Changes ADR-006 ("no automatic penalty table") and ADR-010 (closing always needs the other person or 48 hours) for agreements with no offer on Steam. Needs legal review before large-scale use: these are automatic restrictions.
 
 ## Decision

@@ -129,7 +129,8 @@ export async function businessMetrics(db: SQL): Promise<string> {
   const queue = await db.query<{ kind: string; n: number; oldest: number | null }>(`
     SELECT 'reports' AS kind,count(*)::int AS n,EXTRACT(EPOCH FROM now()-min(created_at))::float8 AS oldest FROM reports WHERE status='OPEN'
     UNION ALL SELECT 'disputes',count(*)::int,EXTRACT(EPOCH FROM now()-min(created_at))::float8 FROM disputes WHERE status='OPEN'
-    UNION ALL SELECT 'appeals',count(*)::int,EXTRACT(EPOCH FROM now()-min(created_at))::float8 FROM appeals WHERE status='OPEN'`);
+    UNION ALL SELECT 'appeals',count(*)::int,EXTRACT(EPOCH FROM now()-min(created_at))::float8 FROM appeals WHERE status='OPEN'
+    UNION ALL SELECT 'agreements',count(*)::int,EXTRACT(EPOCH FROM now()-min(created_at))::float8 FROM agreement_cases WHERE status='OPEN'`);
   gauge('skintandem_moderation_open', 'Open moderation cases', queue.map(r => [{ kind: r.kind }, r.n]));
   gauge('skintandem_moderation_oldest_open_seconds', 'Age of the oldest open case (0 when none)', queue.map(r => [{ kind: r.kind }, Math.round(Number(r.oldest ?? 0))]));
   const sanctions = await db.query<{ kind: string; n: number }>("SELECT kind,count(*)::int AS n FROM sanctions WHERE revoked_at IS NULL AND (kind<>'RESTRICTED' OR ends_at>now()) GROUP BY kind ORDER BY kind");

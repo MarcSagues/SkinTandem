@@ -172,6 +172,14 @@ and a fresh source timestamp. The status route never initiates a catalog fetch.
 
 When present, the optional attachments object contains arrays of stickers and charms, each with a display name and a nullable Steam CDN icon. A verified keychain image without a usable label has the display name “Applied charm”. Treat that label as unknown identity. Changing such an image invalidates acceptance. Never infer the exact position on the weapon from the order of thumbnails.
 
+## Broken agreements, terms and sign-in (S26-K, ADR-019)
+
+- `GET /admin/agreement-cases`, `GET /admin/agreement-cases/:id` and `POST /admin/agreement-cases/:id/resolve` `{decision:"CONFIRMED"|"DISMISSED", note}`: moderators outside the trade. Confirming before the trader explains or 24 hours pass is refused. `GET /admin/queue` adds `agreementCases` (how many are open) and `reserve` (true for a reserve moderator, who gets only the cases every moderator is part of; the rest of the moderation endpoints answer them `403 MODERATOR_REQUIRED`).
+- `GET /me/agreement-cases`, `POST /me/agreement-cases/:id/statement` `{note}`: the trader's side.
+- `GET /me` adds `terms:{version, accepted}`. `POST /me/terms` `{version, adult:true, terms:true}` accepts them. Until then, in Steam mode, writes answer `403 TERMS_REQUIRED` except the ones needed to refuse, appeal or leave.
+- `GET /auth/steam/start?remember=1`: a 30-day session. Without it, a browser session of 7 days at most.
+- `GET /extension/watch?look=1`: the trades to look at on Steam. Only after the person presses the button; without `look`, no items.
+
 ## Account (S23-E)
 
 - `GET /me/export`: the user's own data as JSON (never the Trade URL token). `report` rate bucket.

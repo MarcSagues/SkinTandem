@@ -18,6 +18,7 @@ const T = {
   AGREEMENT_NOT_SENT: ['Han cancelado el intercambio', 'The trade was canceled'],
   MESSAGE_RECEIVED: ['Tienes un mensaje nuevo', 'You have a new message'],
   AUTO_LISTED: ['Hemos publicado tus skins nuevas', 'Your new skins are on the Market'],
+  MODERATION_CASE: ['Hay un caso que solo puedes revisar tú', 'There is a case only you can review'],
   SANCTION_ISSUED: ['Aviso sobre tu cuenta', 'Notice about your account'],
 };
 const NEWS = ['Tienes novedades', 'You have news'];

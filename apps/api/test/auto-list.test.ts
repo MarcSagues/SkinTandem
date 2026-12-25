@@ -36,6 +36,7 @@ test('hiding the Steam profile removes the link and the search by SteamID, and n
     await migrate(db, config);
     await db.query("UPDATE users SET steam_id=$1,identity_verified=true WHERE id='alice'", [id]);
     const m = new MarketplaceService(db), d = new TraderDirectory(db), url = async () => (await m.traderProfile('alice') as unknown as { steam_profile_url: string | null }).steam_profile_url;
+    await d.setVisible('alice', true);
     assert.ok((await url())?.endsWith(id)); assert.equal((await d.list('bob', id)).total, 1);
     assert.deepEqual(await d.setVisible('alice', undefined, false), { visible: true, steamProfile: false });
     assert.equal(await url(), null); assert.equal((await d.list('bob', id)).total, 0); assert.equal((await d.list('bob', 'alice')).total, 1);

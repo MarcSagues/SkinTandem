@@ -16,7 +16,7 @@ async function setup(minutesAgo = 0) {
   m.agreementMinutes = async () => minutesAgo;
   return { db, m, id: t.id, agreed, see: (who: string, state: string, at = 0, offerId = '5550001') => m.observeSteam(who, [{ code: tradeCode(t.id), offerId, state, seenAt: new Date(Date.now() - at).toISOString() }]) };
 }
-const blamed = async (db: Database) => (await db.query<{ user_id: string }>('SELECT user_id FROM sanctions ORDER BY user_id')).map(s => s.user_id);
+const blamed = async (db: Database) => (await db.query<{ user_id: string }>('SELECT user_id FROM agreement_cases ORDER BY user_id')).map(s => s.user_id);
 const told = async (db: Database, who: string) => (await db.query("SELECT 1 FROM notifications WHERE user_id=$1 AND kind='SENDER_CHANGED'", [who])).length;
 
 test('whoever gets there first sends it, the other one is told and can take it back', async () => {

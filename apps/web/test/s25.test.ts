@@ -16,7 +16,8 @@ test('free at first; then it costs; after a day only the sender who never sent i
 });
 test('the web and the API use the same limits',()=>{
  const api=readFileSync(new URL('../../api/src/service.ts',import.meta.url),'utf8');
- assert.match(api,new RegExp(`CANCEL_GRACE_MINUTES=${CANCEL_GRACE_MINUTES},SEND_WITHIN_HOURS=${SEND_WITHIN_HOURS},CLAIM_CHECK_MINUTES=${CLAIM_CHECK_MINUTES},PENALTY_DAYS=\\[0,2,7,30\\]`));
+ assert.match(api,new RegExp(`CANCEL_GRACE_MINUTES=${CANCEL_GRACE_MINUTES},SEND_WITHIN_HOURS=${SEND_WITHIN_HOURS},CLAIM_CHECK_MINUTES=${CLAIM_CHECK_MINUTES}`));
+ assert.match(readFileSync(new URL('../../api/src/moderation.ts',import.meta.url),'utf8'),/PENALTY_DAYS = \[0, 2, 7, 30\]/);
 });
 test('a canceled trade has its own ending',()=>{
  assert.equal(handedPhase(trade({status:'CLOSED_UNVERIFIED',events:[{id:'x',kind:'AGREEMENT_CANCELED',actor_id:'bob',status:'CLOSED_UNVERIFIED',created_at:at}]} as unknown as Partial<TradeDetail>),'alice'),'canceled');

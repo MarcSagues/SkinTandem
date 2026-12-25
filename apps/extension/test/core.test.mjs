@@ -42,7 +42,7 @@ test('reads only the offer number from Steam\'s send response', () => {
   assert.equal(core.offerIdFrom('<html>'), null);
 });
 
-test('manifest: MV3, only the permissions of the background check, only Steam and SkinTandem', () => {
+test('manifest: MV3, only the permissions it uses, only Steam and SkinTandem', () => {
   const m = JSON.parse(read('manifest.json'));
   assert.equal(m.manifest_version, 3);
   assert.deepEqual(m.permissions, ['storage', 'alarms', 'notifications'], 'never cookies, scripting, tabs or webRequest');
@@ -56,7 +56,7 @@ test('manifest: MV3, only the permissions of the background check, only Steam an
   assert.deepEqual(web.sort(), [...core.ALLOWED_ORIGINS].sort(), 'manifest origins and core.js allowlist must match');
 });
 
-test('only the background check uses the network; nothing touches cookies, and never press Steam\'s send or confirm buttons', () => {
+test('only background.js uses the network; nothing touches cookies, and never press Steam\'s send or confirm buttons', () => {
   const files = readdirSync(dir).filter(f => f.endsWith('.js'));
   assert.deepEqual(files.sort(), ['background.js', 'core.js', 'offers.js', 'steam-page.js', 'steam.js', 'web.js']);
   for (const f of files) {
@@ -66,8 +66,18 @@ test('only the background check uses the network; nothing touches cookies, and n
       assert.doesNotMatch(s, banned, `${f} must not use ${banned}`);
     assert.doesNotMatch(s, /https?:\/\/(?!steamcommunity\.com|localhost:3000|127\.0\.0\.1:3000|skintandem-staging\.lvh\.me|skintandem\.com\b)[a-z0-9.-]+/i, `${f} must not reference other hosts`);
   }
-  // The background check only reads Steam's trade offers pages; it writes only to SkinTandem.
+  // It only reads Steam's trade offers pages; it writes only to SkinTandem.
   const bg = read('background.js');
+  // S26-K (ADR-019): Steam is opened only after a press. One caller of the page reader, one caller of the look, behind `look`,
+  // and only CHECK_NOW turns it on: never the timer, the browser starting or the site asking for the status.
+  assert.equal(bg.match(/steamPage\(/g).length, 2); assert.equal(bg.match(/lookAtSteam\(/g).length, 2);
+  assert.match(bg, /if \(look && w\.items\.length\) await report\(link, await lookAtSteam\(/);
+  assert.deepEqual(bg.match(/\brun\([^)]*\)/g).sort(), ['run()', 'run()', 'run()', 'run()', 'run()', 'run()', 'run(true)']);
+  assert.match(bg, /m\.type === 'CHECK_NOW'[^\n]*await checkNow\(\);/);
+  // The agreed items are added from the button's own click handler and nowhere else.
+  const panel = read('steam.js');
+  assert.deepEqual(panel.match(/\bselect\(/g), ['select('], 'defined, never called by itself');
+  assert.match(panel, /selectBtn\.addEventListener\('click', select\)/);
   assert.deepEqual(bg.match(/fetch\((.*?),/g), ['fetch(base + path,', "fetch('https://steamcommunity.com/my/tradeoffers/' + path,"]);
   assert.match(bg, /tradeoffers\/' \+ path, \{ credentials: 'include', cache: 'no-store' \}/, 'a plain GET');
   // The only XHR the helper looks at is the user's own send; it reads the response, never opens a request itself.

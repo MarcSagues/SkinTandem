@@ -36,7 +36,7 @@ Aggregated gauges, computed from the database on each scrape (counts only, no id
 
 - `skintandem_trades{status,steam_verification}`: `REPORTED` means a user typed an offer ID, never evidence.
 - `skintandem_active_listings`, `skintandem_active_sessions`
-- `skintandem_moderation_open{kind}`, `skintandem_moderation_oldest_open_seconds{kind}` (reports, disputes, appeals)
+- `skintandem_moderation_open{kind}`, `skintandem_moderation_oldest_open_seconds{kind}` (reports, disputes, appeals, agreements: broken agreements waiting for a decision)
 - `skintandem_active_sanctions{kind}`
 
 Scrape every 30–60 s. With several API instances, counters are per instance (sum them) and the database gauges repeat (use `max`). Alert rules: `infra/monitoring/alerts.yml`.
@@ -112,7 +112,10 @@ Real Steam sign-in (ADR-001 approved). The API refuses to start if any of these 
 **Moderators** are granted by hand, once the person has signed in at least once:
 ```sql
 INSERT INTO staff_roles(user_id, role) SELECT id, 'moderator' FROM users WHERE steam_id = '7656119XXXXXXXXXX';
+-- To take it back:
+DELETE FROM staff_roles WHERE user_id = (SELECT id FROM users WHERE steam_id = '7656119XXXXXXXXXX');
 ```
+One moderator is enough since S26-K. To make somebody a reserve, who reviews only the cases that involve every moderator: `sh scripts/staff.sh reserve "Name"` on the server.
 
 **First live sign-in (checklist):**
 1. Deploy with the variables above; `GET /api/v1/health/ready` → `ready`.

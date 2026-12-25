@@ -39,11 +39,11 @@ df -h / ; free -m
 
 ## Volver a la versión anterior
 
-Cada despliegue guarda las imágenes con la etiqueta `prev-<sha>`:
+`scripts/deploy.sh` vuelve solo a la versión anterior si la nueva no arranca. Para hacerlo a mano, cada despliegue guarda las imágenes con la etiqueta `prev-<fecha>` (`docker images 'skintandem-*'`):
 
 ```sh
-docker tag skintandem-api:prev-<sha> skintandem-api:latest
-docker tag skintandem-web:prev-<sha> skintandem-web:latest
+docker tag skintandem-api:prev-<fecha> skintandem-api:latest
+docker tag skintandem-web:prev-<fecha> skintandem-web:latest
 $D up -d --no-deps api web
 ```
 

@@ -14,9 +14,9 @@ export interface SteamLoginCompletion {
 }
 export type SteamEnrollmentResult=
  | {verification:'SIMULATED';steamId64:string}
- | {verification:'VERIFIED';actor:string;steamId64:string};
+ | {verification:'VERIFIED';actor:string;steamId64:string;remember?:boolean};
 export interface SteamEnrollmentPort {
- begin(source?:string):Promise<SteamLoginChallenge>;
+ begin(source?:string,remember?:boolean):Promise<SteamLoginChallenge>;
  complete(input:SteamLoginCompletion):Promise<SteamEnrollmentResult>;
 }
 /**
@@ -27,7 +27,7 @@ export interface SteamEnrollmentPort {
  */
 export class SteamLoginFlow {
  constructor(private readonly enrollment:SteamEnrollmentPort,private readonly sessions:Pick<SessionService,'issueSteam'>){}
- async begin(source?:string):Promise<SteamLoginChallenge>{return this.enrollment.begin(source)}
+ async begin(source?:string,remember=false):Promise<SteamLoginChallenge>{return this.enrollment.begin(source,remember)}
  async complete(input:SteamLoginCompletion,priorSession?:string):Promise<IssuedSession>{
   const account=await this.enrollment.complete(input);
   if(account.verification!=='VERIFIED')fail(403,'STEAM_IDENTITY_NOT_VERIFIED','Steam login requires an authorized identity verification');

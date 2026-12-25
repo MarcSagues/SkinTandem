@@ -22,7 +22,7 @@ test('server-internal trusted completion passes only the confirmed account to se
  const result={verification:'VERIFIED' as const,actor:'fixture-verified',steamId64};
  let observed:VerifiedSteamAccount|undefined,prior:string|undefined;
  const enrollment:SteamEnrollmentPort={begin:async()=>challenge,complete:async input=>{assert.deepEqual(input,callback);return result}};
- const flow=new SteamLoginFlow(enrollment,{issueSteam:async(account,previous)=>{observed=account;prior=previous;return {actor:account.actor,sessionToken:'fixture-token',csrfToken:'fixture-csrf',expiresAt:challenge.expiresAt}}});
+ const flow=new SteamLoginFlow(enrollment,{issueSteam:async(account,previous)=>{observed=account;prior=previous;return {actor:account.actor,sessionToken:'fixture-token',csrfToken:'fixture-csrf',expiresAt:challenge.expiresAt,remember:false}}});
  const session=await flow.complete(callback,'previous-fixture');
  assert.deepEqual(observed,result);assert.equal(prior,'previous-fixture');assert.equal(session.actor,result.actor);
 });

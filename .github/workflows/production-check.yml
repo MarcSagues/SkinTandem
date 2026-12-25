@@ -7,6 +7,10 @@ on:
       - 'scripts/check-production.sh'
       - 'scripts/staging-smoke.mjs'
       - 'scripts/site-closed-check.mjs'
+      - 'scripts/check-upgrade.sh'
+      - 'scripts/deploy.sh'
+      - 'scripts/site.sh'
+      - 'scripts/staff.sh'
       - 'infra/deploy/**'
       - 'infra/db/migrations/**'
       - 'apps/web/**'
@@ -27,3 +31,21 @@ jobs:
           persist-credentials: false
       - name: Check production containers in an isolated network
         run: bash scripts/check-production.sh
+  # Publishes this version over the one on skintandem.com, with scripts/deploy.sh, as on the server.
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        how: [git, tar]
+    env:
+      SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      HOW: ${{ matrix.how }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ env.SHA }}
+      - name: Upgrade the live version
+        run: bash scripts/check-upgrade.sh

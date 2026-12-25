@@ -23,8 +23,8 @@ export default function ExtensionPrompt({tradeId,give,get,onLearn}:{tradeId:stri
   <div className="xp">
    <div className="xp-stage" aria-hidden="true"><div className="xp-window"><i/><i/><i/><b>Steam</b></div><div className="xp-offer">{slots(give,'left')}<svg viewBox="0 0 24 24" className="icon"><path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4"/></svg>{slots(get,'right')}</div></div>
    <h3>{tr('Let the offer fill itself in')}</h3>
-   <ul><li>{tr('Puts exactly these skins in the Steam offer. You check it and press Send.')}</li><li>{tr('Tells you when it is accepted, even with SkinTandem closed.')}</li><li>{tr('Never sends or accepts anything for you.')}</li></ul>
-   <small>{tr('Free, for Chrome, Edge and Brave.')}</small>
+   <ul><li>{tr('You press its button and it puts exactly these skins in the Steam offer. You check it and press Send.')}</li><li>{tr('Checks on Steam whether it was accepted, when you ask.')}</li><li>{tr('Never sends or accepts anything for you.')}</li></ul>
+   <small>{tr('Free, for Chrome, Edge and Brave.')} {tr('Valve has not authorised it and could restrict your Steam account for using it. It is optional.')}</small>
   </div>
  </LocalModal>;
 }

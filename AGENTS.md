@@ -28,6 +28,8 @@ ADR-002 supersedes the default stack where applicable; see docs/architecture.md.
 
 MVP 0.3: app identity is now a local HttpOnly session cookie, with server-side hash, expiry/revocation, origin/CSRF binding and no actor-header override. See ADR-003. The fixture chooser must never become public authentication. Actual Steam login still requires ADR-001 approval, verified provider and production security gate.
 
+S26-K (ADR-019): no sanction is issued by the system. A broken agreement opens a case and a moderator outside the trade decides. The extension goes to Steam only when the person presses its button. Writes in Steam mode need the current `TERMS_VERSION` accepted (18 or over); `LEGAL_VERSION` in `apps/web/app/site.ts` and both languages of the texts change with it. Any change to what is stored, shown or sent to others changes the privacy page in the same PR.
+
 MVP 0.14: ADR-010 allows explicit unverified agreement closure by both players or requester after 48h, with no-open-offer attestation. No timer-only closure or external result/reputation claims. Close fences in-flight Steam inventory syncs and requires later successful sync; no automatic relisting. Verified evidence wins while closure is pending.
 
 MVP 0.13: ADR-009 reads individual metadata from the already approved inventory response only; optional provider disabled until separate operator approval and explicit user request. Never infer phase from seed/float or trade outcome from item metadata.
@@ -44,7 +46,7 @@ MVP 0.8: Marc's rule: the Steam Trade URL is mandatory to list or trade (ADR-001
 
 MVP 0.7: observability without new dependencies (`observability.ts`): request ID, redacted JSON logs (no cookies, tokens, bodies, query strings, IPs or user/trade IDs; route templates only), `/metrics` behind a Bearer token, aggregated metrics without identities, readiness checks migrations. Do not add logging of error messages or identifiers without a privacy review. See `docs/runbook.md`.
 
-MVP 0.6: sanctions per ADR-006. The moderator chooses (warning, listing removal, restriction of 1–90 days); no automatic penalties or permanent bans. Restrictions are enforced in the service via `restrictions.ts` and hide the user's listings; appeals are decided by a different moderator. Sanctions are private and never feed reputation.
+MVP 0.6: sanctions per ADR-006. The moderator chooses (warning, listing removal, restriction of 1–90 days); no automatic penalties or permanent bans. Restrictions are enforced in the service via `restrictions.ts` and hide the user's listings; appeals are decided by a different moderator, or by the same one if there is no other (ADR-019). A `reserve` in `staff_roles` only reaches cases every moderator is part of: go through `staff.ts` for any new moderation endpoint. Sanctions are private and never feed reputation.
 
 MVP 0.5: reports, trade disputes and moderation per ADR-005. Reports/disputes are claims for review and never change trade state, Steam verification or metrics. Moderator permission comes only from `staff_roles`; no self-review. Every decision is an append-only `moderation_actions` row.
 

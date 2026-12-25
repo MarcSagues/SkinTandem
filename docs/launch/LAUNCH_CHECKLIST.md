@@ -5,11 +5,11 @@
 ## Imprescindible antes de la campaña
 
 - [x] **[C]** Desplegado `4d9e789` el 24-12 (migraciones 031 y 032), con copia previa.
-- [ ] **[M]** Cerrar la web hasta el lanzamiento: `sh scripts/site.sh close` en el servidor ([cómo](../qa/production.md)).
+- [ ] **[M]** Cerrar la web hasta el lanzamiento: lo hace el mismo comando de despliegue con `--close`.
 - [ ] **[M]** 12 de enero, 18:00: `sh scripts/site.sh open`. No se abre sola.
 - [ ] **[M]** Copias fuera del servidor: Hetzner › servidor › Backups › Enable Backups. 20 % del plan (1,45 € al mes con el actual). Copia el disco entero, así que incluye la base, sus volcados y `.env.production`.
 - [ ] **[M]** Recomendable, por si se pierde la cuenta de Hetzner: `scp root@skintandem.com:/opt/skintandem/infra/deploy/.env.production .` desde tu ordenador y guardarlo en un gestor de contraseñas.
-- [x] Dos moderadores: Marc y Forsa (24-12).
+- [ ] **[M]** Marc es el único moderador y Forsa queda de reserva, solo para los casos en los que participa Marc (25-12). Justo después de desplegar S26-K: `sh scripts/staff.sh reserve "Forsa"`. Hasta entonces ve toda la moderación.
 - [x] Segundo factor en Hetzner y cortafuegos (24-12).
 - [ ] **[M]** Segundo factor en GitHub, Cloudflare y el correo; SSH solo con clave.
 - [ ] **[M]** Avisos de GitHub por correo activados (Settings › Notifications › Actions) y, mejor, un webhook de Discord.
@@ -17,13 +17,16 @@
 
 ## Muy recomendable
 
-- [ ] **[M]** Revisión legal de condiciones, privacidad y penalizaciones automáticas (restringen a personas sin que intervenga nadie), y edad mínima.
+- [ ] **[M]** Desplegar S26-K (migración 034), con permiso de Marc (25-12): `sh scripts/deploy.sh <sha> --close` en el servidor ([cómo](../qa/production.md)). Claude no tiene acceso desde el chat.
+- [ ] **[M]** Que un abogado lea las condiciones y la privacidad de S26-K.
+- [ ] **[M]** Contratos de encargado de tratamiento con Hetzner, Cloudflare y el proveedor del correo, y instrucciones por escrito a Forsa (un mensaje basta para dejar constancia).
+- [ ] **[M]** Revisar los acuerdos rotos en Moderación › Agreements: el trader tiene 24 h para explicarse y a los 30 días se cierran solos.
 - [ ] **[M]** Contestar a CSFloat o decidir seguir solo con Skinport, y confirmar que sus condiciones permiten enseñar los precios.
 - [x] `www.skintandem.com` redirige.
 - [ ] **[M]** Mapas de calor: crear el proyecto en clarity.microsoft.com y pasar su identificador (no es secreto). Va en `NEXT_PUBLIC_CLARITY_ID` y hay que reconstruir `web`.
 - [x] Tope de 5 ofertas sin responder por destinatario (S26-G).
 - [x] DMARC en `_dmarc.skintandem.com` (`p=quarantine`, 24-12).
-- [ ] **[M]** Extensión 0.5.0 aprobada en la tienda de Chrome.
+- [ ] **[M]** Extensión 0.6.0 enviada a la tienda de Chrome (la 0.5.0 leía Steam en segundo plano).
 - [ ] **[C]** Dar de alta `sitemap.xml` en Google Search Console (**[M]** inicia sesión).
 
 ## El día antes

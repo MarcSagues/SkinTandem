@@ -5,6 +5,8 @@ import { fail, ApiError } from './errors.ts';
 import { RESTRICTED_NOW, assertCanTrade, activeRestriction } from './restrictions.ts';
 import { assertTradeReady } from './trading-setup.ts';
 import { createTrade, reviseTrade, acceptTrade, declineTrade, withdrawTrade, linkSteamOffer, takeSending, steamSender, supersedeTrade, applySteamObservation, requestUnverifiedClosure, withdrawUnverifiedClosure, confirmUnverifiedClosure, CLOSURE_WAIT_MS, assertParticipant, type SteamObservation, type Trade, type TradeStatus, closeUnverifiedTrade } from '../../../packages/trade-domain/src/index.ts';
+import { callReserve } from './staff.ts';
+import { TERMS_VERSION } from '../../../packages/contracts/src/index.ts';
 import type { CreateTradeDto, ReviseTradeDto, ListingDto, BulkListingDto, SettingsDto, RequestDto, MarketQueryDto } from '../../../packages/contracts/src/index.ts';
 import { searchCatalog, catalogItem } from './item-catalog.ts';
 import { MarketIndex, findListings, type Found, type IndexRow } from './market-index.ts';
@@ -56,7 +58,9 @@ const currentInventory=`(i.source<>'steam' OR EXISTS(
  AND ss.inventory_visibility='PUBLIC' AND iu.identity_verified AND iu.steam_id=ss.bound_steam_id))`;
 // S25-A (ADR-017). The web shows the same numbers (apps/web/app/handed-phase.ts).
 const OFFER_DAYS=14;
-const CANCEL_GRACE_MINUTES=15,SEND_WITHIN_HOURS=24,CLAIM_CHECK_MINUTES=60,PENALTY_DAYS=[0,2,7,30],TAKEN_MINUTES=60;
+const CANCEL_GRACE_MINUTES=15,SEND_WITHIN_HOURS=24,CLAIM_CHECK_MINUTES=60,TAKEN_MINUTES=60;
+/** Why an agreement went to a moderator. */
+export type AgreementCaseReason='CANCELED'|'NOT_SENT'|'WITHDRAWN'|'FALSE_CLAIM'|'CLOSED_ALONE';
 /** Steam no longer has that offer waiting. */
 const OFFER_GONE=['DECLINED','CANCELED','EXPIRED','INVALID','COUNTERED'];
 const otherTrader=(t:Trade,user:string)=>user===t.initiatorId?t.recipientId:t.initiatorId;
@@ -89,7 +93,7 @@ const fullPhases=(title:string)=>/\|\s*gamma doppler$/i.test(title)?['Phase 1','
 /** Offers from one trader to another that nobody has answered yet. */
 export const MAX_UNANSWERED=5;
 export class MarketplaceService {
- constructor(readonly db:Database,private readonly profiles?:{refresh(actor:string):Promise<boolean>},private readonly identityHash?:(steamId:string)=>string,marketMaxAgeMs=0){
+ constructor(readonly db:Database,private readonly profiles?:{refresh(actor:string):Promise<boolean>},marketMaxAgeMs=0){
   this.index=new MarketIndex(owners=>this.db.query<IndexRow>(INDEX_SELECT,[owners]),marketMaxAgeMs);this.seenFor=marketMaxAgeMs?300_000:0;this.ownedFor=marketMaxAgeMs?20_000:0;
  }
  private readonly index:MarketIndex;private readonly seenFor:number;private readonly ownedFor:number;
@@ -108,7 +112,7 @@ export class MarketplaceService {
  async me(actor:string){
   // S06-G: asks Steam at most once a day; a slow or failed answer (3 s) never blocks signing in.
   await this.profiles?.refresh(actor).catch(()=>false);
-  const [u]=await this.db.query("SELECT id,display_name,avatar_hash,identity_verified,EXISTS(SELECT 1 FROM staff_roles s WHERE s.user_id=users.id AND s.role='moderator') AS is_moderator FROM users WHERE id=$1",[actor]);const r=await activeRestriction(this.db,actor);const [ts]=await this.db.query<{bound:boolean}>('SELECT bound_steam_id IS NOT NULL AS bound FROM steam_trading_setup WHERE user_id=$1',[actor]);return {...u,restriction:r?{id:r.id,ends_at:timestamp(r.ends_at),note:r.note}:null,trade_setup:{configured:Boolean(ts),bound_to_verified_steam:Boolean(ts?.bound)}}}
+  const [u]=await this.db.query("SELECT id,display_name,avatar_hash,identity_verified,terms_version,EXISTS(SELECT 1 FROM staff_roles s WHERE s.user_id=users.id AND s.role='moderator') AS is_moderator,EXISTS(SELECT 1 FROM staff_roles s WHERE s.user_id=users.id AND s.role='reserve') AS is_reserve_moderator FROM users WHERE id=$1",[actor]);const {terms_version:accepted,...who}=u as Row;const r=await activeRestriction(this.db,actor);const [ts]=await this.db.query<{bound:boolean}>('SELECT bound_steam_id IS NOT NULL AS bound FROM steam_trading_setup WHERE user_id=$1',[actor]);return {...who,terms:{version:TERMS_VERSION,accepted:accepted===TERMS_VERSION},restriction:r?{id:r.id,ends_at:timestamp(r.ends_at),note:r.note}:null,trade_setup:{configured:Boolean(ts),bound_to_verified_steam:Boolean(ts?.bound)}}}
  async inventory(actor:string){return this.db.query(`SELECT ${inventoryColumns}, ${eligible} AS tradable, NOT ${currentInventory} AS sync_required, ${listingFields}, EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id) AS reserved FROM valued_inventory_items i LEFT JOIN listings l ON l.asset_id=i.id AND l.owner_id=i.owner_id AND l.status='active' WHERE i.owner_id=$1 AND i.removed_at IS NULL ORDER BY i.title,i.id`,[actor])}
  // Demo-only public profile: reputational claims are never inferred from reported offers.
  async traderProfile(id:string,viewer?:string){
@@ -603,20 +607,18 @@ export class MarketplaceService {
   await q.query('DELETE FROM trade_reservations WHERE trade_id=$1',[t.id]);
   const unsent=!!fault&&fault!==actor&&!seen;
   await this.event(q,closed,actor,unsent?'AGREEMENT_NOT_SENT':'AGREEMENT_CANCELED',unsent?'{0} canceled the agreement because the offer was never sent on Steam.':'{0} canceled the agreement. Your skins are free again.',{source:'USER_REPORTED'});
-  if(fault)await this.penalize(q,fault,t.id,unsent||fault!==actor);
+  if(fault)await this.openAgreementCase(q,fault,t.id,seen?'WITHDRAWN':fault===actor?'CANCELED':claimed?'FALSE_CLAIM':'NOT_SENT');
   return closed;
  })}
- /** First time a warning, then 2, 7 and 30 days without trading. Counts the last 90 days; what a moderator lifted does not count. */
- private async penalize(q:SQL,user:string,tradeId:string,unsent:boolean){
-  await q.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE',[user]);
-  const [n]=await q.query<{n:number}>("SELECT count(*)::int AS n FROM sanctions WHERE user_id=$1 AND issued_by IS NULL AND revoked_at IS NULL AND created_at>now()-interval '90 days'",[user]);
-  // S25-C: deleting the account and coming back does not start from zero.
-  const [who]=await q.query<{steam_id:string|null}>('SELECT steam_id FROM users WHERE id=$1',[user]);
-  const [before]=who?.steam_id&&this.identityHash?await q.query<{n:number}>("SELECT count(*)::int AS n FROM penalty_records WHERE identity_hash=$1 AND created_at>now()-interval '90 days'",[this.identityHash(who.steam_id)]):[];
-  const days=PENALTY_DAYS[Math.min((n?.n??0)+(before?.n??0),PENALTY_DAYS.length-1)]!,id=uuid(),note=unsent?'You accepted a trade and did not send the offer on Steam.':'You canceled a trade you had accepted.';
-  const added=await q.query("INSERT INTO sanctions(id,user_id,kind,trade_id,note,issued_by,ends_at) VALUES($1,$2,$3,$4,$5,NULL,CASE WHEN $6::int=0 THEN NULL ELSE now()+make_interval(days=>$6::int) END) ON CONFLICT DO NOTHING RETURNING id",[id,user,days?'RESTRICTED':'WARNING',tradeId,note,days]);
-  if(added.length)await q.query("INSERT INTO notifications(id,user_id,trade_id,kind,message,sanction_id) VALUES($1,$2,NULL,'SANCTION_ISSUED',$3,$4)",[uuid(),user,
-   !days?`${note} This is a warning; next time you will not be able to trade for ${PENALTY_DAYS[1]} days.`:`${note} You cannot trade for ${days} days. You can appeal.`,id]);
+ /**
+  * S26-K (ADR-019): a broken agreement only opens a case, at most one per trade. Nothing changes for the trader until a moderator
+  * who is not part of the trade decides (moderation.ts). Losing a race with another case of the same trade is not an error.
+  */
+ private async openAgreementCase(q:SQL,user:string,tradeId:string,reason:AgreementCaseReason){
+  const added=await q.query('INSERT INTO agreement_cases(id,trade_id,user_id,reason) VALUES($1,$2,$3,$4) ON CONFLICT(trade_id) DO NOTHING RETURNING id',[uuid(),tradeId,user,reason]);
+  if(!added.length)return;
+  const [t]=await q.query<{initiator_id:string;recipient_id:string}>('SELECT initiator_id,recipient_id FROM trades WHERE id=$1',[tradeId]);await callReserve(q,[t!.initiator_id,t!.recipient_id]);
+  await q.query("INSERT INTO notifications(id,user_id,trade_id,kind,message) VALUES($1,$2,NULL,'AGREEMENT_CASE_OPENED',$3)",[uuid(),user,'A moderator will review a trade you had agreed. Nothing changes in your account until they decide. Tell them what happened.']);
  }
  async tradeByCode(actor:string,code:string):Promise<string|null>{
   const rows=await this.db.query<{id:string}>("SELECT id FROM trades WHERE (initiator_id=$1 OR recipient_id=$1) AND status IN ('AGREED','PENDING_ON_STEAM') AND 'ST-'||left(upper(regexp_replace(id,'[^A-Za-z0-9]','','g'))||'00000000',8)=$2",[actor,code]);
@@ -695,11 +697,11 @@ export class MarketplaceService {
     await q.query('DELETE FROM trade_reservations WHERE trade_id=$1',[id]);
    }
    const eventKind=kind==='request'?'CLOSURE_REQUESTED':kind==='withdraw'?'CLOSURE_WITHDRAWN':old.closureRequest?.requestedBy===actor?'CLOSED_UNVERIFIED_AFTER_WAIT':'CLOSED_UNVERIFIED_BY_BOTH';
-   // S25-A: waiting 48 hours alone is not a way around the penalty when the offer was never sent. S25-C: the sender only answers
+   // S25-A: waiting 48 hours alone is not a way around the review when the offer was never sent. S25-C: the sender only answers
    // for it if the whole day passed before closure was requested; asking earlier is breaking the agreement oneself.
    if(eventKind==='CLOSED_UNVERIFIED_AFTER_WAIT'&&!old.steamOfferId&&!(await q.query('SELECT 1 FROM steam_offer_observations WHERE trade_id=$1 LIMIT 1',[id])).length&&!(await this.saidDone(q,old)).pressed.length){
     const total=await this.agreementMinutes(q,id),asked=total-(Date.parse(now)-Date.parse(old.closureRequest!.requestedAt))/60_000,sender=await this.heldBy(q,old,total),fault=actor===sender||asked<SEND_WITHIN_HOURS*60?actor:sender;
-    if(asked>=CANCEL_GRACE_MINUTES)await this.penalize(q,fault,id,fault===sender);
+    if(asked>=CANCEL_GRACE_MINUTES)await this.openAgreementCase(q,fault,id,fault===sender?'NOT_SENT':'CLOSED_ALONE');
    }
    const message=kind==='request'?'A trader requested closure in SkinTandem. Check Steam before confirming.':kind==='withdraw'?'Closure request withdrawn. The agreement remains active.':'Agreement closed in SkinTandem only. Steam result unverified; sync inventory before trading again.';
    await this.event(q,t,actor,eventKind,message,{source:'USER_REPORTED',confirmedNoOpenOffer:kind==='withdraw'?null:true,closureRequestedBy:(t.closureRequest??old.closureRequest)?.requestedBy??null,closureRequestedAt:(t.closureRequest??old.closureRequest)?.requestedAt??null});

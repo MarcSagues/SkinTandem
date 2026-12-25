@@ -5,6 +5,8 @@ export const CONTACT_EMAIL=/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(process.en
 export const siteOrigin=(apiBase:string|undefined):string=>{try{const u=new URL(apiBase??'');return u.hostname==='localhost'||u.hostname==='127.0.0.1'?'http://localhost:3000':u.origin}catch{return 'http://localhost:3000'}};
 // S26-K (ADR-019): the date of the texts is the version people accept (TERMS_VERSION in packages/contracts; a test keeps them equal).
 export const LEGAL_VERSION='2026-12-29';
-export const legalDate=(lang:'en'|'es')=>new Date(LEGAL_VERSION+'T12:00:00Z').toLocaleDateString(lang==='es'?'es-ES':'en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+// S26-Q: the privacy page can change without asking everybody to accept the terms again. Set it to the day it is published.
+export const PRIVACY_DATE='2026-12-30';
+export const legalDate=(lang:'en'|'es',date=LEGAL_VERSION)=>new Date(date+'T12:00:00Z').toLocaleDateString(lang==='es'?'es-ES':'en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
 // S26-E: Microsoft Clarity (heatmaps). Empty: nothing is loaded, asked or allowed by the CSP.
 export const CLARITY_ID=/^[a-z0-9]{6,20}$/i.test(process.env.NEXT_PUBLIC_CLARITY_ID??'')?process.env.NEXT_PUBLIC_CLARITY_ID!:'';

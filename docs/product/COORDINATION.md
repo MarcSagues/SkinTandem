@@ -125,6 +125,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-O | P1 | VERIFY | Claude | - | icono y color de la app de iPhone | Marca nueva de S26-N en iOS. Se fusiona cuando pase la prueba en el simulador. |
 | S26-P | P0 | VERIFY | Claude | - | scripts/auto-deploy.sh, scripts/deploy.sh, docs/qa/production.md | Marc (2026-12-25): que la web se actualice sola con cada cambio en main. El servidor pregunta a GitHub cada 5 minutos y publica solo si las pruebas están en verde. |
 | S26-Q | P1 | VERIFY | Claude | - | apps/api/src/skin-alerts.ts, migración 035, SavedSkins.tsx, privacidad | Marc (2026-12-25): avisos de coincidencias y favoritos. No fusionar hasta después del 29. |
+| S26-R | P1 | VERIFY | Claude | - | packages/pricing/src/skinport.ts, migración 036, ADR-020 | Marc (2026-12-25): precios de ventas reales de Skinport. Apagado hasta tener su permiso por escrito. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

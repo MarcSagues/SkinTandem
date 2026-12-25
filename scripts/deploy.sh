@@ -47,7 +47,8 @@ back() {
   echo "The new version does not work. Going back to the previous one…" >&2
   prod logs --since 5m --tail 30 api web >&2 || true
   for s in $SERVICES; do docker tag "skintandem-$s:prev-$STAMP" "skintandem-$s:latest"; done
-  prod up -d --no-deps $SERVICES >/dev/null 2>&1 || true
+  # The gateway too: Compose may have stopped it to replace it.
+  prod up -d --no-deps $SERVICES backup caddy >/dev/null 2>&1 || prod up -d --no-deps $SERVICES backup caddy >&2 || true
   if outside /api/v1/health/ready; then stop "the previous version is running again. Nothing was lost; the backup is $BACKUP"; fi
   stop "the previous version does not answer either. See docs/launch/INCIDENT_RESPONSE.md"
 }
@@ -87,6 +88,8 @@ main() {
   say '6/6 Start and check'
   for last in infra/db/migrations/*.sql; do :; done
   want="ready $(basename "$last" .sql)"
+  # The API first and alone: it applies the migrations, and the gateway is not touched until it answers.
+  prod up -d --no-deps --wait --wait-timeout 240 api || back
   prod up -d --wait --wait-timeout 240 || back
   # Caddy reads its file when it starts, and the file is a new one.
   prod up -d --no-deps --force-recreate caddy || back

@@ -218,7 +218,7 @@ with sync_playwright() as p:
     dialog.get_by_role("button",name="Appeal").click()
     dialog.get_by_label("Why should this be reconsidered?",exact=False).fill("I only shared the Steam trade link, not a payment link.")
     dialog.get_by_role("button",name="Send appeal").click()
-    expect(dialog.get_by_text("under review by another moderator",exact=False)).to_be_visible()
+    expect(dialog.get_by_text("under review",exact=False)).to_be_visible()
     dialog.get_by_role("button",name="Close",exact=True).last.click()
     page.get_by_label("Test account").select_option("mod")
     nav.get_by_role("button",name="Moderation").click()

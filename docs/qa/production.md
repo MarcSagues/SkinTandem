@@ -67,6 +67,19 @@ sh scripts/deploy.sh <sha>            # deja la web abierta o cerrada, como estu
 sh scripts/deploy.sh <sha> --close    # y además la cierra con la cuenta atrás
 ```
 
+### Publicar main solo (S26-P)
+
+```sh
+sh scripts/auto-deploy.sh install <sha>  # una vez; <sha> es lo que acabas de publicar a mano
+sh scripts/auto-deploy.sh status         # qué hay publicado y qué espera
+sh scripts/auto-deploy.sh pause          # parar
+sh scripts/auto-deploy.sh resume         # seguir
+```
+
+El servidor pregunta a GitHub cada 5 minutos; GitHub no entra en el servidor ni guarda ninguna clave suya. Publica con `deploy.sh`, y solo si main va por delante de lo publicado, sus pruebas están en verde y cambia algo del servidor (los documentos, la extensión y la app de iPhone no). La cuenta atrás se queda como esté. Si una versión falla, vuelve la anterior y no se reintenta; avisa por `ALERT_WEBHOOK_URL` si está puesto.
+
+**Todo lo que se fusiona en main se publica sin que nadie lo mire después.** Quien pueda escribir en main puede cambiar lo que corre en el servidor.
+
 Hace una copia de la base y comprueba que se puede restaurar, guarda las imágenes anteriores (`prev-<fecha>`), cambia el código, construye, arranca y comprueba la web desde fuera. Si la versión nueva no responde, vuelve sola a la anterior. No toca `.env.production` ni los datos. Si había cambios hechos a mano en el servidor, los guarda al lado de la carpeta.
 
 La CI (`scripts/check-upgrade.sh`) lo ejecuta en cada PR partiendo de la versión publicada, también con una versión que no arranca. **Después de publicar, cambia `LIVE` en ese fichero.**

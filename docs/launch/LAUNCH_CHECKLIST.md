@@ -33,7 +33,7 @@
 - [ ] Moderación › Launch: todo en verde y con números.
 - [ ] `backup.sh verify` en el servidor.
 - [ ] Pegar `https://skintandem.com` en X, Discord y Reddit y ver la tarjeta.
-- [ ] No desplegar nada más salvo una urgencia.
+- [ ] No desplegar nada más salvo una urgencia: `sh scripts/auto-deploy.sh pause`.
 
 ## Enlaces de campaña
 

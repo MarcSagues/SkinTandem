@@ -61,6 +61,8 @@ main() {
   echo "$SHA" | grep -Eq '^[0-9a-f]{40}$' || stop 'usage: sh scripts/deploy.sh <full commit SHA> [--close]'
   case "$CLOSE" in ''|--close) ;; *) stop "unknown option $CLOSE" ;; esac
   [ -f "$ENV_FILE" ] || stop "$ENV_FILE is not here: run this from /opt/skintandem on the server"
+  # One at a time: the timer of scripts/auto-deploy.sh may be publishing.
+  if command -v flock >/dev/null; then exec 9>../skintandem-deploy.lock; flock -n 9 || stop 'another deploy is running'; fi
 
   say '1/6 Checks'
   DOMAIN=$(value DOMAIN)
@@ -100,6 +102,7 @@ main() {
   [ "$now" = "$want" ] || back
   for page in /api/v1/health/ready /terms /privacy /; do outside "$page" || { echo "https://$DOMAIN$page does not answer" >&2; back; }; done
 
+  echo "$SHA" > ../skintandem-deployed
   say "Done: https://$DOMAIN runs $SHA"
   sh scripts/site.sh status
   [ -z "$(value SITE_PASS)" ] || sh scripts/site.sh link

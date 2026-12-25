@@ -2,13 +2,14 @@ name: Production Compose check
 on:
   workflow_dispatch:
   pull_request:
-    paths:
+    paths: &server
       - '.github/workflows/production-check.yml'
       - 'scripts/check-production.sh'
       - 'scripts/staging-smoke.mjs'
       - 'scripts/site-closed-check.mjs'
       - 'scripts/check-upgrade.sh'
       - 'scripts/deploy.sh'
+      - 'scripts/auto-deploy.sh'
       - 'scripts/site.sh'
       - 'scripts/staff.sh'
       - 'infra/deploy/**'
@@ -19,6 +20,10 @@ on:
       - 'pnpm-lock.yaml'
       - 'package.json'
       - '.dockerignore'
+  # scripts/auto-deploy.sh waits for this one too, when it runs.
+  push:
+    branches: [main]
+    paths: *server
 permissions:
   contents: read
 jobs:

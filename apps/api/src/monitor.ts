@@ -64,7 +64,7 @@ export class Monitor {
   private async tell(text: string) {
     this.options.log?.({ level: 'error', msg: 'alert', text });
     if (this.options.webhook) await this.send(this.options.webhook, { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' }, body: webhookBody(text), signal: AbortSignal.timeout(10_000) }).catch(() => this.options.log?.({ level: 'warn', msg: 'alert_webhook_failed' }));
-    try { for (const { user_id } of await this.db.query<{ user_id: string }>('SELECT user_id FROM staff_roles')) await this.db.query("INSERT INTO notifications(id,user_id,trade_id,kind,message) VALUES($1,$2,NULL,'OPS_ALERT',$3)", [randomUUID(), user_id, text]); } catch { /* the database may be what is down */ }
+    try { for (const { user_id } of await this.db.query<{ user_id: string }>("SELECT user_id FROM staff_roles WHERE role='moderator'")) await this.db.query("INSERT INTO notifications(id,user_id,trade_id,kind,message) VALUES($1,$2,NULL,'OPS_ALERT',$3)", [randomUUID(), user_id, text]); } catch { /* the database may be what is down */ }
   }
   checks(): Check[] { return [...this.state.values()].map(s => s.last); }
   publicStatus() { const bad = [...this.state.values()].filter(s => s.bad >= BAD_ROUNDS).map(s => s.last.id).filter(id => ['database', 'errors', 'web', 'prices', 'steam', 'backup', 'disk', 'memory'].includes(id)); return { status: bad.length ? 'degraded' : 'ok', problems: bad }; }

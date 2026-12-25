@@ -174,7 +174,7 @@ When present, the optional attachments object contains arrays of stickers and ch
 
 ## Broken agreements, terms and sign-in (S26-K, ADR-019)
 
-- `GET /admin/agreement-cases`, `GET /admin/agreement-cases/:id` and `POST /admin/agreement-cases/:id/resolve` `{decision:"CONFIRMED"|"DISMISSED", note}`: moderators outside the trade. Confirming before the trader explains or 24 hours pass is refused. `GET /admin/queue` adds `agreementCases` (how many are open).
+- `GET /admin/agreement-cases`, `GET /admin/agreement-cases/:id` and `POST /admin/agreement-cases/:id/resolve` `{decision:"CONFIRMED"|"DISMISSED", note}`: moderators outside the trade. Confirming before the trader explains or 24 hours pass is refused. `GET /admin/queue` adds `agreementCases` (how many are open) and `reserve` (true for a reserve moderator, who gets only the cases every moderator is part of; the rest of the moderation endpoints answer them `403 MODERATOR_REQUIRED`).
 - `GET /me/agreement-cases`, `POST /me/agreement-cases/:id/statement` `{note}`: the trader's side.
 - `GET /me` adds `terms:{version, accepted}`. `POST /me/terms` `{version, adult:true, terms:true}` accepts them. Until then, in Steam mode, writes answer `403 TERMS_REQUIRED` except the ones needed to refuse, appeal or leave.
 - `GET /auth/steam/start?remember=1`: a 30-day session. Without it, a browser session of 7 days at most.

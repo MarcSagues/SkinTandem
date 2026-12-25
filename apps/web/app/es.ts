@@ -660,6 +660,8 @@ export const ES:Record<string,string>={
  "Lifted:":"Retirada:",
  "Appeal:":"Apelación:",
  "under review":"en revisión",
+ "You review only the cases that involve the main moderator. Use what you see here only to decide them: do not share it, and do not keep copies.":"Solo revisas los casos en los que participa el moderador principal. Usa lo que veas aquí solo para decidirlos: no lo compartas ni guardes copias.",
+ "A case only you can review is waiting in Moderation.":"Hay un caso en Moderación que solo puedes revisar tú.",
  "reviewed, sanction kept":"revisada, se mantiene la sanción",
  "Why should this be reconsidered? (required)":"¿Por qué deberíamos reconsiderarlo? (obligatorio)",
  "Send appeal":"Enviar apelación",

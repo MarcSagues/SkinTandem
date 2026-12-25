@@ -56,12 +56,33 @@ ALTER TABLE moderation_actions ADD CONSTRAINT moderation_actions_subject_check C
 -- `trade_id` is what marks a sanction as a broken agreement, whoever issued it. At most one per trade.
 CREATE UNIQUE INDEX sanctions_one_per_agreement_idx ON sanctions(trade_id) WHERE trade_id IS NOT NULL;
 
--- One moderator is enough (Marc, 2026-12-25). An appeal goes to a different moderator whenever there is one who is neither the
--- issuer nor the trader; if there is none, the issuer decides it again. Without this, an appeal would stay open for ever.
+-- One moderator is enough, and a reserve covers only what involves that one (Marc, 2026-12-25).
+-- A reserve has no access to anything else: apps/api/src/staff.ts.
+ALTER TABLE staff_roles DROP CONSTRAINT staff_roles_role_check;
+ALTER TABLE staff_roles ADD CONSTRAINT staff_roles_role_check CHECK (role IN ('moderator', 'reserve'));
+
+-- True when there are moderators and every one of them is part of the case.
+CREATE FUNCTION needs_reserve(parties text[]) RETURNS boolean LANGUAGE sql STABLE AS $$
+    SELECT EXISTS (SELECT 1 FROM staff_roles WHERE role = 'moderator')
+       AND NOT EXISTS (SELECT 1 FROM staff_roles WHERE role = 'moderator' AND user_id <> ALL(parties));
+$$;
+-- Who is part of what a sanction is about: the trader, whoever reported them, and both sides of the trade.
+CREATE FUNCTION sanction_parties(sanction text) RETURNS text[] LANGUAGE sql STABLE AS $$
+    SELECT array_remove(ARRAY[s.user_id, r.reporter_id, t.initiator_id, t.recipient_id], NULL)
+      FROM sanctions s LEFT JOIN reports r ON r.id = s.report_id LEFT JOIN disputes d ON d.id = s.dispute_id
+      LEFT JOIN trades t ON t.id = COALESCE(s.trade_id, d.trade_id)
+     WHERE s.id = sanction;
+$$;
+
+-- An appeal goes to a different moderator whenever there is one who is neither the issuer nor part of the case. If there is
+-- none, the issuer decides it again: without this, an appeal would stay open for ever.
 CREATE OR REPLACE FUNCTION appeals_second_reviewer() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+    IF NEW.resolved_by = ANY (sanction_parties(NEW.sanction_id)) THEN
+        RAISE EXCEPTION 'Nobody decides an appeal about a case of their own' USING ERRCODE = '23514';
+    END IF;
     IF NEW.resolved_by IS NOT NULL AND EXISTS (
-        SELECT 1 FROM sanctions s JOIN staff_roles r ON r.role = 'moderator' AND r.user_id NOT IN (s.issued_by, s.user_id)
+        SELECT 1 FROM sanctions s JOIN staff_roles r ON r.role = 'moderator' AND r.user_id <> s.issued_by AND r.user_id <> ALL (sanction_parties(s.id))
          WHERE s.id = NEW.sanction_id AND s.issued_by = NEW.resolved_by) THEN
         RAISE EXCEPTION 'An appeal must be decided by a different moderator' USING ERRCODE = '23514';
     END IF;

@@ -148,3 +148,72 @@ test('a broken agreement nobody decides reaches the moderators as an alert, a da
     await db.query("UPDATE agreement_cases SET status='DISMISSED',resolved_at=now(),resolved_by='mod',resolution_note='ok' WHERE id=$1", [id]); assert.equal(await waiting(), true);
   } finally { await db.close(); }
 });
+
+test('a reserve only sees and decides what involves every moderator', async () => {
+  const { db, m } = await setup(), mod = new ModerationService(db);
+  const code = (c: string) => ({ code: c }), kinds = async (u: string) => (await db.query<{ kind: string }>("SELECT kind FROM notifications WHERE user_id=$1 AND kind='MODERATION_CASE'", [u])).length;
+  type Queue = { reserve: boolean; reports: { id: string }[]; disputes: { id: string }[]; agreementCases: number };
+  const queue = async (who: string) => (await mod.queue(who)) as unknown as Queue;
+  const report = async (from: string, about: string) => String((await mod.report(from, { targetKind: 'USER', targetId: about, reason: 'OTHER', note: 'x' } as never))!.id);
+  try {
+    // Bob is the only moderator and mod2 his reserve.
+    await db.query('DELETE FROM staff_roles'); await db.query("INSERT INTO staff_roles(user_id,role) VALUES('bob','moderator'),('mod2','reserve')");
+    const me = await m.me('mod2') as unknown as { is_moderator: boolean; is_reserve_moderator: boolean };
+    assert.deepEqual([me.is_moderator, me.is_reserve_moderator, await mod.isModerator('mod2')], [false, true, false]);
+
+    // Somebody else's case: not listed, not opened, not decided, and no notice.
+    const others = await report('charlie', 'alice');
+    assert.deepEqual([(await queue('bob')).reports.map(r => r.id), (await queue('mod2')).reports, await kinds('mod2')], [[others], [], 0]);
+    await assert.rejects(mod.resolveReport('mod2', others, { decision: 'ACTIONED', note: 'x', hideMessage: false } as never), code('MODERATOR_REQUIRED'));
+    await assert.rejects(mod.issueSanction('mod2', { userId: 'alice', kind: 'WARNING', note: 'x' } as never), code('MODERATOR_REQUIRED'));
+    await assert.rejects(mod.issueSanction('mod2', { userId: 'alice', kind: 'WARNING', note: 'x', reportId: others } as never), code('MODERATOR_REQUIRED'));
+
+    // Bob reports the same trader: that report is the reserve's, and deciding it does not touch the other one.
+    const bobs = await report('bob', 'alice');
+    assert.deepEqual([(await queue('mod2')).reserve, (await queue('mod2')).reports.map(r => r.id), await kinds('mod2')], [true, [bobs], 1]);
+    await assert.rejects(mod.resolveReport('bob', bobs, { decision: 'DISMISSED', note: 'x', hideMessage: false } as never), code('CONFLICT_OF_INTEREST'));
+    await mod.resolveReport('mod2', bobs, { decision: 'DISMISSED', note: 'x', hideMessage: false } as never);
+    assert.deepEqual((await queue('bob')).reports.map(r => r.id), [others]);
+
+    // An agreement with Bob that Alice broke, from the case to the appeal.
+    const id = await broken(db, m);
+    assert.deepEqual([(await queue('mod2')).agreementCases, (await mod.agreementCases('mod2')).length, await kinds('mod2')], [1, 1, 2]);
+    await assert.rejects(mod.agreementCase('bob', id), code('CONFLICT_OF_INTEREST'));
+    assert.equal((await mod.agreementCase('mod2', id)).case.id, id);
+    await mod.explainAgreementCase('alice', id, 'x');
+    const { sanctionId } = await mod.resolveAgreementCase('mod2', id, { decision: 'CONFIRMED', note: 'Never sent' });
+    await assert.rejects(mod.revokeSanction('bob', sanctionId!, 'x'), code('CONFLICT_OF_INTEREST'));
+    const appeal = String((await mod.appeal('alice', sanctionId!, 'Bob agreed'))!.id);
+    assert.equal(await kinds('mod2'), 3);
+    const seen = async (who: string) => (await mod.sanctionsOverview(who)).appeals.map(a => [a.canResolve, a.onlyModerator]);
+    assert.deepEqual([await seen('bob'), await seen('mod2')], [[[false, false]], [[true, true]]]);
+    await assert.rejects(mod.resolveAppeal('bob', appeal, { decision: 'UPHELD', note: 'x' }), code('CONFLICT_OF_INTEREST'));
+    await assert.rejects(db.query("UPDATE appeals SET status='UPHELD',resolved_at=now(),resolved_by='bob',resolution_note='x' WHERE id=$1", [appeal]), /case of their own/);
+
+    // With a second moderator, or with none, the reserve has nothing to see.
+    await db.query("INSERT INTO staff_roles(user_id,role) VALUES('charlie','moderator')");
+    assert.deepEqual([await seen('mod2'), await seen('charlie')], [[], [[true, false]]]);
+    await assert.rejects(mod.resolveAppeal('mod2', appeal, { decision: 'REVOKED', note: 'x' }), code('MODERATOR_REQUIRED'));
+    await db.query("DELETE FROM staff_roles WHERE role='moderator'");
+    assert.deepEqual([await seen('mod2'), (await queue('mod2')).reports], [[], []]);
+    await db.query("INSERT INTO staff_roles(user_id,role) VALUES('bob','moderator')");
+    await mod.resolveAppeal('mod2', appeal, { decision: 'REVOKED', note: 'Both agreed' });
+    assert.equal((await db.query('SELECT 1 FROM sanctions WHERE revoked_at IS NULL')).length, 0);
+  } finally { await db.close(); }
+});
+
+test('a dispute with the only moderator goes to the reserve, chat included, and no other dispute does', async () => {
+  const { db, m } = await setup(), mod = new ModerationService(db);
+  try {
+    await db.query('DELETE FROM staff_roles'); await db.query("INSERT INTO staff_roles(user_id,role) VALUES('bob','moderator'),('mod2','reserve')");
+    const t = await m.send('alice', { recipientId: 'bob', offeredAssetIds: ['a-knife'], requestedAssetIds: ['b-gloves'] }); await m.change('bob', t.id, 'accept', 1);
+    const d = String((await mod.openDispute('alice', t.id, { reason: 'OTHER', note: 'x' } as never))!.id);
+    assert.equal((await mod.disputeCase('mod2', d)).canResolve, true);
+    await assert.rejects(mod.resolveDispute('bob', d, { decision: 'DISMISSED', note: 'x' }), { code: 'CONFLICT_OF_INTEREST' });
+    // The same dispute, had it been between two other people.
+    await db.query("UPDATE staff_roles SET user_id='charlie' WHERE user_id='bob'");
+    await assert.rejects(mod.disputeCase('mod2', d), { code: 'MODERATOR_REQUIRED' });
+    await assert.rejects(mod.resolveDispute('mod2', d, { decision: 'DISMISSED', note: 'x' }), { code: 'MODERATOR_REQUIRED' });
+    assert.deepEqual((await mod.queue('mod2')).disputes, []);
+  } finally { await db.close(); }
+});

@@ -6,7 +6,7 @@
 - **No penalty without a person.** Breaking an agreement opens a private case (`agreement_cases`), never a sanction.
   - The rules of ADR-017 still say when, and who is asked about it.
   - The trader is told and has 24 hours to explain. A moderator outside the trade can confirm only after the explanation or those 24 hours, always with a reason.
-  - Confirming issues the same ladder as before (warning, 2, 7 and 30 days over the last 90) with the moderator as issuer. The appeal goes to another moderator if there is one; if not, the same one decides it again.
+  - Confirming issues the same ladder as before (warning, 2, 7 and 30 days over the last 90) with the moderator as issuer. The appeal goes to another moderator if there is one outside the case; if not, the same one decides it again.
   - Closing it has no consequences. Undecided after 30 days, it closes by itself, with none.
   - Cases that wait for a decision for over a day alert the moderators, like reports.
 - **Sanctions already applied by the system** and never reviewed become cases (migration 034). Reviewed or lifted ones stay.
@@ -18,8 +18,9 @@
 - **Closed cases are deleted after 90 days** (reports, disputes, sanctions, appeals, agreement cases, their notices and log lines). The append-only log accepts deletions only from that job.
 
 ## Consequences
-- Somebody has to review. Marc will be the only moderator (2026-12-25), so he also decides the appeals against his own decisions. The rule of two in ADR-006 comes back by itself with a second moderator.
-- Nobody decides on their own trade. With one moderator, a broken agreement of his closes after 30 days with no consequences, and nobody can answer a report or dispute that involves him.
+- Somebody has to review. Marc is the only moderator (2026-12-25), so he also decides the appeals against his own decisions. The rule of two in ADR-006 comes back by itself with a second moderator.
+- **Reserve moderator** (`staff_roles.role='reserve'`, Marc 2026-12-25): sees and decides only the reports, disputes, broken agreements, sanctions and appeals that every moderator is part of. Nothing else is listed, opened or decided for them, and they get no system alerts or launch figures. They are notified when a case of theirs arrives.
+- Nobody decides on their own case. If the reserve is part of it too, or there is no reserve, a broken agreement closes after 30 days with no consequences and a report or dispute waits.
 - A trade done on Steam is noticed when somebody presses "Check on Steam" or says "I have my skins", not by itself.
 - The Traders page starts empty.
 - Existing users see the 18+ screen on their next visit. In the iPhone app, they have to tick "Remember me" to stay signed in.

@@ -5,6 +5,7 @@ import { fail, ApiError } from './errors.ts';
 import { RESTRICTED_NOW, assertCanTrade, activeRestriction } from './restrictions.ts';
 import { assertTradeReady } from './trading-setup.ts';
 import { createTrade, reviseTrade, acceptTrade, declineTrade, withdrawTrade, linkSteamOffer, takeSending, steamSender, supersedeTrade, applySteamObservation, requestUnverifiedClosure, withdrawUnverifiedClosure, confirmUnverifiedClosure, CLOSURE_WAIT_MS, assertParticipant, type SteamObservation, type Trade, type TradeStatus, closeUnverifiedTrade } from '../../../packages/trade-domain/src/index.ts';
+import { callReserve } from './staff.ts';
 import { TERMS_VERSION } from '../../../packages/contracts/src/index.ts';
 import type { CreateTradeDto, ReviseTradeDto, ListingDto, BulkListingDto, SettingsDto, RequestDto, MarketQueryDto } from '../../../packages/contracts/src/index.ts';
 import { searchCatalog, catalogItem } from './item-catalog.ts';
@@ -111,7 +112,7 @@ export class MarketplaceService {
  async me(actor:string){
   // S06-G: asks Steam at most once a day; a slow or failed answer (3 s) never blocks signing in.
   await this.profiles?.refresh(actor).catch(()=>false);
-  const [u]=await this.db.query("SELECT id,display_name,avatar_hash,identity_verified,terms_version,EXISTS(SELECT 1 FROM staff_roles s WHERE s.user_id=users.id AND s.role='moderator') AS is_moderator FROM users WHERE id=$1",[actor]);const {terms_version:accepted,...who}=u as Row;const r=await activeRestriction(this.db,actor);const [ts]=await this.db.query<{bound:boolean}>('SELECT bound_steam_id IS NOT NULL AS bound FROM steam_trading_setup WHERE user_id=$1',[actor]);return {...who,terms:{version:TERMS_VERSION,accepted:accepted===TERMS_VERSION},restriction:r?{id:r.id,ends_at:timestamp(r.ends_at),note:r.note}:null,trade_setup:{configured:Boolean(ts),bound_to_verified_steam:Boolean(ts?.bound)}}}
+  const [u]=await this.db.query("SELECT id,display_name,avatar_hash,identity_verified,terms_version,EXISTS(SELECT 1 FROM staff_roles s WHERE s.user_id=users.id AND s.role='moderator') AS is_moderator,EXISTS(SELECT 1 FROM staff_roles s WHERE s.user_id=users.id AND s.role='reserve') AS is_reserve_moderator FROM users WHERE id=$1",[actor]);const {terms_version:accepted,...who}=u as Row;const r=await activeRestriction(this.db,actor);const [ts]=await this.db.query<{bound:boolean}>('SELECT bound_steam_id IS NOT NULL AS bound FROM steam_trading_setup WHERE user_id=$1',[actor]);return {...who,terms:{version:TERMS_VERSION,accepted:accepted===TERMS_VERSION},restriction:r?{id:r.id,ends_at:timestamp(r.ends_at),note:r.note}:null,trade_setup:{configured:Boolean(ts),bound_to_verified_steam:Boolean(ts?.bound)}}}
  async inventory(actor:string){return this.db.query(`SELECT ${inventoryColumns}, ${eligible} AS tradable, NOT ${currentInventory} AS sync_required, ${listingFields}, EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id) AS reserved FROM valued_inventory_items i LEFT JOIN listings l ON l.asset_id=i.id AND l.owner_id=i.owner_id AND l.status='active' WHERE i.owner_id=$1 AND i.removed_at IS NULL ORDER BY i.title,i.id`,[actor])}
  // Demo-only public profile: reputational claims are never inferred from reported offers.
  async traderProfile(id:string,viewer?:string){
@@ -615,7 +616,9 @@ export class MarketplaceService {
   */
  private async openAgreementCase(q:SQL,user:string,tradeId:string,reason:AgreementCaseReason){
   const added=await q.query('INSERT INTO agreement_cases(id,trade_id,user_id,reason) VALUES($1,$2,$3,$4) ON CONFLICT(trade_id) DO NOTHING RETURNING id',[uuid(),tradeId,user,reason]);
-  if(added.length)await q.query("INSERT INTO notifications(id,user_id,trade_id,kind,message) VALUES($1,$2,NULL,'AGREEMENT_CASE_OPENED',$3)",[uuid(),user,'A moderator will review a trade you had agreed. Nothing changes in your account until they decide. Tell them what happened.']);
+  if(!added.length)return;
+  const [t]=await q.query<{initiator_id:string;recipient_id:string}>('SELECT initiator_id,recipient_id FROM trades WHERE id=$1',[tradeId]);await callReserve(q,[t!.initiator_id,t!.recipient_id]);
+  await q.query("INSERT INTO notifications(id,user_id,trade_id,kind,message) VALUES($1,$2,NULL,'AGREEMENT_CASE_OPENED',$3)",[uuid(),user,'A moderator will review a trade you had agreed. Nothing changes in your account until they decide. Tell them what happened.']);
  }
  async tradeByCode(actor:string,code:string):Promise<string|null>{
   const rows=await this.db.query<{id:string}>("SELECT id FROM trades WHERE (initiator_id=$1 OR recipient_id=$1) AND status IN ('AGREED','PENDING_ON_STEAM') AND 'ST-'||left(upper(regexp_replace(id,'[^A-Za-z0-9]','','g'))||'00000000',8)=$2",[actor,code]);

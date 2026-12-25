@@ -46,7 +46,7 @@ MVP 0.8: Marc's rule: the Steam Trade URL is mandatory to list or trade (ADR-001
 
 MVP 0.7: observability without new dependencies (`observability.ts`): request ID, redacted JSON logs (no cookies, tokens, bodies, query strings, IPs or user/trade IDs; route templates only), `/metrics` behind a Bearer token, aggregated metrics without identities, readiness checks migrations. Do not add logging of error messages or identifiers without a privacy review. See `docs/runbook.md`.
 
-MVP 0.6: sanctions per ADR-006. The moderator chooses (warning, listing removal, restriction of 1–90 days); no automatic penalties or permanent bans. Restrictions are enforced in the service via `restrictions.ts` and hide the user's listings; appeals are decided by a different moderator, or by the same one if there is no other (ADR-019). Sanctions are private and never feed reputation.
+MVP 0.6: sanctions per ADR-006. The moderator chooses (warning, listing removal, restriction of 1–90 days); no automatic penalties or permanent bans. Restrictions are enforced in the service via `restrictions.ts` and hide the user's listings; appeals are decided by a different moderator, or by the same one if there is no other (ADR-019). A `reserve` in `staff_roles` only reaches cases every moderator is part of: go through `staff.ts` for any new moderation endpoint. Sanctions are private and never feed reputation.
 
 MVP 0.5: reports, trade disputes and moderation per ADR-005. Reports/disputes are claims for review and never change trade state, Steam verification or metrics. Moderator permission comes only from `staff_roles`; no self-review. Every decision is an append-only `moderation_actions` row.
 

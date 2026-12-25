@@ -1,4 +1,4 @@
-# SkinTandem · Checklist del 12 de enero de 2027
+# SkinTandem · Checklist del 29 de diciembre de 2026
 
 **[M]** solo puede hacerlo Marc. **[C]** lo puede hacer Claude con su permiso.
 
@@ -6,7 +6,7 @@
 
 - [x] **[C]** Desplegado `4d9e789` el 24-12 (migraciones 031 y 032), con copia previa.
 - [ ] **[M]** Cerrar la web hasta el lanzamiento: lo hace el mismo comando de despliegue con `--close`.
-- [ ] **[M]** 12 de enero, 18:00: `sh scripts/site.sh open`. No se abre sola.
+- [ ] **[M]** 29 de diciembre, 18:00: `sh scripts/site.sh open`. No se abre sola.
 - [ ] **[M]** Copias fuera del servidor: Hetzner › servidor › Backups › Enable Backups. 20 % del plan (1,45 € al mes con el actual). Copia el disco entero, así que incluye la base, sus volcados y `.env.production`.
 - [ ] **[M]** Recomendable, por si se pierde la cuenta de Hetzner: `scp root@skintandem.com:/opt/skintandem/infra/deploy/.env.production .` desde tu ordenador y guardarlo en un gestor de contraseñas.
 - [ ] **[M]** Marc es el único moderador y Forsa queda de reserva, solo para los casos en los que participa Marc (25-12). Justo después de desplegar S26-K: `sh scripts/staff.sh reserve "Forsa"`. Hasta entonces ve toda la moderación.
@@ -18,7 +18,6 @@
 ## Muy recomendable
 
 - [ ] **[M]** Desplegar S26-K (migración 034), con permiso de Marc (25-12): `sh scripts/deploy.sh <sha> --close` en el servidor ([cómo](../qa/production.md)). Claude no tiene acceso desde el chat.
-- [ ] **[M]** Que un abogado lea las condiciones y la privacidad de S26-K.
 - [ ] **[M]** Contratos de encargado de tratamiento con Hetzner, Cloudflare y el proveedor del correo, y instrucciones por escrito a Forsa (un mensaje basta para dejar constancia).
 - [ ] **[M]** Revisar los acuerdos rotos en Moderación › Agreements: el trader tiene 24 h para explicarse y a los 30 días se cierran solos.
 - [ ] **[M]** Contestar a CSFloat o decidir seguir solo con Skinport, y confirmar que sus condiciones permiten enseñar los precios.

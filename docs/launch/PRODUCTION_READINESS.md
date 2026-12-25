@@ -1,6 +1,6 @@
 # SkinTandem · Preparación para producción
 
-Fase 1 del lanzamiento del **12 de enero de 2027**. Encargo de Marc del 2026-12-24. Informes hermanos: [seguridad](SECURITY_AUDIT.md), [QA](QA_REPORT.md), [rendimiento](PERFORMANCE_REPORT.md), [checklist](LAUNCH_CHECKLIST.md) e [incidencias](INCIDENT_RESPONSE.md).
+Fase 1 del lanzamiento, previsto primero para el 12 de enero y adelantado por Marc al **29 de diciembre de 2026** (25-12). Encargo de Marc del 2026-12-24. Informes hermanos: [seguridad](SECURITY_AUDIT.md), [QA](QA_REPORT.md), [rendimiento](PERFORMANCE_REPORT.md), [checklist](LAUNCH_CHECKLIST.md) e [incidencias](INCIDENT_RESPONSE.md).
 
 ## Estado inicial (auditoría del 2026-12-24)
 
@@ -59,7 +59,7 @@ El producto aguanta el tráfico esperable de un lanzamiento pequeño o mediano, 
 
 Se cumple cuando estén las cuatro cosas:
 
-1. `main` desplegado y funcionando en producción al menos una semana antes del 12 de enero.
+1. `main` desplegado y funcionando en producción antes del 29 de diciembre.
 2. Copias fuera del servidor y `.env.production` a salvo.
 3. Un moderador real, Marc, y un reserva para sus propios casos.
 4. Un intercambio real completo y otro rechazado en Steam con esa versión.

@@ -16,8 +16,9 @@ stop() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
 prod() { docker compose -f infra/deploy/compose.prod.yaml --env-file "$ENV_FILE" $PROFILE "$@"; }
 value() { sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1; }
 running() { docker ps -q --filter label=com.docker.compose.project=skintandem --filter "label=com.docker.compose.service=$1" | head -n 1; }
-# Ports 80 and 443 can take a moment to be free after the old gateway stops: Docker does not try again by itself.
-gateway() { for _ in 1 2 3 4; do prod up -d --no-deps "$@" caddy && return 0; sleep 5; done; return 1; }
+# Ports 80 and 443 can take a moment to be free after the old gateway stops: Docker does not try again by itself, and a
+# container that could not take them starts later without them. So every new try makes a new one.
+gateway() { prod up -d --no-deps "$@" caddy && return 0; for _ in 1 2 3 4 5; do sleep 5; prod up -d --no-deps --force-recreate caddy && return 0; done; return 1; }
 ready() { prod exec -T api node -e "fetch('http://127.0.0.1:4000/api/v1/health/ready').then(r=>r.json()).then(j=>console.log(j.status,j.schema)).catch(()=>process.exit(1))"; }
 outside() { curl -fsS --retry 20 --retry-delay 2 --retry-all-errors --max-time 15 -o /dev/null ${CURL_OPTS:-} "https://$DOMAIN$1" 2>/dev/null; }
 
@@ -61,6 +62,8 @@ main() {
   echo "$SHA" | grep -Eq '^[0-9a-f]{40}$' || stop 'usage: sh scripts/deploy.sh <full commit SHA> [--close]'
   case "$CLOSE" in ''|--close) ;; *) stop "unknown option $CLOSE" ;; esac
   [ -f "$ENV_FILE" ] || stop "$ENV_FILE is not here: run this from /opt/skintandem on the server"
+  # One at a time: the timer of scripts/auto-deploy.sh may be publishing.
+  if command -v flock >/dev/null; then exec 9>../skintandem-deploy.lock; flock -n 9 || stop 'another deploy is running'; fi
 
   say '1/6 Checks'
   DOMAIN=$(value DOMAIN)
@@ -100,6 +103,7 @@ main() {
   [ "$now" = "$want" ] || back
   for page in /api/v1/health/ready /terms /privacy /; do outside "$page" || { echo "https://$DOMAIN$page does not answer" >&2; back; }; done
 
+  echo "$SHA" > ../skintandem-deployed
   say "Done: https://$DOMAIN runs $SHA"
   sh scripts/site.sh status
   [ -z "$(value SITE_PASS)" ] || sh scripts/site.sh link

@@ -19,7 +19,8 @@ sql() { prod exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U skintandem -d ski
 is() { [[ "$2" == "$3" ]] || { echo "FAIL $1: «$2», expected «$3»" >&2; exit 1; }; echo "PASS $1"; }
 schema() { sql 'SELECT max(version) FROM schema_migrations'; }
 front() { curl -ksS -o /dev/null -w "%{http_code} %header{x-site}" "https://skintandem.lvh.me$1"; }
-prod up -d --build --wait --wait-timeout 240 || { ss -ltnp | grep -E ':(80|443) ' || true; sleep 10; prod up -d --wait --wait-timeout 240; }
+prod up -d --build --wait --wait-timeout 240 || { sudo ss -ltnp | grep -E ':(80|443) ' || true; sleep 10; prod up -d --wait --wait-timeout 240 --force-recreate caddy; }
+is 'the live version answers' "$(front /api/v1/health/ready)" '200 '
 is 'the live version runs' "$(schema)" "$LIVE_SCHEMA"
 sql "INSERT INTO users(id,steam_id,display_name,identity_verified) VALUES('u1','76561190000000001','Owner',true),('u2','76561190000000002','Friend',true);
      INSERT INTO staff_roles(user_id,role) VALUES('u1','moderator'),('u2','moderator'); INSERT INTO user_settings(user_id) VALUES('u1')"
@@ -49,6 +50,33 @@ is 'the private link lets you in' "$(curl -ksS -o /dev/null -w '%{http_code}' "h
 is 'a backup was made' "$(prod exec -T backup sh -c 'ls /backups/*.dump | wc -l' | tr -d ' ' | awk '{print ($1>=2)}')" 1
 is 'previous images kept' "$(docker images -q 'skintandem-api:prev-*' | sort -u | wc -l | awk '{print ($1>=1)}')" 1
 [[ $HOW != git ]] || is 'the change made on the server was kept aside' "$(grep -c 'a change made on the server' /tmp/srv/skintandem-local-*.patch)" 1
+
+# S26-P: main publishes itself. A fake GitHub says what main is; everything else is real.
+api=/tmp/github repo_api=/tmp/github/repos/MarcSagues/SkinTandem docs=$(printf 'd%.0s' {1..40})
+mkdir -p "$repo_api/compare" "$repo_api/commits/$SHA" "$repo_api/commits/$docs"
+(cd "$api" && exec python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1) & fake=$!; sleep 1
+export GITHUB_API=http://127.0.0.1:8099
+tip() { echo "{\"sha\":\"$1\"}" > "$repo_api/commits/main"; }
+runs() { echo "{\"check_runs\":[{\"name\":\"validate\",\"status\":\"completed\",\"conclusion\":\"success\",\"app\":{\"slug\":\"github-actions\"}},{\"name\":\"postgres\",\"status\":\"$1\",\"conclusion\":$2,\"app\":{\"slug\":\"github-actions\"}}]}" > "$repo_api/commits/$SHA/check-runs"; }
+compare() { echo "{\"status\":\"$3\",\"files\":[{\"filename\":\"$4\"}]}" > "$repo_api/compare/$1...$2"; }
+auto() { sh scripts/auto-deploy.sh "$@"; }
+runs_now() { cat ../skintandem-deployed; }
+is 'deploy.sh notes what runs' "$(runs_now)" "$SHA"
+echo "$LIVE" > ../skintandem-deployed; tip "$SHA"; compare "$LIVE" "$SHA" ahead apps/web/app/page.tsx
+runs in_progress null; auto run; is 'waits for the checks' "$(runs_now) $(grep -c 'waiting for postgres' ../skintandem-auto/last)" "$LIVE 1"
+runs completed '"failure"'; auto run; is 'red is not published' "$(runs_now) $(grep -c 'red: postgres' ../skintandem-auto/last)" "$LIVE 1"
+runs completed '"success"'; auto pause; auto run; is 'paused' "$(runs_now)" "$LIVE"
+auto resume; compare "$LIVE" "$SHA" behind apps/web/app/page.tsx; auto run; is 'never backwards' "$(runs_now)" "$LIVE"
+compare "$LIVE" "$SHA" ahead apps/web/app/page.tsx; auto run
+is 'green is published' "$(runs_now) $(front /api/v1/health/ready)" "$SHA 200 "
+is 'the countdown stays' "$(front /)" '200 closed'
+auto run | grep -q 'Nothing new' && echo 'PASS nothing to repeat'
+tip "$docs"; compare "$SHA" "$docs" ahead docs/runbook.md; auto run
+is 'documents are not published' "$(runs_now) $(grep -c 'changes nothing' ../skintandem-auto/last)" "$SHA 1"
+sudo env GITHUB_API="$GITHUB_API" sh scripts/auto-deploy.sh install "$SHA"
+systemd-analyze verify /etc/systemd/system/skintandem-auto-deploy.timer /etc/systemd/system/skintandem-auto-deploy.service
+is 'the timer is on' "$(systemctl is-active skintandem-auto-deploy.timer) $(systemctl is-enabled skintandem-auto-deploy.timer)" 'active enabled'
+sudo sh scripts/auto-deploy.sh uninstall; kill "$fake"
 
 sh scripts/staff.sh reserve friend
 is 'the reserve' "$(sh scripts/staff.sh list | tr '\n' ',')" 'moderator · Owner,reserve · Friend,'

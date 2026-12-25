@@ -40,7 +40,7 @@ test('S26-C: public pages are in the map, private ones are not, and every page s
 test('S26-K: the texts, the version people accept and what the API does say the same',async()=>{
  const {LEGAL_VERSION,legalDate}=await import('../app/site'),read=(p:string)=>readFileSync(new URL(p,web),'utf8');
  assert.equal(/TERMS_VERSION\s*=\s*'([^']+)'/.exec(read('../../packages/contracts/src/index.ts'))?.[1],LEGAL_VERSION,'change both together: a new version asks everybody again');
- assert.equal(legalDate('es'),'12 de enero de 2027');assert.equal(legalDate('en'),'12 January 2027');
+ assert.equal(legalDate('es'),'29 de diciembre de 2026');assert.equal(legalDate('en'),'29 December 2026');
  for(const p of ['terms','privacy']){
   const [en,es]=[read(`app/${p}/page.tsx`),read(`app/${p}/es.tsx`)],count=(t:string,tag:string)=>t.split('<'+tag+'>').length;
   for(const tag of ['h2','h3','tr','li'])assert.equal(count(es,tag),count(en,tag),`${p}: as many <${tag}> in both languages`);

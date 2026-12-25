@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Disposable CI runner only. Starts the version that is on skintandem.com, with somebody's data in it, and publishes $SHA over it
 # with scripts/deploy.sh, exactly as on the server. HOW: the working copy is a Git clone, or an unpacked archive.
-# When a version is published, move LIVE to it.
+# Move LIVE to the published version when a new migration arrives: the failure case needs one to break.
 set -euo pipefail
 if [[ ${GITHUB_ACTIONS:-} != true || ${RUNNER_ENVIRONMENT:-} != github-hosted ]]; then echo 'Only in the disposable GitHub-hosted workflow.' >&2; exit 1; fi
 LIVE=2f235a55835909100627976c897ecee58d18bc03 LIVE_SCHEMA=033_steam_sender

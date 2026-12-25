@@ -115,7 +115,7 @@ export type ResolveDisputeDto=z.infer<typeof ResolveDisputeInput>;
  * S26-K (ADR-019): the version of the terms in force. Whoever has not accepted this one, and said they are 18 or older, can read
  * but not trade. Change it together with the texts (apps/web/app/terms) and only when a change matters: everybody is asked again.
  */
-export const TERMS_VERSION='2027-01-12';
+export const TERMS_VERSION='2026-12-29';
 export const TermsInput = z.object({version:z.string().min(1).max(40),adult:z.literal(true),terms:z.literal(true)}).strict();
 // Sanctions (0.6). The moderator chooses; restrictions are always temporary (1–90 days).
 export const SanctionInput = z.object({

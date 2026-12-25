@@ -16,6 +16,8 @@ stop() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
 prod() { docker compose -f infra/deploy/compose.prod.yaml --env-file "$ENV_FILE" $PROFILE "$@"; }
 value() { sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1; }
 running() { docker ps -q --filter label=com.docker.compose.project=skintandem --filter "label=com.docker.compose.service=$1" | head -n 1; }
+# Ports 80 and 443 can take a moment to be free after the old gateway stops: Docker does not try again by itself.
+gateway() { for _ in 1 2 3 4; do prod up -d --no-deps "$@" caddy && return 0; sleep 5; done; return 1; }
 ready() { prod exec -T api node -e "fetch('http://127.0.0.1:4000/api/v1/health/ready').then(r=>r.json()).then(j=>console.log(j.status,j.schema)).catch(()=>process.exit(1))"; }
 outside() { curl -fsS --retry 20 --retry-delay 2 --retry-all-errors --max-time 15 -o /dev/null ${CURL_OPTS:-} "https://$DOMAIN$1" 2>/dev/null; }
 
@@ -48,7 +50,8 @@ back() {
   prod logs --since 5m --tail 30 api web >&2 || true
   for s in $SERVICES; do docker tag "skintandem-$s:prev-$STAMP" "skintandem-$s:latest"; done
   # The gateway too: Compose may have stopped it to replace it.
-  prod up -d --no-deps $SERVICES backup caddy >/dev/null 2>&1 || prod up -d --no-deps $SERVICES backup caddy >&2 || true
+  prod up -d --no-deps $SERVICES backup >&2 || true
+  gateway >&2 || true
   if outside /api/v1/health/ready; then stop "the previous version is running again. Nothing was lost; the backup is $BACKUP"; fi
   stop "the previous version does not answer either. See docs/launch/INCIDENT_RESPONSE.md"
 }
@@ -89,10 +92,10 @@ main() {
   for last in infra/db/migrations/*.sql; do :; done
   want="ready $(basename "$last" .sql)"
   # The API first and alone: it applies the migrations, and the gateway is not touched until it answers.
-  prod up -d --no-deps --wait --wait-timeout 240 api || back
-  prod up -d --wait --wait-timeout 240 || back
+  prod up -d --wait --wait-timeout 240 api || back
+  prod up -d --wait --wait-timeout 240 $SERVICES backup || back
   # Caddy reads its file when it starts, and the file is a new one.
-  prod up -d --no-deps --force-recreate caddy || back
+  gateway --force-recreate || back
   now=$(ready || true); echo "Running now: $now"
   [ "$now" = "$want" ] || back
   for page in /api/v1/health/ready /terms /privacy /; do outside "$page" || { echo "https://$DOMAIN$page does not answer" >&2; back; }; done

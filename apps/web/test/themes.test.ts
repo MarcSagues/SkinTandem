@@ -14,7 +14,7 @@ test('every theme and accent meets WCAG AA for text',()=>{
  assert.deepEqual(failures,[]);
 });
 test('the default stays SkinTandem amber on dark, and stored choices are validated',()=>{
- assert.equal(themeTokens('dark','amber').accent,'#ffb84c');
+ assert.equal(themeTokens('dark','amber').accent,'#ff9d0a');
  assert.deepEqual(parseAppearance(null),{mode:'dark',accent:'amber'});
  assert.deepEqual(parseAppearance('{"mode":"light","accent":"violet"}'),{mode:'light',accent:'violet'});
  assert.deepEqual(parseAppearance('{"mode":"neon","accent":"pink"}'),{mode:'dark',accent:'amber'});

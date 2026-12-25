@@ -19,7 +19,7 @@ const base:Record<Mode,Tokens>={
 };
 /** Amber is SkinTandem's identity and stays the default; the others keep the same structure. */
 const accents:Record<Mode,Record<Accent,{accent:string;'accent-strong':string;'accent-text':string}>>={
- dark:{amber:{accent:'#ffb84c','accent-strong':'#eda63d','accent-text':'#211709'},blue:{accent:'#7ab8ff','accent-strong':'#5ea6f5','accent-text':'#08131f'},
+ dark:{amber:{accent:'#ff9d0a','accent-strong':'#ea8c00','accent-text':'#211709'},blue:{accent:'#7ab8ff','accent-strong':'#5ea6f5','accent-text':'#08131f'},
   green:{accent:'#6fd39a','accent-strong':'#55c285','accent-text':'#07180e'},violet:{accent:'#c3a6ff','accent-strong':'#ad8cf5','accent-text':'#160b2b'}},
  light:{amber:{accent:'#8f5300','accent-strong':'#7a4600','accent-text':'#ffffff'},blue:{accent:'#1f5fbf','accent-strong':'#194f9f','accent-text':'#ffffff'},
   green:{accent:'#1b6e40','accent-strong':'#155a34','accent-text':'#ffffff'},violet:{accent:'#6a3dc4','accent-strong':'#5832a6','accent-text':'#ffffff'}},

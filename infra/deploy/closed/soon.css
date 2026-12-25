@@ -1,7 +1,7 @@
 @font-face{font-family:Plex;src:url(/assets/fonts/plex-regular.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Barlow Condensed";src:url(/assets/fonts/barlow-regular.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Barlow Condensed";src:url(/assets/fonts/barlow-bold.woff2) format("woff2");font-weight:700;font-display:swap}
-:root{color-scheme:dark;--bg:#151514;--line:#343430;--text:#f3f1e9;--muted:#b9b9b0;--accent:#ffb84c;--display:"Barlow Condensed","Arial Narrow",sans-serif}
+:root{color-scheme:dark;--bg:#151514;--line:#343430;--text:#f3f1e9;--muted:#b9b9b0;--accent:#ff9d0a;--display:"Barlow Condensed","Arial Narrow",sans-serif}
 *{box-sizing:border-box}
 html[lang=en] [lang=es],html[lang=es] [lang=en]{display:none}
 [hidden]{display:none!important}
@@ -9,9 +9,7 @@ body{margin:0;min-height:100vh;min-height:100dvh;display:grid;grid-template-rows
 header,footer{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 24px}
 .brand{display:inline-flex;align-items:center;gap:9px;font:400 30px/1 var(--display);letter-spacing:-.02em}
 .brand b{letter-spacing:-.035em}
-.mark{position:relative;width:35px;height:30px}
-.mark i{position:absolute;left:2px;top:3px;width:25px;height:10px;background:var(--accent);clip-path:polygon(0 0,100% 0,82% 100%,0 100%)}
-.mark i+i{left:8px;top:17px;transform:rotate(180deg)}
+.mark{width:33px;height:30px;fill:var(--accent)}
 button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--muted);font:inherit;font-size:14px;cursor:pointer}
 button:hover{color:var(--text)}
 a{color:var(--muted);text-underline-offset:3px;padding:12px 0}

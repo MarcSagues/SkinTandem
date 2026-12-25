@@ -9,8 +9,8 @@
   --text: #f3f1e9;
   --muted: #b9b9b0;
   --soft: #92938a;
-  --accent: #ffb84c;
-  --accent-strong: #eda63d;
+  --accent: #ff9d0a;
+  --accent-strong: #ea8c00;
   --accent-text: #1c1509;
   --green: #93cc9c;
   --red: #f09080;
@@ -50,7 +50,7 @@ button { border:0; background:none; padding:0; }
 .btn { min-height:40px; padding:9px 14px; border:1px solid var(--border-light); background:var(--surface-2); border-radius:6px; font-size:14px; font-weight:600; display:inline-flex; align-items:center; justify-content:center; gap:8px; white-space:nowrap; transition:background .15s,border-color .15s; }
 .btn:hover { background:var(--surface-3); border-color:var(--c-686961,#686961); }
 .btn.primary { background:var(--accent); color:var(--accent-text); border-color:var(--accent); }
-.btn.primary:hover { background:var(--c-ffcf83,#ffcf83); border-color:var(--c-ffcf83,#ffcf83); }
+.btn.primary:hover { background:var(--c-ffcf83,#ffb74d); border-color:var(--c-ffcf83,#ffb74d); }
 .btn.outline { background:transparent; }
 .btn.danger { color:var(--red); border-color:var(--c-684640,#684640); background:transparent; }
 .btn.sm { min-height:34px; padding:6px 11px; font-size:13px; }
@@ -262,7 +262,7 @@ input[type=checkbox], input[type=radio] { accent-color:var(--accent); width:15px
 @font-face{font-family:"Barlow Condensed";src:url("/assets/fonts/barlow-bold.woff2") format("woff2");font-weight:700;font-display:swap}
 :root{
  --font:"Plex",Arial,sans-serif; --display:"Barlow Condensed","Arial Narrow",sans-serif;
- --radius:2px; --accent:#ffb84c; --accent-text:#211709;
+ --radius:2px; --accent:#ff9d0a; --accent-text:#211709;
  --image-field:#292926; --rule:#383832;
 }
 html{scroll-behavior:auto}
@@ -273,9 +273,8 @@ h2{font-size:19px}
 small,.small{font-size:13px}
 .topbar{height:65px;background:var(--c-1c1c1a,#1c1c1a);gap:32px;padding-inline:max(28px,calc((100vw - 1520px)/2));border-bottom:1px solid var(--rule)}
 .brand{gap:9px;font-size:30px;font-family:var(--display);font-weight:700;letter-spacing:-.035em;line-height:1}
-.brandmark{position:relative;background:transparent;width:35px;height:30px;border-radius:0;display:block;flex:none}
-.brandmark i{position:absolute;height:10px;width:25px;left:2px;top:3px;background:var(--accent);clip-path:polygon(0 0,100% 0,82% 100%,0 100%)}
-.brandmark i:nth-child(2){left:8px;top:17px;transform:rotate(180deg)}
+.brandmark{background:transparent;width:33px;height:30px;border-radius:0;display:block;flex:none}
+.brandmark svg{display:block;width:100%;height:100%}
 .brand .wordmark{font-style:normal;color:var(--text);white-space:nowrap;line-height:1}
 .brand span.wordmark em{color:inherit;font-style:normal}
 .navlinks{gap:18px}
@@ -298,7 +297,7 @@ small,.small{font-size:13px}
 .btn,.btn.sm,.iconbtn,.input,.select,textarea,.search,.segment,.segment button,.resultbar .viewgroup,.filtertag,.status,.offer{border-radius:2px}
 .btn{background:var(--surface-2);border:1px solid var(--border-light);font-weight:700;min-height:42px}
 .btn.primary{background:var(--accent);color:var(--accent-text);border-color:transparent}
-.btn.primary:hover{background:var(--c-ffcb78,#ffcb78);color:var(--c-1c1509,#1c1509);border-color:transparent}
+.btn.primary:hover{background:var(--c-ffcb78,#ffb13b);color:var(--c-1c1509,#1c1509);border-color:transparent}
 .btn.outline{border-color:var(--border-light);background:transparent}
 .btn.sm{font-size:14px}
 .iconbtn{color:var(--muted)}
@@ -424,7 +423,7 @@ small,.small{font-size:13px}
  .item.listitem{grid-template-columns:110px minmax(0,1fr) 120px}.item.listitem .itembody{grid-template-columns:1fr}.item.listitem .pricebar{grid-column:1;grid-row:auto;flex-direction:row}.item.listitem .itemfoot{display:block}
 }
 @media(max-width:700px){
- .topbar{height:60px;padding:0 14px}.brand{font-size:27px;gap:7px}.brandmark{width:32px;transform:scale(.88);transform-origin:left center}.topright{gap:4px}
+ .topbar{height:60px;padding:0 14px}.brand{font-size:27px;gap:7px}.brandmark{width:29px;height:26px}.topright{gap:4px}
  .main{padding:20px 12px}.pagehead h1{font-size:34px}.pagehead{margin-bottom:14px}.pagehead p{font-size:14px}
  .pagehead .btn{font-size:14px;padding:7px 10px}.pagehead .actions{gap:5px}
  .market-shell{display:block}.category{min-width:100px;min-height:55px;gap:5px;font-size:13px}.category img{width:40px;height:38px}

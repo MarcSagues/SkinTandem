@@ -1,5 +1,6 @@
 'use client';
 // S06-E: what a visitor sees before signing in. Says what SkinTandem is in one screen; the demo keeps its account list.
+import Brandmark from './Brandmark';
 import LanguagePicker from './LanguagePicker';
 import CurrencyPicker from './CurrencyPicker';
 import {locale,tr} from '../i18n';
@@ -22,7 +23,7 @@ export type SignInProps={onSteam:()=>void;capabilities:LoginCapabilities|null|un
 // The next page is a full load: the link carries where the visit came from, and nothing is saved on the device.
 const from=arrival==='direct'?'':'?utm_source='+encodeURIComponent(arrival);
 export default function SignIn({capabilities,error,busy,demoAccounts,steamHref,onDemo,onRetry,onSteam,listingsUrl}:SignInProps&{listingsUrl:string}){
- return <><header className="topbar"><span className="brand"><span className="brandmark"><i/><i/></span><span className="wordmark">SKIN<em>TANDEM</em></span></span><div className="topright"><CurrencyPicker short/><LanguagePicker/></div></header>
+ return <><header className="topbar"><span className="brand"><Brandmark/><span className="wordmark">SKIN<em>TANDEM</em></span></span><div className="topright"><CurrencyPicker short/><LanguagePicker/></div></header>
   <main className="main landing" data-clarity-unmask="true">
    <section className="landing-copy"><h1>{tr('Trade CS2 skins, skin for skin')}</h1>
     <p>{tr('Agree a swap directly with another player and complete it on Steam. No deposits, no balance, no fees.')}</p>

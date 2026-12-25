@@ -23,7 +23,9 @@ export const Wants=z.discriminatedUnion('kind',[
  z.object({kind:z.literal('range'),minMinor:z.number().int().nonnegative(),maxMinor:z.number().int().positive()}).strict()
 ]);
 // S09-A: asking margin over the estimate and an optional maximum discount (advisory: offers are never blocked).
-export const ListingInput = z.object({assetId:Id,marginPct:z.number().min(-90).max(500).default(8),maxDiscountPct:z.number().min(0).max(95).nullable().default(null),wants:Wants}).strict().superRefine((v,ctx)=>{if(v.wants.kind==='range'&&v.wants.maxMinor<v.wants.minMinor)ctx.addIssue({code:'custom',path:['wants','maxMinor'],message:'Maximum must be at least minimum'})});
+export const ListingInput = z.object({assetId:Id,marginPct:z.number().min(-90).max(500).default(8),maxDiscountPct:z.number().min(0).max(95).nullable().default(null),
+ /** S26-Y: the owner's own price in EUR cents, instead of the margin. */
+ askMinor:z.number().int().min(1).max(100_000_000).nullable().default(null),wants:Wants}).strict().superRefine((v,ctx)=>{if(v.wants.kind==='range'&&v.wants.maxMinor<v.wants.minMinor)ctx.addIssue({code:'custom',path:['wants','maxMinor'],message:'Maximum must be at least minimum'})});
 const wearLimits={FN:[0,.07],MW:[.07,.15],FT:[.15,.38],WW:[.38,.45],BS:[.45,1]} as const;
 /** S24-C: a request may offer nothing ("I'm looking for this, send me offers"). */
 export const OptionalAssetIds = z.array(Id).max(20).refine(ids => new Set(ids).size === ids.length, 'Duplicate asset ID').default([]);

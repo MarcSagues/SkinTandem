@@ -7,13 +7,15 @@ import {accessoryMarketName} from './accessories';
 
 export const DEFAULT_MARGIN_PCT=8;
 type Priced={price_minor:number;price_known?:boolean};
-type Listed=Priced&{listing_id?:string|null;ask_margin_pct?:number|null;max_discount_pct?:number|null};
+type Listed=Priced&{listing_id?:string|null;ask_margin_pct?:number|null;ask_minor?:number|null;max_discount_pct?:number|null};
 type WithAccessories=Priced&{stickers?:string[]|null;attachments?:{charms:{name:string}[]}|null;accessory_prices?:Record<string,number>|null};
 const priced=(x:Priced)=>x.price_known!==false&&x.price_minor>0;
 
-/** Estimate × (1 + margin %), only for a listed item with an estimate. */
+/** The owner's own price (S26-Y), or estimate × (1 + margin %) when there is an estimate. Only for a listed item. */
 export function askingPrice(x:Listed):number|null{
- if(!x.listing_id||!priced(x))return null;
+ if(!x.listing_id)return null;
+ if(x.ask_minor)return x.ask_minor;
+ if(!priced(x))return null;
  return Math.max(1,Math.round(x.price_minor*(1+(x.ask_margin_pct??DEFAULT_MARGIN_PCT)/100)));
 }
 /** Asking price × (1 − maximum discount %), or null when the listing sets no minimum. */

@@ -27,3 +27,10 @@ test('never blocks: below the minimum or with unpriced items it only warns, and 
  assert.equal(offerCheck([listed(100000)],[gun]),null,'no minimum set: no check');
  assert.equal(accessoryValue({price_minor:1,stickers:['X'],accessory_prices:null}),0);
 });
+
+test('S26-Y: the owner\'s own price wins over the margin and does not need an estimate',()=>{
+ const own=(x:object)=>({...listed(10000,8,10),ask_minor:90000,...x});
+ assert.equal(askingPrice(own({})),90000);assert.equal(minimumOffer(own({})),81000);
+ assert.equal(askingPrice(own({price_minor:0,price_known:false})),90000);
+ assert.equal(askingPrice(own({listing_id:null})),null);
+});

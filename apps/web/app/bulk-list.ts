@@ -2,7 +2,7 @@
 import {tr} from './i18n';
 import {askingPrice,minimumOffer} from './listing-terms';
 
-type BulkItem={id:string;title:string;price_minor:number;price_known?:boolean;tradable:boolean;listed:boolean;reserved?:boolean;sync_required?:boolean};
+type BulkItem={ask_minor?:number|null;id:string;title:string;price_minor:number;price_known?:boolean;tradable:boolean;listed:boolean;reserved?:boolean;sync_required?:boolean};
 /** Skins that can be listed now: tradable, not already listed, not reserved in an agreement, inventory fresh. */
 export const bulkEligible=<T extends BulkItem>(items:readonly T[])=>items.filter(x=>x.tradable&&!x.listed&&!x.reserved&&!x.sync_required);
 export type BulkRow={id:string;title:string;estimate:number|null;asking:number|null;minimum:number|null};

@@ -43,3 +43,20 @@ test('listing terms are bounded', () => {
   for (const bad of [{ marginPct: -91 }, { marginPct: 501 }, { maxDiscountPct: -1 }, { maxDiscountPct: 96 }])
     assert.throws(() => ListingInput.parse({ assetId: 'a1', wants: { kind: 'open' }, ...bad }), JSON.stringify(bad));
 });
+
+test('S26-Y: an own price replaces the margin, is public, survives a bulk edit and ends with the listing', () => fixture(async (db, market, [a, b]) => {
+  const own = async () => (await market.inventory(ACTOR) as Record<string, unknown>[]).map(r => [r.id, r.ask_minor ?? null]).sort();
+  await market.createListing(ACTOR, { assetId: a!, askMinor: 90000, wants: { kind: 'open' } });
+  await market.createListing(ACTOR, { assetId: b!, wants: { kind: 'open' } });
+  assert.deepEqual(await own(), [[a, 90000], [b, null]].sort());
+  const id = (await market.market(OTHER) as Record<string, unknown>[]).find(x => x.ask_minor === 90000)?.listing_id;
+  assert.equal((await market.publicListing(String(id)) as Record<string, unknown>).ask_minor, 90000, 'visitors see it too');
+  await market.createListings(ACTOR, { assetIds: [a!, b!], marginPct: 20, wants: { kind: 'open' } });
+  assert.deepEqual(await own(), [[a, 90000], [b, null]].sort(), 'the margin of a bulk edit does not erase it');
+  await market.closeListings(ACTOR, [a!]);
+  await market.createListings(ACTOR, { assetIds: [a!], wants: { kind: 'open' } });
+  assert.deepEqual(await own(), [[a, null], [b, null]].sort(), 'a new listing starts without it');
+  await assert.rejects(db.query('UPDATE listings SET ask_minor=0 WHERE asset_id=$1', [a]));
+  const input = (askMinor: unknown) => ListingInput.safeParse({ assetId: 'x', askMinor, wants: { kind: 'open' } }).success;
+  assert.deepEqual([null, 1, 100_000_000, 0, -5, 1.5, 100_000_001, '900'].map(input), [true, true, true, false, false, false, false, false]);
+}));

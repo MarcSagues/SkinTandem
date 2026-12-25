@@ -76,7 +76,7 @@ with sync_playwright() as p:
     expect(page.locator(".tradecol").nth(1).get_by_text("Sport Gloves | Vice",exact=True)).to_be_visible()
     shot(page,"02-prefilled-draft.png")
     page.get_by_role("button",name="Discard",exact=False).first.click()
-    page.get_by_role("button",name="New request",exact=True).click()
+    page.get_by_role("button",name="New request",exact=True).first.click()
     page.get_by_role("button",name="Any glove",exact=True).click()
     page.locator(".lf-item-option").filter(has_text="Karambit | Tiger Tooth").locator("input").check()
     page.get_by_role("button",name="Save request",exact=True).click()

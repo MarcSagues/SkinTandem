@@ -265,6 +265,8 @@ with sync_playwright() as p:
     page.get_by_role("tab",name="On Steam").click()
     page.locator(".trade-list-row").filter(has_text="Alice").click()
     expect(page.get_by_role("heading",name="Send it yourself or wait for Alice")).to_be_visible()
+    # The limit of 300 reads a minute per account is for people; this script uses it up, so it rests before the phone part.
+    if engine=="webkit": page.wait_for_timeout(60000)
     # Verify mobile first viewport + no horizontal overflow.
     mobile=browser.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=2)
     mobile.add_init_script(SEEN)

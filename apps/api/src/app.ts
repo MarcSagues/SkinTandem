@@ -19,6 +19,7 @@ import { identityHasher, vapidKey } from './derived-keys.ts';
 import { LAUNCH_METRICS, LaunchMetrics, LaunchMetricsController } from './launch-metrics.ts';
 import { Monitor, startMonitor } from './monitor.ts';
 import { AUTO_LIST, AutoList, AutoListController } from './auto-list.ts';
+import { ApplePush } from './apple-push.ts';
 import { startPush, WEB_PUSH, WebPush, WebPushController } from './web-push.ts';
 import { BlockController, BlockService, BLOCK_SERVICE } from './blocks.ts';
 import { TraderDirectory, TraderDirectoryController, DIRECTORY_SERVICE } from './trader-directory.ts';
@@ -77,7 +78,7 @@ export async function makeApp(config:Config):Promise<{app:INestApplication;metri
  const db=await connectDb({...config,onPoolError:code=>{metrics.inc('skintandem_db_idle_client_errors_total');log?.({level:'warn',msg:'db_idle_client_error',code});config.onPoolError?.(code)}});try{await migrate(db,config);const cipher=TradeTokenCipher.fromConfig(config.demo,config.tradeLinkKey);
  if(config.demo&&config.seed!==false&&!(await db.query('SELECT 1 FROM steam_trading_setup LIMIT 1')).length)await seedDemoTradingSetup(db,cipher);
  const inspection=!config.demo&&config.inspection?new InspectionEnrichment(db,new Cs2SpaceInspectionClient(config.inspection.apiKey,config.inspectionFetch)):undefined;
- const identityHash=identityHasher(config.tradeLinkKey),push=new WebPush(db,vapidKey(config.tradeLinkKey),config.steam?.webOrigin??'http://localhost:3000');
+ const identityHash=identityHasher(config.tradeLinkKey),push=new WebPush(db,vapidKey(config.tradeLinkKey),config.steam?.webOrigin??'http://localhost:3000',undefined,undefined,config.apple?new ApplePush(config.apple):undefined,log);
  const service=new MarketplaceService(db,!config.demo&&config.profileFetch?new SteamProfileSync(db,new SteamProfileClient(config.profileFetch)):undefined,config.demo?0:15_000);const sessions=new SessionService(db,config.demo?'DEMO':'STEAM');
  const launch=new LaunchMetrics(db),monitor=new Monitor(db,metrics,{webhook:config.alertWebhook,log,site:config.steam?.webOrigin??''}),moderation=new ModerationService(db,identityHash);
  const steamClient=new SteamInventoryClient(config.inventoryFetch),readSteam=steamClient.fetchInventory.bind(steamClient);

@@ -7,6 +7,7 @@ import ExtensionPage from './components/ExtensionPage';
 import {useExtensionSync,useExtensionLink,disconnectExtension,type SteamSightingItem} from './extension';
 import UserMenu from './components/UserMenu';
 import SiteFooter from './components/SiteFooter';
+import {inApp} from './push';
 import HeatmapsPrompt from './components/HeatmapsPrompt';
 import SignIn,{type LoginCapabilities} from './components/SignIn';
 import GuestMarket from './components/GuestMarket';

@@ -53,7 +53,7 @@ export default function Spanish(){return <>
  <p>Te confirmaremos que lo hemos recibido y te diremos qué decidimos y cómo recurrirlo. Para denunciar abuso sexual de menores no hace falta que te identifiques. No adjuntes imágenes ilegales, contraseñas ni Trade URLs.</p>
  <p>Las autoridades pueden escribir al mismo correo, en español o en inglés.</p>
  <h2>La extensión del navegador</h2>
- <p>SkinTandem Helper es opcional: todo funciona sin ella. Añade los objetos acordados cuando pulsas el botón y nunca envía, acepta ni confirma ofertas. No consulta Steam en segundo plano.</p>
+ <p>SkinTandem Helper es opcional: todo funciona sin ella. Añade los objetos acordados cuando pulsas el botón y nunca envía, acepta ni confirma ofertas. No consulta Steam en segundo plano, salvo que lo actives tú.</p>
  <p><strong>Valve no ha autorizado esta extensión.</strong> El Acuerdo de Suscriptor a Steam prohíbe usar programas que automaticen acciones en Steam, y Valve podría restringir tu cuenta si considera que la extensión lo incumple. Si no quieres correr ese riesgo, haz el intercambio a mano.</p>
  <h2>Disponibilidad y responsabilidad</h2>
  <p>El servicio es una beta. Puede pararse, cambiar o dejar de ser compatible con Steam. En la medida en que la ley lo permite, no respondemos de lo que hagan otros usuarios ni del resultado de sus intercambios. Sí respondemos de nuestras propias obligaciones, y nada de esto limita los derechos que la ley te da.</p>

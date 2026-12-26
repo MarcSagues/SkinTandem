@@ -73,7 +73,7 @@ export default async function Page(props:LegalProps){
  <ul><li><strong>Adds the agreed items</strong> to the Steam trade window when you press the button.</li>
   <li><strong>Looks at the state of your offers</strong> when you press “Check on Steam” or open your Steam trade offers page. The page is examined in your browser, with your Steam session, to find the offers in your agreements.</li>
   <li><strong>Sends SkinTandem</strong> the trade code, offer number, state and time of those offers. The rest are neither stored nor sent.</li></ul>
- <p>It does not read your password or cookies, and it does not check Steam in the background. With Chrome open, it does ask SkinTandem whether a trade is done, so that it can tell you. It keeps in your browser its own key and the numbers of the offers sent with it. They are deleted when you uninstall it.</p>
+ <p>It does not read your password or cookies, and it does not check Steam in the background unless you turn that on. If you turn on “Watch my offer on Steam”, it reads your trade offers page every few minutes while you have an agreed trade pending, with your consent; you can turn it off at any time on the extension page. With Chrome open, it does ask SkinTandem whether a trade is done, so that it can tell you. It keeps in your browser its own key and the numbers of the offers sent with it. They are deleted when you uninstall it.</p>
  <h2>Decisions and minors</h2>
  <p>The system may flag a case, but a person always decides on penalties.</p>
  <p>SkinTandem is only for people aged 18 or over. If we know that an account belongs to a minor, we close it and delete its data.</p>

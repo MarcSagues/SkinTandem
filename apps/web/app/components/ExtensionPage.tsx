@@ -1,7 +1,7 @@
 'use client';
 // S15-B (ADR-014 phases 1–2): what the optional SkinTandem Helper does, what it never does, and how to install it.
 import {tr} from '../i18n';
-import {useExtension,installedText,useLinkState,setBackgroundCheck,EXTENSION_STORE_URL,type ExtensionLink} from '../extension';
+import {useExtension,installedText,useLinkState,setBackgroundCheck,setSteamAuto,EXTENSION_STORE_URL,type ExtensionLink} from '../extension';
 import './extension-page.css';
 
 const ART=[
@@ -36,6 +36,7 @@ export default function ExtensionPage(){
     </ol></>}
   </section>
   {ext&&link&&<BackgroundCheck link={link}/>}
+  {ext&&link?.on&&link.account&&link.canAuto&&<SteamWatch link={link}/>}
   <div className="ext-cols">
    <section aria-labelledby="ext-never"><h2 id="ext-never">{tr('What it never does')}</h2><ul className="ext-list">
     <li>{tr('Send, accept or confirm an offer.')}<small>{tr('Steam\'s buttons and the confirmation in the Steam app stay yours.')}</small></li>
@@ -44,7 +45,7 @@ export default function ExtensionPage(){
    </ul></section>
    <section aria-labelledby="ext-limits"><h2 id="ext-limits">{tr('Good to know')}</h2><ul className="ext-list">
     <li>{tr('You do not have to check anything on Steam.')}<small>{tr('In a hurry, or is an inventory private? Press “Check on Steam” in the trade and the extension looks once at your own offers.')}</small></li>
-    <li>{tr('The extension reads your Steam trade offers page only when you ask, or when you open that page yourself.')}<small>{tr('It tells SkinTandem the state of the offers in your agreed trades. The rest are neither kept nor sent.')}</small></li>
+    <li>{tr('The extension reads your Steam trade offers page only when you ask, when you open it yourself, or if you turn on “Watch my offer on Steam”.')}<small>{tr('It tells SkinTandem the state of the offers in your agreed trades. The rest are neither kept nor sent.')}</small></li>
     <li>{tr('If an item is missing or Steam\'s page has changed, it selects nothing and tells you.')}<small>{tr('You add the items by hand, as without the extension.')}</small></li>
     <li>{tr('The other trader does not need it.')}<small>{tr('What your browser sees is checked against both public inventories. It never changes reputation.')}</small></li>
    </ul></section>
@@ -57,4 +58,12 @@ function BackgroundCheck({link}:{link:ExtensionLink}){
  return <section className="panel ext-install ext-background" aria-labelledby="ext-background"><div><h2 id="ext-background">{tr('Notices and “Check on Steam”')}</h2>
   <p role="status">{!link.on?tr('Off. The extension only adds the agreed items.'):tr('On. Every 15 minutes it asks SkinTandem, not Steam, whether a trade is done, to tell you.')}</p></div>
   <button type="button" className="btn outline" onClick={()=>setBackgroundCheck(!link.on)}>{link.on?tr('Turn off'):tr('Turn on')}</button></section>;
+}
+/** S26-AR (ADR-022): reading Steam without a press is a choice of each person, explained before the switch and off until then. */
+function SteamWatch({link}:{link:ExtensionLink}){
+ return <section className="panel ext-install ext-background" aria-labelledby="ext-watch"><div><h2 id="ext-watch">{tr('Watch my offer on Steam')}</h2>
+  <p>{tr('Tells you if they accept, decline or cancel your offer, without you pressing anything. While you have an agreed trade pending and Chrome open, the extension reads your Steam trade offers page every few minutes. Only the state of the offers in your agreements leaves your browser.')}</p>
+  <p>{tr('Steam does not authorise programs that act by themselves and could restrict your account. If you prefer not to risk it, leave it off: trades that go well are marked as done anyway.')}</p>
+  <p role="status">{link.steamAuto?tr('On. You can turn it off at any time.'):tr('Off')}</p></div>
+  <button type="button" className={'btn'+(link.steamAuto?' outline':' primary')} onClick={()=>setSteamAuto(!link.steamAuto)}>{link.steamAuto?tr('Turn off'):tr('Turn on')}</button></section>;
 }

@@ -58,7 +58,7 @@ export default async function Page(props:LegalProps){
  <p>We will confirm that we received it and tell you what we decided and how to challenge it. You do not need to identify yourself to report child sexual abuse. Do not attach illegal images, passwords or Trade URLs.</p>
  <p>Authorities can write to the same address, in Spanish or English.</p>
  <h2>The browser extension</h2>
- <p>SkinTandem Helper is optional: everything works without it. It adds the agreed items when you press the button, and it never sends, accepts or confirms offers. It does not check Steam in the background.</p>
+ <p>SkinTandem Helper is optional: everything works without it. It adds the agreed items when you press the button, and it never sends, accepts or confirms offers. It does not check Steam in the background unless you turn that on.</p>
  <p><strong>Valve has not authorised this extension.</strong> The Steam Subscriber Agreement forbids using programs that automate actions on Steam, and Valve could restrict your account if it considers that the extension breaks it. If you do not want to take that risk, make the trade by hand.</p>
  <h2>Availability and liability</h2>
  <p>The service is a beta. It may stop, change or lose compatibility with Steam. To the extent the law allows, we are not liable for what other users do or for the result of their trades. We are liable for our own obligations, and nothing here limits the rights that the law gives you.</p>

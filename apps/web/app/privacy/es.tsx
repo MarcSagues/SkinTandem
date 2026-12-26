@@ -68,7 +68,7 @@ export default function Spanish(){return <>
  <ul><li><strong>Añade los objetos acordados</strong> a la ventana de intercambio de Steam cuando pulsas el botón.</li>
   <li><strong>Mira el estado de tus ofertas</strong> cuando pulsas «Comprobar en Steam» o abres tu página de ofertas de Steam. La página se examina en tu navegador, con tu sesión de Steam, para encontrar las ofertas de tus acuerdos.</li>
   <li><strong>Envía a SkinTandem</strong> el código del intercambio, el número de oferta, el estado y la hora de esas ofertas. Las demás ni se guardan ni se envían.</li></ul>
- <p>No lee tu contraseña ni tus cookies, y no consulta Steam en segundo plano. Con Chrome abierto, sí pregunta a SkinTandem si un intercambio ha terminado, para avisarte. Guarda en tu navegador una clave propia y los números de las ofertas enviadas con ella. Al desinstalarla se borran.</p>
+ <p>No lee tu contraseña ni tus cookies, y no consulta Steam en segundo plano si no lo activas. Si activas «Vigilar mi oferta en Steam», lee tu página de ofertas cada pocos minutos mientras tengas un intercambio acordado pendiente, con tu consentimiento; puedes apagarlo cuando quieras en la página de la extensión. Con Chrome abierto, sí pregunta a SkinTandem si un intercambio ha terminado, para avisarte. Guarda en tu navegador una clave propia y los números de las ofertas enviadas con ella. Al desinstalarla se borran.</p>
  <h2>Decisiones y menores</h2>
  <p>El sistema puede marcar un caso, pero las sanciones las decide siempre una persona.</p>
  <p>SkinTandem es solo para mayores de 18 años. Si sabemos que una cuenta es de un menor, la cerramos y borramos sus datos.</p>

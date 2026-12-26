@@ -67,7 +67,7 @@
 @media(max-width:1200px){.lf-hero{flex-direction:column;align-items:stretch;gap:16px}.lf-hero .lf-swap{flex:none}}
 @media(max-width:1000px){
  .lf-own{grid-template-columns:minmax(0,1fr);gap:14px}
- .lf-list{position:static;display:flex;overflow-x:auto;max-height:none;scrollbar-width:thin;padding-bottom:6px}.lf-row{flex:0 0 min(250px,72vw)}
+ .lf-list{position:static;max-height:none;overflow:visible;padding:0;gap:6px}
  .lf-composer-sides{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:700px){
@@ -95,3 +95,17 @@
 /* S26-AI: the difference is chosen beside the results it changes. */
 .lf-page .lf-results-head{align-items:center}.lf-accept{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}.lf-accept>span{color:var(--muted);font-size:13.5px;margin-right:6px}.lf-accept .lf-chip{font-variant-numeric:tabular-nums}
 @media(max-width:700px){.lf-results-head{flex-wrap:wrap}.lf-accept{margin-left:0;flex-basis:100%}.lf-accept>span{flex-basis:100%}}
+
+/* S26-AP (Marc): on a phone each request is one row that says it all, "you give ⇄ you want". The open one shows its buttons,
+   and there is no second card repeating it: what comes below is what it finds. */
+.lf-entry{min-width:0}.lf-entry .lf-row{width:100%}.lf-entry-more{display:none}.lf-row-pics{display:flex;align-items:center;gap:6px;flex:none}.lf-row-pics .swap-mark{width:14px;height:14px;flex:none}.lf-row small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lf-row-pics .swap-pic{--w:46px}.lf-all{justify-self:start;padding:8px 4px}
+.lf-accept .select{display:none}
+@media(max-width:1000px){
+ .lf-hero{display:none}
+ .lf-entry{border-radius:9px;background:var(--surface);border:1px solid transparent}.lf-entry.active{border-color:var(--accent)}.lf-entry .lf-row,.lf-entry .lf-row:hover{background:none;border:0}
+ .lf-entry-more{display:grid;gap:9px;padding:0 10px 10px}.lf-entry-more small{color:var(--muted);font-size:13px}.lf-entry-more .btn{flex:1;min-height:40px}
+}
+@media(max-width:700px){
+ .lf-page .lf-results-head{flex-wrap:nowrap;margin-top:20px}.lf-page .lf-accept{flex:none;margin-left:auto}.lf-accept>span,.lf-accept .lf-chip{display:none}.lf-accept .select{display:block;width:auto;min-height:40px}
+}

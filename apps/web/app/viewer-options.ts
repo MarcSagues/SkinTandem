@@ -2,16 +2,24 @@
 // Names, ranges and defaults are theirs. They were checked against the live viewer on 2026-12-26.
 export const VIEWER_PROTOCOL=2;
 export type ViewName='gun'|'hands'|'agent';
-/** S26-AN (Marc): the photo first; after that, whatever this person had open last. */
-export type Mode='photo'|ViewName;
-export const readMode=(text:string|null):Mode=>text==='gun'||text==='hands'||text==='agent'?text:'photo';
+/** S26-AP (Marc): the weapon first; after that, whatever this person had open last. */
+export const readMode=(text:string|null):ViewName=>text==='hands'||text==='agent'?text:'gun';
 /** [name for SkinHub, its two colours in our picker] */
 export const MAPS:readonly (readonly [string,string,string])[]=[
  ['Mirage','#d9b98a','#6fa6d6'],['Dust II','#d8b377','#8fb7d8'],['Inferno','#c9825a','#e8c79a'],['Nuke','#7fa3b8','#d6d9d4'],
  ['Ancient (Day)','#6f8f5a','#b9b48a'],['Ancient (Night)','#24433f','#5a7f86'],['Anubis','#c79a5b','#4f8f96'],['Overpass','#7d8f6a','#b8a58c'],
  ['Vertigo','#8fa9bd','#e0b45c'],['Train (Night)','#2b3446','#b9683f'],['Cache','#7c8a6a','#a9b6b9'],['Cobblestone','#8a7f8f','#e0a27c'],
  ['Italy','#c98f5f','#7d9a68'],['Office','#a9bccb','#c9a27a'],['Baggage','#6d7a86','#c7b06a'],['Warehouse','#6b5a4a','#c08a4e'],['Poseidon','#2f7fb0','#f0ede4']];
-export type Glove=readonly [model:string,paint:number];
+/** A pair from the list, or one of yours with its own float and pattern. */
+export type Glove=readonly [model:string,paint:number,float?:number,seed?:number];
+/** "sporty_gloves:10048:0.31:77", as the choices name them. */
+export function parseGlove(text:string):Glove|null{
+ const [model,paint,float,seed]=text.split(':');
+ if(!/^[a-z_]{5,40}$/.test(model??'')||!/^\d{1,6}$/.test(paint??''))return null;
+ const f=Number(float),s=Number(seed);
+ if(!float||!(f>=0&&f<=1))return [model!,Number(paint)];
+ return seed&&Number.isInteger(s)&&s>=0&&s<=1000?[model!,Number(paint),f,s]:[model!,Number(paint),f];
+}
 /** Resolution and extras. SkinHub draws at 1.5 whatever the screen: blurred on a phone, whose screen is 3. */
 export const QUALITIES=['ultra','high','balanced','saver'] as const;
 export type Quality=(typeof QUALITIES)[number];
@@ -33,12 +41,12 @@ export function readOptions(text:string|null,light:boolean):ViewerOptions{
  for(const k of ['backdrop','motion','spin','shadows','rain','sound','left'] as const)if(typeof x[k]==='boolean')out[k]=x[k];
  if(x.map===null||MAPS.some(m=>m[0]===x.map))out.map=x.map as string|null;
  if(Number.isInteger(x.agent)&&Number(x.agent)>0)out.agent=Number(x.agent);
- const g=x.glove;if(Array.isArray(g)&&/^[a-z_]{5,40}$/.test(String(g[0]))&&Number.isInteger(g[1]))out.glove=[String(g[0]),Number(g[1])];
+ if(Array.isArray(x.glove))out.glove=parseGlove(x.glove.join(':'));
  return out;
 }
 /** Every option at once: SkinHub ignores what did not change, and merges the rest without reloading the item. */
 export const optionsPatch=(o:ViewerOptions&{quality:Quality},scale=1.5)=>({
- agent:{id:o.agent},gloves:o.glove?{type:o.glove[0],paintIndex:o.glove[1]}:null,
+ agent:{id:o.agent},gloves:o.glove?{type:o.glove[0],paintIndex:o.glove[1],...(o.glove[2]===undefined?{}:{float:o.glove[2]}),...(o.glove[3]===undefined?{}:{seed:o.glove[3]})}:null,
  settings:{environment:{map:o.map,background:o.map&&o.backdrop?o.map:'transparent',rain:o.rain,motion:o.motion&&o.quality!=='saver'},
   // The glow may leave the skin's outline only over a map; over our page it would be a halo.
   quality:{renderScale:scale,bloom:o.quality==='saver'?0:o.bloom,bloomSpill:o.map&&o.backdrop?1:0,shadows:o.shadows&&o.quality!=='saver',compositeQuality:o.quality==='ultra'||o.quality==='high'?'full':'half'},

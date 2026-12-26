@@ -9,6 +9,7 @@ export function cardFacts(item:CardItem):{left:string;right:string}{
  if(!isSkinCategory(item.category)&&item.float==null)return {left:categorySingular(item.category).replace(/^./,c=>c.toUpperCase()),right:''};
  const float=formatItemFloat(item.float??null);
  const doppler=/\| (Gamma )?Doppler$/i.test(item.title);
- const right=[item.phase??(doppler?tr('Phase unknown'):null),item.paint_seed!=null?'#'+item.paint_seed:null].filter(Boolean).join(' · ');
+ // The phase is already under the name (cardSubtitle); here it pushed the pattern out of the card on a phone.
+ const right=[!item.phase&&doppler?tr('Phase unknown'):null,item.paint_seed!=null?'#'+item.paint_seed:null].filter(Boolean).join(' · ');
  return {left:float||tr('Float unavailable'),right};
 }

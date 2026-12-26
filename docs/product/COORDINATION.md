@@ -142,6 +142,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-AL | P1 | VERIFY | Claude | - | ItemPreview.tsx, Viewer3D.tsx, preview.ts, csp.ts, privacidad, ADR-021 | Marc (2026-12-26): al inspeccionar, ver la skin en 3D y en la mano con el visor de SkinHub, dentro de la web. |
 | S26-AM | P1 | VERIFY | Claude | - | Viewer3D.tsx, viewer-options.ts, viewer-3d.css, viewer-catalog.json, update-catalog.mjs, ADR-021 | Marc (2026-12-26): todas las opciones de SkinHub dentro del visor: mapas de fondo, en la mano, agentes, guantes, ángulos y ajustes. |
 | S26-AN | P1 | VERIFY | Claude | - | ItemPreview.tsx, Viewer3D.tsx, viewer-options.ts, preview.ts, viewer-3d.css, privacidad, ADR-021 | Marc (2026-12-26): abrir la foto, o lo último que se tuvo abierto; mejores gráficos y rendimiento del visor 3D. |
+| S26-AO | P1 | VERIFY | Claude | - | Inventory.tsx, inventory.css, card-facts.ts, scripts/launch.sh, check-upgrade.sh, docs/launch/ | Marc (2026-12-26): Editar y Quitar con el estilo nuevo, y dejar preparado lo que falta para el 29. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

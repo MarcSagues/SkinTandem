@@ -1330,6 +1330,7 @@ export const ES:Record<string,string>={
  "{0} skins are off the Market.":"{0} skins retiradas del mercado.",
  "My skins":"Mis skins",
  "My stall":"Mi stall",
+ "Tap the skins you want to change together.":"Toca las skins que quieras cambiar juntas.",
  "Select all ({0})":"Seleccionar todo ({0})",
  "Clear selection":"Quitar selección",
  "Take 1 skin off the Market?":"¿Retirar 1 skin del mercado?",

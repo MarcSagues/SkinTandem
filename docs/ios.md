@@ -73,9 +73,9 @@ Dura 60 días en ese iPhone. Con `site.sh newlink` hay que repetirlo. La app sol
 ## Lo que puede preguntar Apple
 
 - **Cuenta de prueba**: el revisor necesita entrar. Prepara una cuenta de Steam solo para eso, con inventario público y sin nada de valor.
-- **Norma 4.2 (funciones mínimas)**: Apple puede rechazar en la App Store una app que solo muestra una web. En TestFlight interno no se aplica. Lo que más ayudaría son avisos push nativos, que aún no existen.
+- **Norma 4.2 (funciones mínimas)**: Apple puede rechazar en la App Store una app que solo muestra una web. En TestFlight interno no se aplica. Lo que más ayuda son los avisos nativos: ya están en la app, pero hay que activarlos (arriba, «Avisos»).
 - **Norma 4.8 (inicio de sesión)**: usar solo Steam se defiende porque la app es un cliente de ese servicio y sin cuenta de Steam no hay skins que intercambiar.
-- **Norma 1.2 (contenido de usuarios)**: denunciar, bloquear, moderación y borrar la cuenta ya están. Falta un correo de contacto público.
+- **Norma 1.2 (contenido de usuarios)**: denunciar, bloquear, moderación y borrar la cuenta ya están. El correo de contacto está en las páginas legales.
 - **Privacidad**: declara «ID de usuario», «ID del dispositivo» (la dirección de los avisos) y «mensajes», vinculados a la persona, para el funcionamiento de la app y sin seguimiento. Coincide con `PrivacyInfo.xcprivacy`.
 - Las marcas de Valve no deben salir en el nombre, el icono ni las capturas como si fuera una app oficial.
 

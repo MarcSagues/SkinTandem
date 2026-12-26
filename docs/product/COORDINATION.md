@@ -130,6 +130,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-Y | P0 | VERIFY | Claude | - | 035_own_price.sql, service.ts, contracts, EditListing.tsx, listing-terms.ts | Marc (2026-12-25): poner un precio propio a una skin con patrón o float especial. |
 | S26-Z | P0 | VERIFY | Claude | - | trade-completion.ts, service.ts, handed-phase.ts, HandedPanel.tsx, privacidad | Marc (2026-12-25): que la web mire si el intercambio ya está hecho y pregunte. |
 | S26-AA | P0 | VERIFY | Claude | - | trade-completion.ts, service.ts, handed-phase.ts, HandedPanel.tsx, ADR-016 | Marc (2026-12-25): si el intercambio se aprueba en Steam, que la web lo marque sola como completado. |
+| S26-AC | P1 | VERIFY | Claude | - | 036_rep_badge.sql, rep-badge.ts, RepBadge.tsx, Moderation.tsx, privacidad | Marc (2026-12-26): marca «Trader confirmado», que pide el trader y decide Marc a mano, y filtro en Traders. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

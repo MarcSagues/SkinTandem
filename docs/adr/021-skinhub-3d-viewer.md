@@ -33,7 +33,13 @@
 ## Faster, and gloves that stay on (S26-AS, 2026-12-26)
 
 - **Replaces «never in the address» (S26-AM):** the first address names the map, the agent and the gloves. Without them SkinHub first downloads its own (Dust II, agent 5036) and then ours. If `hello` reports a problem, the frame loads once more with the skin alone. The background never goes in the address: there it is always the video.
-- **Lost gloves:** when the agent changes in first person, or gloves are chosen while a new agent loads, SkinHub leaves plain dark gloves. Leaving first person and coming back puts them on. It has to wait for `ready` in between: going back sooner leaves SkinHub behind its own loading sign.
+- **Lost gloves:** see S26-AT below.
 - **Video off by default,** also on computers, and off once for whoever had it from the old default. It is 2560×1440 and 30 to 60 MB per map. Each map still needs 2 MB of lighting, which we cannot avoid.
 - **Lighter automatic quality:** at most «High», now 1.5 on an ordinary screen (it was 2, or 3 in «Ultra»). «Ultra» stays by hand. On a computer it steps down under 40 frames a second, is measured again after a change of map or view, and drops the video first.
 - **No `backdrop-filter` over the viewer:** the browser had to blur again on every frame.
+
+## A new agent that waited for a shot (S26-AT, 2026-12-26)
+
+- **What happened:** in first person, SkinHub loads the new agent or gloves, waits for their textures and does not always draw them until something else changes, like a shot. Marc saw it on his phone. Lost gloves (S26-AS) were the same fault.
+- **What we do:** after a change of agent or gloves in first person we move the hands a thousandth of a unit and back, several times in 30 s. SkinHub draws what was ready, without loading the view again. It replaces the way out and back of S26-AS.
+- **Maps** do not have this fault: they were drawn without a nudge.

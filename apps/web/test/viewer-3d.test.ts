@@ -118,10 +118,10 @@ test('S26-AS: the first address dresses the scene, so nothing is downloaded twic
  assert.deepEqual(q(dressed),{...bare,map:'Ancient (Day)',agent:'4619',glove:'sporty_gloves:10048:0.31:77'});assert.doesNotMatch(dressed,/\+|bg=/);
  assert.deepEqual(q(withScene(src,{...defaults(),map:null})),{...bare,map:'none',agent:'5036'});
 });
-test('S26-AS: changing the agent in first person puts the gloves back on',async()=>{
- const {losesGloves}=await import('../app/viewer-options'),vice=['sporty_gloves',10048] as const;
- assert.equal(losesGloves('hands',vice,true,false,Infinity),true);
- assert.equal(losesGloves('hands',vice,false,true,800),true,'gloves chosen while the new agent loads');
- assert.equal(losesGloves('hands',vice,false,true,60_000),false,'only gloves: they change at once');
- assert.equal(losesGloves('hands',null,true,false,0),false);assert.equal(losesGloves('agent',vice,true,false,0),false);
+test('S26-AT: a new agent or gloves are woken up without moving the hands',async()=>{
+ const {NUDGES,nudgePatch,RANGES}=await import('../app/viewer-options');
+ for(const x of [1,...RANGES.vmX.slice(0,2)]){const seen=NUDGES.map((_,i)=>nudgePatch(x,i).viewmodel.x);
+  assert.equal(seen.at(-1),x,'ends where it was');
+  for(const [i,v] of seen.entries())assert.ok(Math.abs(v-x)<=.0011&&v>=RANGES.vmX[0]&&v<=RANGES.vmX[1]&&v!==(seen[i-1]??x))}
+ assert.ok([...NUDGES].every((ms,i)=>i===0||ms>NUDGES[i-1]!));
 });

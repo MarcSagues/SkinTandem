@@ -62,9 +62,13 @@ export function withScene(src:string,o:ViewerOptions):string{
  if(o.glove)u.searchParams.set('glove',gloveText(o.glove));
  return u.toString().replace(/\+/g,'%20');
 }
-/** SkinHub drops the gloves when the agent changes in first person, or while a new agent loads: the hands stay dark. */
-export const losesGloves=(view:ViewName,glove:Glove|null,agentChanged:boolean,gloveChanged:boolean,sinceAgent:number)=>
- view==='hands'&&!!glove&&(agentChanged||(gloveChanged&&sinceAgent<10_000));
+/**
+ * S26-AT: when to wake SkinHub up after a change of agent or gloves in first person, in ms. It loads them and then waits for
+ * something else to draw them (a shot does it). A thousandth of a unit in the position of the hands does it too, and nobody
+ * sees it. Often at first, then for half a minute, for slow connections. An even number, so the last one leaves the real value.
+ */
+export const NUDGES:readonly number[]=[300,600,1000,1500,2000,2700,3500,4500,6000,8000,11_000,15_000,20_000,30_000];
+export const nudgePatch=(x:number,i:number)=>({viewmodel:{x:i%2?x:x>RANGES.vmX[0]?x-.001:x+.001}});
 /** Every option at once: SkinHub ignores what did not change, and merges the rest without reloading the item. */
 export const optionsPatch=(o:ViewerOptions&{quality:Quality},scale=1.5)=>({
  agent:{id:o.agent},gloves:o.glove?{type:o.glove[0],paintIndex:o.glove[1],...(o.glove[2]===undefined?{}:{float:o.glove[2]}),...(o.glove[3]===undefined?{}:{seed:o.glove[3]})}:null,

@@ -8,7 +8,7 @@ import {TradingSetupPanel} from './TradingSetup';
 import {canHaveExtension,useExtension,installedText} from '../extension';
 import AccountData from './AccountData';
 import {PushSetting} from './PushPrompt';
-import {usePush} from '../push';
+import {inApp,usePush} from '../push';
 import {HeatmapsSetting} from './HeatmapsPrompt';
 import {answer,setAnswer} from '../heatmaps';
 import {currency,fromEuroCents,saveCurrency,toEuroCents,type RateTable} from '../currency';
@@ -60,7 +60,7 @@ export default function Settings({api,me,unsaved,onSetupChanged,onExtension}:{ap
   // What fails stays as a pending change; the rest is saved.
   const part=async(run:()=>Promise<void>)=>{try{await run()}catch(e){errors.push(e instanceof Error?e.message:tr('Could not save'))}};
   // First: the browser only shows its question right after the press.
-  if(has('push')&&!await push.set(edits.push!)){errors.push(edits.push?tr('Notifications are still off: the browser did not allow them.'):tr('Could not save'));setEdits(({push:_,...rest})=>rest)}
+  if(has('push')&&!await push.set(edits.push!)){errors.push(edits.push?(inApp()?tr('Notifications are still off. You can allow them in the iPhone\'s settings.'):tr('Notifications are still off: the browser did not allow them.')):tr('Could not save'));setEdits(({push:_,...rest})=>rest)}
   if(has('visible','steamProfile'))await part(async()=>{const x={...(has('visible')?{visible:edits.visible!}:{}),...(has('steamProfile')?{steamProfile:edits.steamProfile!}:{})};await api('/me/directory','PATCH',x);setServer(s=>({...s,...x}))});
   if(has('margin','discount'))await part(async()=>{const x={margin:parsePercent(margin),discount:discountOf(discount)};await api('/me/settings','PATCH',{defaultMarginPct:x.margin,defaultMaxDiscountPct:x.discount});setServer(s=>({...s,...x}))});
   if(has('auto','autoMin'))await part(async()=>{const r=await api<Auto>('/me/auto-list','PUT',{on:edits.auto??server.auto,minMinor:has('autoMin')?toEuroCents(autoMin)??0:server.autoMin});setServer(s=>({...s,auto:r.on,autoMin:r.minMinor}))});

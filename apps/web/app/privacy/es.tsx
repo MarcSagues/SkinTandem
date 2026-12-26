@@ -14,7 +14,7 @@ export default function Spanish(){return <>
   <tr><td>Tu ficha en la página Traders, con el valor total estimado de tu inventario</td><td>Que otros traders te encuentren</td><td>Consentimiento</td><td>Hasta que la desactives</td></tr>
   <tr><td>Si pides ser trader confirmado: la petición, la respuesta y su fecha. Un moderador mira a mano tu reputación pública como trader con tu SteamID, por ejemplo en tu perfil de Steam o en csgo-rep.com, y decide. No copiamos lo que ve</td><td>Enseñar la marca en tu perfil, en tus anuncios y en Traders</td><td>Consentimiento</td><td>Hasta que la quites o borres tu cuenta. Si es que no, dos semanas</td></tr>
   <tr><td>Avisos dentro de la web</td><td>Informarte de ofertas, mensajes y plazos</td><td>Contrato</td><td>90 días si los has leído, 365 como máximo</td></tr>
-  <tr><td>Dirección que da tu navegador para recibir avisos</td><td>Avisarte con la web cerrada</td><td>Consentimiento</td><td>Hasta que los apagues, cierres sesión o borres tu cuenta</td></tr>
+  <tr><td>Dirección que da tu navegador o tu iPhone para recibir avisos</td><td>Avisarte con la web o la app cerradas</td><td>Consentimiento</td><td>Hasta que los apagues, cierres sesión o borres tu cuenta</td></tr>
   <tr><td>Clave de la extensión, guardada como huella, y estado de las ofertas de tus acuerdos</td><td>Saber en qué punto está un intercambio</td><td>Contrato</td><td>La clave, 180 días o hasta que la desconectes. Los estados, hasta que borres tu cuenta</td></tr>
   <tr><td>Denuncias, disputas, pruebas, sanciones y apelaciones</td><td>Prevenir abusos y resolver conflictos</td><td>Interés legítimo. Obligación legal cuando la ley nos exige actuar</td><td>90 días desde que se cierra el caso o termina la sanción. Más si hay una reclamación abierta</td></tr>
   <tr><td>Si borras la cuenta con incumplimientos confirmados: huella hecha con tu SteamID y una clave secreta, referencia y fecha</td><td>Que borrar la cuenta no borre los incumplimientos</td><td>Interés legítimo</td><td>90 días desde la decisión</td></tr>
@@ -42,7 +42,7 @@ export default function Spanish(){return <>
  <p>No envíes por el chat documentos, claves ni datos sensibles.</p>
  <h2>Cookies y datos en tu navegador</h2>
  <ul><li>Una cookie protege el inicio de sesión con Steam. Dura 10 minutos.</li>
-  <li>Otra mantiene tu sesión. Dura hasta que cierras el navegador, con un máximo de 7 días, o 30 días si marcas «Recordarme en este dispositivo». Se borra al cerrar sesión.</li>
+  <li>Otra mantiene tu sesión. Dura hasta que cierras el navegador, con un máximo de 7 días, o 180 días si marcas «Recordarme en este dispositivo», que en la app de iPhone viene marcado. Se borra al cerrar sesión.</li>
   <li>Tu navegador recuerda el idioma, los colores, la moneda y qué mensajes de ayuda ya has visto. Durante la visita, también la página a la que volver y qué vista del inventario tenías abierta.</li></ul>
  <p>Puedes borrar todo esto desde tu navegador. No usamos cookies de publicidad{CLARITY_ID?', y de analítica solo si dices que sí':' ni de analítica'}.</p>
  {CLARITY_ID&&<p><strong>Microsoft Clarity, solo si dices que sí.</strong> Graba clics, desplazamientos y movimientos en la web para ver qué confunde. Guarda cookies en tu navegador y Microsoft recibe tu dirección IP, tu navegador y esas grabaciones, que pueden tratarse fuera de la Unión Europea. El texto de tu cuenta, tus chats y tus intercambios se oculta antes de salir de tu navegador. La base legal es tu consentimiento: puedes retirarlo en <strong>Ajustes › Cuenta</strong> o borrando los datos de esta web en tu navegador. Más en la <a href="https://www.microsoft.com/es-es/privacy/privacystatement" rel="noopener noreferrer" target="_blank">declaración de privacidad de Microsoft</a>.</p>}
@@ -56,6 +56,7 @@ export default function Spanish(){return <>
   <tr><td>Cloudflare</td><td>Gestiona el dominio y reenvía los correos de contacto por cuenta nuestra</td><td>Los correos que nos escribes. El tráfico de la web no pasa por su proxy</td></tr>
   <tr><td>El proveedor de nuestro buzón de correo</td><td>Guarda los correos de contacto</td><td>Los correos que nos escribes</td></tr>
   <tr><td>Google, Mozilla, Apple o Microsoft, según tu navegador</td><td>Entregan los avisos si los activas</td><td>Una señal vacía: no ven de qué trata</td></tr>
+  <tr><td>Apple, si activas los avisos en la app de iPhone</td><td>Entrega los avisos en tu iPhone</td><td>El tipo de aviso, por ejemplo «oferta nueva» o «mensaje nuevo», y el número interno del intercambio. Nunca nombres, skins, precios ni lo que dice un mensaje</td></tr>
   <tr><td>Skinport y Banco Central Europeo</td><td>Nos dan precios de referencia y tipos de cambio</td><td>Nada sobre ti</td></tr>
  </tbody></table></div>
  <p>También podemos entregar datos a una autoridad cuando la ley nos obliga.</p>

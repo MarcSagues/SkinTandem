@@ -107,7 +107,7 @@ test('steam mode: sign in through Steam end to end, then bind the Trade URL to t
     assert.equal(cookieOf(replay, 'skintandem_session'), undefined);
     // Signing in again with the same Steam account lands on the same SkinTandem account.
     const again = await signIn(steamId, true);
-    assert.match(cookieOf(again.cb, 'skintandem_session')!, /Max-Age=2592000/, 'thirty days when chosen');
+    assert.match(cookieOf(again.cb, 'skintandem_session')!, /Max-Age=15552000/, '180 days when chosen');
     const again2 = await (await fetch(api + '/auth/session', { headers: { cookie: value(cookieOf(again.cb, 'skintandem_session')), origin: WEB } })).json() as any;
     assert.equal(again2.actor, restored.actor);
 

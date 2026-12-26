@@ -47,7 +47,7 @@ const wantsText=(x:Match)=>x.wanted_kind==='open'?tr('Open to offers'):x.wanted_
 const priceHint=(x:LFItem)=>estimateTooltip(x);
 const balanceText=(delta:number,pct?:number)=>(delta===0?tr('Even trade'):(delta>0?tr('In your favor +'):tr('In their favor '))+money(Math.abs(delta)))+(typeof pct==='number'&&Number.isFinite(pct)?' ('+(pct>0?'+':'')+pct.toLocaleString(intl,{maximumFractionDigits:1})+' %)':'');
 /** The conditions of a request in one line. The tolerance only means something when there is a value to compare. */
-const requestMeta=(r:Pick<Request,'wear'|'phase'|'tolerance'|'max_float'>,priced=true)=>[r.wear?wearLabels[r.wear]:tr('Any condition'),Number(r.max_float)<1&&Number(r.max_float)!==(r.wear?maxByWear[r.wear]:1)?tr('Float ≤ ')+Number(r.max_float):null,priced?'±'+r.tolerance+'\u00a0%':null].filter(Boolean).join(' · ');
+const requestMeta=(r:Pick<Request,'wear'|'phase'|'tolerance'|'max_float'>,priced=true)=>[r.wear?wearLabels[r.wear]:tr('Any condition'),Number(r.max_float)<1&&Number(r.max_float)!==(r.wear?maxByWear[r.wear]:1)?tr('Float ≤ ')+Number(r.max_float):null,priced?(r.tolerance===0?tr('same value'):tr('±{0} % in value',r.tolerance)):null].filter(Boolean).join(' · ');
 type FormState={id?:string;target:Target;wear:Wear|null;maxFloat:string;phase:string|null;tolerance:number;offeredAssetIds:string[];alsoWant:AlsoWant[];icon?:string|null};
 const freshForm=():FormState=>({target:{kind:'any'},wear:null,maxFloat:'1',phase:null,tolerance:10,offeredAssetIds:[],alsoWant:[]});
 const MAX_ALSO_WANT=4;
@@ -138,7 +138,7 @@ function RequestForm({initial,inventory,catalog,api,onClose,onSave,busy}:{initia
    </div>
    <div className="lf-composer-foot">
     <div className="lf-estimate" aria-live="polite">{chosen.length>0&&<Pics size="sm" items={chosen}/>}<div><strong>{selectedIds.length?(total===null?tr('Price estimates unavailable'):money(total)+tr(' offered')):tr('No items offered')}</strong><small>{selectedIds.length&&total===null?tr('Value matching requires prices for every offered skin.'):selectedIds.length&&total!==null?(many?tr('Matches traders whose {0} skins together are worth {1}–{2}',wanted.length,money(Math.round(total*(1-form.tolerance/100))),money(Math.round(total*(1+form.tolerance/100)))):tr('Matches listings worth ')+money(Math.round(total*(1-form.tolerance/100)))+'–'+money(Math.round(total*(1+form.tolerance/100)))):tr('Traders will see you are open to offers and tell you what they want in return.')}</small></div></div>
-    {selectedIds.length>0&&<label className="lf-tolerance"><span>{tr('Value tolerance')} <output>±{form.tolerance} %</output></span><input type="range" min={0} max={100} step={1} value={form.tolerance} aria-label={tr('Value tolerance (%)')} onChange={e=>setForm(f=>({...f,tolerance:Number(e.target.value)}))}/></label>}
+    {selectedIds.length>0&&<label className="lf-tolerance"><span>{tr('Difference in value you accept')} <output>±{form.tolerance} %</output></span><input type="range" min={0} max={100} step={1} value={form.tolerance} aria-label={tr('Difference in value you accept')+' (%)'} onChange={e=>setForm(f=>({...f,tolerance:Number(e.target.value)}))}/></label>}
     {validation&&<p role="alert" className="lf-error">{validation}</p>}
     <div className="lf-form-actions"><button type="button" className="btn outline" onClick={onClose}>{tr('Cancel')}</button><button type="submit" className="btn primary" disabled={busy}>{busy?tr('Saving…'):tr('Save request')}</button></div>
    </div>
@@ -165,6 +165,8 @@ export default function LookingFor({actor,inventory,api,onMakeOffer,onRefresh,in
  async function remove(r:Request){setBusy(true);setError('');try{await api('/requests/'+encodeURIComponent(r.id),'DELETE');setDeleting(null);await refresh();setReload(x=>x+1)}catch(e){setError(e instanceof Error?e.message:tr('Could not update request'))}finally{setBusy(false)}}
  /** One click from "nothing found" to a wider search: same skin, any condition. */
  async function widen(r:Request){setBusy(true);setError('');try{await api('/requests/'+encodeURIComponent(r.id),'PATCH',{target:targetOf(r),offeredAssetIds:r.offered_asset_ids,wear:null,phase:r.phase,maxFloat:1,tolerance:r.tolerance,alsoWant:(r.also_want??[]).map(x=>({title:x.title,phase:x.phase,wear:x.wear}))});await refresh();setReload(x=>x+1)}catch(e){setError(e instanceof Error?e.message:tr('Could not update request'))}finally{setBusy(false)}}
+ /** The difference in value is chosen where its effect is seen, and saved with the request. */
+ async function accept(r:Request,tolerance:number){if(tolerance===r.tolerance)return;setBusy(true);setError('');try{await api('/requests/'+encodeURIComponent(r.id),'PATCH',{target:targetOf(r),offeredAssetIds:r.offered_asset_ids,wear:r.wear,phase:r.phase,maxFloat:Number(r.max_float),tolerance,alsoWant:(r.also_want??[]).map(x=>({title:x.title,phase:x.phase,wear:x.wear}))});await refresh();setReload(x=>x+1)}catch(e){setError(e instanceof Error?e.message:tr('Could not update request'))}finally{setBusy(false)}}
  const offeredIds=activeRequest?.offered_asset_ids.filter(id=>inventory.some(x=>x.id===id&&available(x)))||[];
  const shown=matches?.matches.filter(x=>!(dismissed[activeId||'']||[]).includes(x.id))||[],near=matches?.nearMatches.filter(x=>!(dismissed[activeId||'']||[]).includes(x.id))||[];
  const bundles=matches?.bundles??[],nearB=matches?.nearBundles??[],open=!!matches?.openRequest;
@@ -175,16 +177,16 @@ export default function LookingFor({actor,inventory,api,onMakeOffer,onRefresh,in
   <Pics size="lg" items={b.items}/>
   <div className="lf-bundle-info"><strong>{b.items.map(x=>skinLabel(x.title,x.phase)).join(' + ')}</strong><small>{b.ownerName} · {tr('{0} of {1} skins',b.covered,b.wanted)}{b.twoWayMatch?' · '+tr('2-way match'):''}</small></div>
   <div className="lf-bundle-price"><strong>{money(b.valueMinor)}</strong>{delta(b.deltaMinor,b.deltaPercentage)}</div>
-  {outside&&b.complete?<button className="btn" onClick={()=>activeRequest&&edit(activeRequest)}>{tr('Adjust offer')}</button>:<button className={'btn'+(outside?'':' primary')} disabled={!outside&&cantOffer} onClick={()=>onMakeOffer(bundlePrefill(b,offeredIds,inventory))}>{outside?(b.covered===1?tr('Offer for this one'):tr('Offer for these')):tr('Make offer')}</button>}
+  {<button className={'btn'+(outside&&!b.complete?'':' primary')} disabled={(!outside||b.complete)&&cantOffer} onClick={()=>onMakeOffer(bundlePrefill(b,offeredIds,inventory))}>{!b.complete?(b.covered===1?tr('Offer for this one'):tr('Offer for these')):tr('Make offer')}</button>}
  </article>}
  function hide(id:string){if(activeId)setDismissed(d=>({...d,[activeId]:[...(d[activeId]||[]),id]}))}
- function matchCard(x:Match,outside=false){return <article className="item market-card lf-card" key={x.id} style={rarityStyle(x)}>
+ function matchCard(x:Match){return <article className="item market-card lf-card" key={x.id} style={rarityStyle(x)}>
   <button className="lf-dismiss" aria-label={tr('Dismiss ')+x.title} title={tr('Dismiss match')} onClick={()=>hide(x.id)}>×</button>
   <CardHead item={x as unknown as Item}/>
   <div className="itemvisual"><SkinImage item={x as unknown as Item}/></div>
   <div className="itembody"><strong className="price" title={priceHint(x)}>{estimateText(hasEstimate(x)?x.price_minor:null)}</strong>{delta(x.deltaMinor,x.deltaPercentage)}
    <small>{x.float!=null?Number(x.float).toFixed(6):'\u00a0'}</small><small className="lf-card-wants">{x.twoWayMatch?<b className="lf-positive">{tr('✓ Wants what you offer')}</b>:<>{tr('Wants:')} {wantsText(x)}</>}</small></div>
-  <div className="lf-card-foot"><span><Avatar name={x.owner_name} hash={x.owner_avatar}/>{x.owner_name}</span>{outside?<button className="btn sm" onClick={()=>activeRequest&&edit(activeRequest)}>{tr('Adjust offer')}</button>:<button className="btn sm primary" disabled={cantOffer} onClick={()=>onMakeOffer(ownMatchPrefill(x,offeredIds,inventory))}>{tr('Make offer')}</button>}</div>
+  <div className="lf-card-foot"><span><Avatar name={x.owner_name} hash={x.owner_avatar}/>{x.owner_name}</span><button className="btn sm primary" disabled={cantOffer} onClick={()=>onMakeOffer(ownMatchPrefill(x,offeredIds,inventory))}>{tr('Make offer')}</button></div>
  </article>}
  const offeredOf=(r:Request)=>inventory.filter(x=>r.offered_asset_ids.includes(x.id)&&available(x));
  const missing=(r:Request)=>offeredOf(r).length!==r.offered_asset_ids.length;
@@ -197,9 +199,9 @@ export default function LookingFor({actor,inventory,api,onMakeOffer,onRefresh,in
   const strict=!!r.wear||Number(r.max_float)<1,hidden=dismissed[r.id]?.length||0,none=!shown.length&&!near.length&&!bundles.length&&!nearB.length;
   return <>
    {bundles.length>0&&<div className="lf-bundles">{bundles.map(b=>bundleCard(b))}</div>}
-   {nearB.length>0&&<><h3 className="lf-group">{tr('Partial or outside your tolerance')}</h3><div className="lf-bundles">{nearB.map(b=>bundleCard(b,true))}</div></>}
+   {nearB.length>0&&<><h3 className="lf-group">{bundles.length?tr('They have part of it, or the value is further apart'):tr('Nobody has all of it for a similar value. These come closest.')}</h3><div className="lf-bundles">{nearB.map(b=>bundleCard(b,true))}</div></>}
    {shown.length>0&&<div className="lf-cards">{shown.map(x=>matchCard(x))}</div>}
-   {near.length>0&&<><h3 className="lf-group">{tr('Outside your tolerance')} <small>±{r.tolerance} %</small></h3><div className="lf-cards">{near.map(x=>matchCard(x,true))}</div></>}
+   {near.length>0&&<><h3 className="lf-group">{shown.length?tr('Also, with more difference in value'):tr('None is worth about the same as your {0}. These come closest.',money(matches.offeredValueMinor))}</h3><div className="lf-cards">{near.map(x=>matchCard(x))}</div></>}
    {none&&!hidden&&<div className="lf-note"><h3>{tr('Nobody has it listed right now')}</h3><p>{tr('Your request is public: a trader who has it can send you an offer. New listings will appear here.')}</p>{strict&&<button className="btn" disabled={busy} onClick={()=>void widen(r)}>{tr('Search in any condition')}</button>}</div>}
    {hidden>0&&<button className="textbtn lf-restore" onClick={()=>setDismissed(d=>({...d,[r.id]:[]}))}>{tr('Restore dismissed listings')}</button>}
   </>;
@@ -224,7 +226,7 @@ export default function LookingFor({actor,inventory,api,onMakeOffer,onRefresh,in
       <div><small>{tr('You offer')}</small>{give(activeRequest,'lg')}<strong>{activeRequest.offered_asset_ids.length?estimateText(missing(activeRequest)?null:sum(offeredOf(activeRequest))):tr('Open to offers')}</strong><small>{activeRequest.offered_asset_ids.length?offeredOf(activeRequest).map(x=>x.title).join(' + ')||tr('Offered items unavailable'):tr('Traders tell you what they want')}</small></div><SwapMark/>
       <div><small>{tr('You want')}</small><WantPics r={activeRequest} size="lg"/><strong>{wantedLabel(activeRequest)}</strong><small>{requestMeta(activeRequest,!!activeRequest.offered_asset_ids.length)}</small></div></div>
      <div className="lf-hero-actions"><button className="btn sm" onClick={()=>edit(activeRequest)}>{tr('Edit')}</button><button className="btn sm outline" disabled={busy} onClick={()=>void pause(activeRequest)}>{activeRequest.active?tr('Pause'):tr('Resume')}</button><button className="btn sm outline" disabled={busy} onClick={()=>setDeleting(activeRequest)}>{tr('Delete')}</button></div></section>
-    <div className="lf-results-head"><h2>{tr('Who has it')}</h2>{matches&&!matchLoading&&activeRequest.active&&<small>{found?tr(found===1?'{0} match':'{0} matches',found):''}{found&&nearCount?' · ':''}{nearCount?tr('{0} outside your tolerance',nearCount):''}</small>}</div>
+    <div className="lf-results-head"><h2>{tr('Who has it')}</h2>{matches&&!matchLoading&&activeRequest.active&&!open&&!matches.offerUnavailable&&!matches.valuationUnavailable&&(found>0||nearCount>0)&&<div className="lf-accept" role="group" aria-label={tr('Difference in value you accept')}><span>{tr('Difference in value you accept')}</span>{[...new Set([5,10,25,50,100,activeRequest.tolerance])].sort((a,b)=>a-b).map(n=><button key={n} type="button" className="lf-chip" aria-pressed={activeRequest.tolerance===n} disabled={busy} onClick={()=>void accept(activeRequest,n)}>{n===0?tr('No difference'):'±'+n+'\u00a0%'}</button>)}</div>}</div>
     {results(activeRequest)}
    </div></div>):<>
    {community.length>0&&<div className="lf-filters" role="search"><label className="search"><input type="search" aria-label={tr('Search community requests')} placeholder={tr('Search a skin, weapon or trader')} value={cQuery} onChange={e=>setCQuery(e.target.value)}/></label>{communityCategories.length>1&&<select className="select" aria-label={tr('Wanted type')} value={cCategory} onChange={e=>setCCategory(e.target.value)}><option value="all">{tr('Any type')}</option>{communityCategories.map(c=><option key={c} value={c}>{ITEM_CATEGORIES.find(x=>x.id===c)?.name??c}</option>)}</select>}<label className="lf-check"><input type="checkbox" checked={cFulfill} onChange={e=>setCFulfill(e.target.checked)}/>{tr('Only ones I can fulfill')}</label></div>}

@@ -53,12 +53,12 @@ test('inspector offers «Inspect in game» with the masked CS2 link and a copy b
  assert.doesNotMatch(unsafe,/javascript:|Inspect in game/);
 });
 
-test('S10-U: the viewer shows the large image and lists every applied sticker and charm with its data',async()=>{
+test('S10-U: the photo view shows the large image and lists every applied sticker and charm with its data',async()=>{
  const React=await import('react');
  (globalThis as {React?:unknown}).React=React;
  const {renderToStaticMarkup}=await import('react-dom/server');
  const {InspectViewer:Inspector}=await import('../app/components/ItemPreview');
- const item={title:'AK-47 | Neon Rider',wear:'FT',inspect_link:null,stickers:['KOI (Holo)','KOI (Holo)'],
+ const item={title:'Glock-18 | Gamma Doppler',wear:'FN',inspect_link:null,stickers:['KOI (Holo)','KOI (Holo)'],
   attachments:{stickers:[{name:'KOI (Holo)',icon:null,slot:0,wear:0},{name:'KOI (Holo)',icon:null,slot:1,wear:0.25}],charms:[{name:"Lil' Cat",icon:null,pattern:82500}]},
   accessory_prices:{'Sticker | KOI (Holo)':950}};
  const html=renderToStaticMarkup(React.createElement(Inspector,{item,image:'/assets/x.png',close:()=>{}}));
@@ -66,5 +66,8 @@ test('S10-U: the viewer shows the large image and lists every applied sticker an
  assert.match(html,/Sticker \| KOI \(Holo\)<\/strong><small>0% wear · Slot 1 · Reference price: €9\.50/);
  assert.match(html,/25% wear · Slot 2/);
  assert.match(html,/Charm \| Lil&#x27; Cat<\/strong><small>Pattern #82500/);
- assert.match(html,/3D view by SkinHub, without the stickers and charm/,'no inspect link: the 3D view says what it lacks');
+ // S26-AU (Marc): in 3D the list is gone; the weapon already wears them.
+ const live=renderToStaticMarkup(React.createElement(Inspector,{item:{...item,title:'AK-47 | Neon Rider',wear:'FT'},image:'/assets/x.png',close:()=>{}}));
+ assert.doesNotMatch(live,/Reference price|ld-viewer-parts/);assert.match(live,/<span>AK-47<\/span><strong>Neon Rider<\/strong>/);
+ assert.match(live,/3D view by SkinHub, without the stickers and charm/,'no inspect link: the 3D view says what it lacks');
 });

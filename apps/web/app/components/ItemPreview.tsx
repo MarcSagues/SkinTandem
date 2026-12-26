@@ -61,13 +61,13 @@ export function PreviewButton({item,image}:Props){
 function CopyInspectLink({link}:{link:string}){
  const [state,setState]=useState<'idle'|'copied'|'failed'>('idle');
  useEffect(()=>{if(state==='idle')return;const t=setTimeout(()=>setState('idle'),2000);return()=>clearTimeout(t)},[state]);
- return <button type="button" onClick={()=>{if(!navigator.clipboard){setState('failed');return}navigator.clipboard.writeText(link).then(()=>setState('copied'),()=>setState('failed'))}}>
-  {state==='copied'?tr('Link copied'):state==='failed'?tr('Copy failed'):tr('Copy inspect link')}</button>;
+ return <button type="button" className="ld-viewer-copy" onClick={()=>{if(!navigator.clipboard){setState('failed');return}navigator.clipboard.writeText(link).then(()=>setState('copied'),()=>setState('failed'))}}>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={state==='copied'?'m5 12.500 4.500 4.500L19 7.500':'M9 9h11v11H9ZM5 15H4V4h11v1'}/></svg><span aria-live="polite">{state==='copied'?tr('Link copied'):state==='failed'?tr('Copy failed'):tr('Copy inspect link')}</span></button>;
 }
 
 /**
  * S10-U (Marc, 2026-12-21): the magnifier opens a full-screen viewer, as on CSFloat: Steam's large image with zoom,
- * every applied sticker and charm with its data, and «Inspect in game» / «Copy inspect link». The certificate gives
+ * and, beside a photo, every applied sticker and charm with its data (in 3D they are on the weapon, S26-AU), and «Inspect in game» / «Copy inspect link». The certificate gives
  * sticker coordinates for very few items, so placement is not drawn on the image; the game shows it exactly.
  * S26-AL (Marc, 2026-12-26): weapons, knives and gloves open in 3D (SkinHub), and every control is inside the viewer
  * (S26-AM). The photo takes over if the viewer fails.
@@ -84,6 +84,7 @@ export function InspectViewer({item,image,close}:Props&{close:()=>void}){
  const parts:{part:Decoration;kind:'Sticker'|'Charm'}[]=[
   ...stickers.map((name,i)=>{const p=item.attachments?.stickers[i];return {part:p?.name===name?p:{name,icon:null},kind:'Sticker' as const}}),
   ...charms.map(part=>({part,kind:'Charm' as const}))];
+ const cut=item.title.indexOf(' | '),weapon=cut<0?null:item.title.slice(0,cut),finish=cut<0?item.title:item.title.slice(cut+3);
  const rarity=item.rarity_color&&/^[0-9a-f]{6}$/i.test(item.rarity_color)?{['--rarity' as string]:'#'+item.rarity_color} as CSSProperties:undefined;
  useEffect(()=>{
   const old=document.body.style.overflow;document.body.style.overflow='hidden';
@@ -95,15 +96,16 @@ export function InspectViewer({item,image,close}:Props&{close:()=>void}){
   // the viewer only closes it and never also opens the item sheet behind.
   onMouseDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();if(e.target===e.currentTarget)close()}}>
   <div ref={box} tabIndex={-1} className="ld-viewer-box" style={rarity}>
-   <header><strong>{item.title}</strong>{/* Stickers and charm have their own list below. */}<span className="ld-viewer-facts">{itemDetailText({...item,paint_index:null,stickers:null,attachments:null})}</span>
-    {link&&<span className="ld-viewer-actions"><a className="btn sm primary" href={link} title={tr('Opens this exact item in CS2. Requires the game installed.')}>{tr('Inspect in game')}</a><CopyInspectLink link={link}/></span>}
+   <header><div className="ld-viewer-name">{weapon&&<span>{weapon}</span>}<strong>{finish}</strong></div>
+    <ul className="ld-viewer-facts">{itemDetailText({...item,paint_index:null,stickers:null,attachments:null}).split(' · ').filter(Boolean).map(x=><li key={x}>{x}</li>)}</ul>
+    {link&&<div className="ld-viewer-actions"><CopyInspectLink link={link}/><a className="btn primary" href={link} title={tr('Opens this exact item in CS2. Requires the game installed.')}>{tr('Inspect in game')}</a></div>}
     <button type="button" className="ld-close" aria-label={tr('Close viewer')} onClick={close}>×</button></header>
    {live?<Viewer3D src={src} poster={image} title={item.title} mode={mode} onMode={pick} onFail={()=>{setZoom(false);setFailed(true)}}/>:
    <div className={'ld-viewer-stage'+(zoom?' zoomed':'')} onClick={()=>setZoom(z=>!z)} onMouseMove={e=>{const r=e.currentTarget.getBoundingClientRect();setOrigin(`${((e.clientX-r.left)/r.width*100).toFixed(1)}% ${((e.clientY-r.top)/r.height*100).toFixed(1)}%`)}}>
     {image?<img src={image} alt={item.title} referrerPolicy="no-referrer" style={{transformOrigin:origin}}/>:<span className="ld-noimage">{tr('No image')}</span>}
     {failed&&<div className="v3-photo"><span role="status">{tr('The 3D view is not available right now. This is the photo.')}</span><button type="button" className="btn sm primary" onClick={e=>{e.stopPropagation();setFailed(false)}}>{tr('Try 3D again')}</button></div>}
    </div>}
-   {parts.length>0&&<ul className="ld-viewer-parts" aria-label={tr('Applied stickers and charm')}>{parts.map(({part,kind},i)=>{const lines=decorationLines(part,kind,item.accessory_prices);return <li key={i}>
+   {!live&&parts.length>0&&<ul className="ld-viewer-parts" aria-label={tr('Applied stickers and charm')}>{parts.map(({part,kind},i)=>{const lines=decorationLines(part,kind,item.accessory_prices);return <li key={i}>
     <Decal part={part} kind={kind} prices={item.accessory_prices}/><span><strong>{lines[0]}</strong>{lines.length>1&&<small>{lines.slice(1).join(' · ')}</small>}</span></li>})}</ul>}
    <footer className={live?(parts.length>0&&!inspect?'live lacks':'live'):undefined}>{live?<><span>{mode==='hands'?tr('First-person view, as in the game'):tr('Drag to turn it · scroll or pinch to zoom')}</span><span className="ld-viewer-credit">{parts.length>0&&!inspect?tr('3D view by SkinHub, without the stickers and charm'):tr('3D view by SkinHub')}</span></>:<><span><span className="touch-only">{tr('Tap to zoom')}</span><span className="mouse-only">{zoom?tr('Click to zoom out'):tr('Click to zoom · move the mouse to look around')}</span></span><span>{parts.length?tr('Exact sticker placement depends on the weapon model')+(link?tr('; Inspect in game shows it as Steam does.'):'.'):tr('Steam\'s image.')}</span></>}</footer>
   </div>

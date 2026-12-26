@@ -288,6 +288,13 @@ with sync_playwright() as p:
     expect(mobile.locator(".marketgrid article").first).to_be_visible()
     assert mobile.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"),"Mobile market overflows horizontally"
     shot(mobile,"05-mobile-market.png")
+    # S26-AG: going down, the search bar leaves with the page and the header stays.
+    mobile.set_viewport_size({"width":390,"height":420}) # few listings are left here: a short screen makes the page scroll
+    mobile.locator(".marketgrid article").last.evaluate("e=>e.scrollIntoView({block:'end'})")
+    bar,head=mobile.locator(".market-toolbar").bounding_box(),mobile.locator(".topbar").bounding_box()
+    assert abs(head["y"])<1,"The header must stay at the top"
+    assert bar["y"]<head["height"]-1,f"The search bar must scroll away: {bar}"
+    mobile.evaluate("window.scrollTo(0,0)");mobile.set_viewport_size({"width":390,"height":844})
     mnav=mobile.get_by_role("navigation",name="Mobile navigation")
     for tab in ["Looking for","Inventory","Trades"]:
         mnav.get_by_role("button",name=tab).click()

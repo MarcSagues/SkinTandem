@@ -17,9 +17,9 @@ type Viewable={title:string;wear?:string|null;inspect_link?:string|null;float?:n
  * The address of the 3D view of one weapon, knife or pair of gloves, or null when it could show something else.
  * With an inspect link the certificate says it all (stickers, charm, name tag). Visitors without an account never get
  * the link, so theirs is built from what the listing already says in public: name, finish, float and pattern.
- * Only the item goes here: the rest is sent once the viewer answers, so a setting it rejects never hides the skin.
+ * Only the item and the first view go here: the rest is sent once the viewer answers, so a setting it rejects never hides the skin.
  */
-export function viewerURL(item:Viewable):string|null{
+export function viewerURL(item:Viewable,view:'gun'|'hands'|'agent'='gun'):string|null{
  if(!/^(FN|MW|FT|WW|BS)$/.test(item.wear??'')&&!item.title.startsWith('★'))return null; // cases, stickers, agents…
  const params=new URLSearchParams(),link=safeInspectLink(item.inspect_link);
  if(link)params.set('i',link.slice(link.indexOf('%20')+3));
@@ -33,6 +33,7 @@ export function viewerURL(item:Viewable):string|null{
   if(float>=0&&float<=1)params.set('float',String(float));
   if(item.paint_seed!=null)params.set('seed',String(item.paint_seed));
  }
+ if(view!=='gun')params.set('view',view); // straight to it, instead of loading two views
  params.set('hostloading','1');
  return VIEWER_ORIGIN+'/frame?'+params.toString().replace(/\+/g,'%20');
 }

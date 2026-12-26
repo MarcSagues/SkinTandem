@@ -13,6 +13,13 @@
 
 - **Ours, over the frame:** weapon, in hands or with an agent; 17 maps; agents, gloves, angles, light, camera, viewmodel and sound. They are sent with `postMessage` (protocol 2) after `hello`, never in the address, so a setting SkinHub refuses (`bad-message`) leaves the skin on screen.
 - **If the protocol changes,** a first message would blank the viewer. `hello` says the version: with another one we send nothing and show the skin without controls. Then update `viewer-options.ts`.
-- **Data:** a map's background is a video of 30 to 60 MB. Phones and people who save data start without one and choose.
+- **Data:** see S26-AN below.
 - **Left out on purpose:** changing the float, pattern, StatTrak, name or stickers. The dialog shows the skin that is being traded, not another.
 - **Agents and gloves** come from `public/assets/viewer-catalog.json`, made by `scripts/update-catalog.mjs`, with Steam's pictures. The choices stay in this browser (`skintandem.viewer3d`).
+
+## The photo first, and better graphics (S26-AN, 2026-12-26)
+
+- **What opens:** the photo; afterwards, what this browser had open last (`skintandem.viewer3d.mode`). Nothing is asked of SkinHub until somebody chooses a 3D view.
+- **The frame stays** behind the photo, not displayed, so coming back does not load it again. A hidden frame does not draw, its video is switched off and the 60 s clock stops.
+- **Sharpness:** SkinHub draws at 1.5 whatever the screen, half of what a phone shows. We send `renderScale` from the size of the box, the density of the screen and a budget of pixels. On an RTX 3060, 7 million pixels took 1.8 to 2.7 ms.
+- **Undocumented fields:** `environment.motion`, `quality.compositeQuality` and `autoRotation`. The live viewer names them itself when it gets a wrong key. With `motion: false` a map is a picture of about 80 KB, so phones have maps from the start. If SkinHub removes one it answers `bad-message` and draws the rest.

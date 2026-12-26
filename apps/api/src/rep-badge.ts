@@ -16,8 +16,8 @@ const STEAM_ID = /^7656119\d{10}$/;
 export const REP_BADGE_AT = (column: string) => `(SELECT rb.decided_at FROM rep_badges rb WHERE rb.user_id=${column} AND rb.status='GRANTED')`;
 
 /**
- * S26-AC (Marc): "+100 on CSGO-Rep". A person looks at the trader's public page there: over 100 ratings, 95 % positive or more and not
- * banned. SkinTandem never reads that site, and the badge says what was seen and when, not that the trader is safe.
+ * S26-AC (Marc): "Confirmed trader". The trader asks and a moderator decides, case by case, after looking at their public reputation
+ * (their Steam profile, csgo-rep.com…) by hand. SkinTandem never reads those sites. It is an opinion with a date, not a guarantee.
  */
 export class RepBadgeService {
   constructor(private readonly db: Database) {}
@@ -37,7 +37,7 @@ export class RepBadgeService {
       if (old?.wait) fail(409, 'ASK_LATER', 'You can ask again two weeks after the last answer');
       if (old && old.status !== 'DECLINED') return;
       await q.query("INSERT INTO rep_badges(user_id) VALUES($1) ON CONFLICT(user_id) DO UPDATE SET status='PENDING',requested_at=now(),decided_at=NULL,decided_by=NULL", [actor]);
-      const message = 'There are CSGO-Rep badges to check in Moderation.';
+      const message = 'There are traders asking to be confirmed in Moderation.';
       for (const { user_id } of await q.query<{ user_id: string }>("SELECT user_id FROM staff_roles WHERE role='moderator'"))
         // One unread notice is enough, however many people ask.
         await q.query("INSERT INTO notifications(id,user_id,trade_id,kind,message) SELECT $1,$2,NULL,'MODERATION_CASE',$3 WHERE NOT EXISTS(SELECT 1 FROM notifications n WHERE n.user_id=$2 AND n.message=$3 AND n.read_at IS NULL)", [randomUUID(), user_id, message]);
@@ -57,7 +57,7 @@ export class RepBadgeService {
   async list(actor: string) {
     await this.moderator(actor);
     const rows = await this.db.query<{ steam_id: string | null; user_id: string }>("SELECT b.user_id,u.display_name AS user_name,u.steam_id,b.status,b.requested_at,b.decided_at FROM rep_badges b JOIN users u ON u.id=b.user_id WHERE b.status<>'DECLINED' AND u.deleted_at IS NULL ORDER BY (b.status='PENDING') DESC,b.requested_at LIMIT 500");
-    return rows.map(({ steam_id, ...r }) => ({ ...r, rep_url: STEAM_ID.test(steam_id ?? '') ? 'https://csgo-rep.com/profile/' + steam_id : null, own: r.user_id === actor }));
+    return rows.map(({ steam_id, ...r }) => ({ ...r, rep_url: STEAM_ID.test(steam_id ?? '') ? 'https://csgo-rep.com/profile/' + steam_id : null, steam_url: STEAM_ID.test(steam_id ?? '') ? 'https://steamcommunity.com/profiles/' + steam_id : null, own: r.user_id === actor }));
   }
   async decide(actor: string, user: string, granted: boolean) {
     await this.moderator(actor);
@@ -66,7 +66,7 @@ export class RepBadgeService {
       const done = await q.query(`UPDATE rep_badges SET status=$2,decided_at=now(),decided_by=$3 WHERE user_id=$1 AND status IN ('PENDING','GRANTED') AND status<>$2 RETURNING user_id`, [user, granted ? 'GRANTED' : 'DECLINED', actor]);
       if (!done.length) fail(409, 'ALREADY_DECIDED', 'This request is no longer open. Reload the page.');
       await q.query("INSERT INTO notifications(id,user_id,trade_id,kind,message) VALUES($1,$2,NULL,'REP_BADGE',$3)", [randomUUID(), user,
-        granted ? 'You have the "+100 on CSGO-Rep" badge. It shows on your profile and your listings.' : 'You do not have the CSGO-Rep badge: your page there does not meet the conditions now. You can ask again in two weeks.']);
+        granted ? 'You are a confirmed trader. It shows on your profile and your listings.' : 'You are not a confirmed trader for now. You can ask again in two weeks.']);
       return { granted };
     });
   }

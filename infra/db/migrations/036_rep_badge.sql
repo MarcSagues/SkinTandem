@@ -1,5 +1,5 @@
--- S26-AC (Marc, 2026-12-26): a trader asks for the "+100 on CSGO-Rep" badge; a moderator opens their public page there, by hand,
--- and says yes or no. Only the answer and its date are kept: no rating, no text and no automatic read of that site.
+-- S26-AC (Marc, 2026-12-26): a trader asks for the "Confirmed trader" badge. A moderator looks at their public reputation by hand and
+-- decides case by case. Only the answer and its date are kept: not what was looked at, and nothing is read from other sites.
 CREATE TABLE rep_badges (
     user_id text PRIMARY KEY REFERENCES users(id),
     status text NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'GRANTED', 'DECLINED')),

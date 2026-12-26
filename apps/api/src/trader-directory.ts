@@ -51,12 +51,14 @@ export class TraderDirectory {
     return rows.map((r, i) => ({ ...r, value_minor: Number(r.value_minor), rank: i + 1 }) as Trader);
   }
 
-  async list(actor: string, q = '', offset = 0) {
-    const [all, blocks] = await Promise.all([this.ranking(), this.db.query<{ id: string }>('SELECT blocked_id AS id FROM user_blocks WHERE blocker_id=$1 UNION SELECT blocker_id FROM user_blocks WHERE blocked_id=$1', [actor])]);
-    const hidden = new Set(blocks.map(b => b.id)), found = all.filter(t => !hidden.has(t.id) && (!q || matches(t, q)));
+  async list(actor: string, q = '', offset = 0, confirmed = false) {
+    const [all, blocks, badges] = await Promise.all([this.ranking(), this.db.query<{ id: string }>('SELECT blocked_id AS id FROM user_blocks WHERE blocker_id=$1 UNION SELECT blocker_id FROM user_blocks WHERE blocked_id=$1', [actor]),
+      // Not in the remembered ranking: a badge taken off has to disappear at once.
+      this.db.query<{ id: string; at: string }>("SELECT user_id AS id,decided_at AS at FROM rep_badges WHERE status='GRANTED'")]);
+    const hidden = new Set(blocks.map(b => b.id)), badge = new Map(badges.map(b => [b.id, b.at])), found = all.filter(t => !hidden.has(t.id) && (!confirmed || badge.has(t.id)) && (!q || matches(t, q)));
     return {
       total: found.length, nextOffset: offset + PAGE < found.length ? offset + PAGE : null,
-      items: found.slice(offset, offset + PAGE).map(({ steam_id: _, ...t }) => ({ ...t, mine: t.id === actor })),
+      items: found.slice(offset, offset + PAGE).map(({ steam_id: _, ...t }) => ({ ...t, rep_badge_at: badge.get(t.id) ?? null, mine: t.id === actor })),
     };
   }
   async visible(actor: string) {
@@ -71,13 +73,13 @@ export class TraderDirectory {
 }
 
 const parse = <T>(schema: z.ZodType<T>, input: unknown): T => { const r = schema.safeParse(input); if (!r.success) fail(422, 'INVALID_INPUT', r.error.issues[0]?.message ?? 'Invalid input'); return r.data; };
-const ListQuery = z.object({ q: z.string().trim().max(64).default(''), offset: z.coerce.number().int().min(0).max(100_000).default(0) }).strict();
+const ListQuery = z.object({ q: z.string().trim().max(64).default(''), offset: z.coerce.number().int().min(0).max(100_000).default(0), confirmed: z.enum(['true', 'false']).default('false') }).strict();
 @ApiTags('Traders')
 @ApiCookieAuth('session')
 @Controller('api/v1')
 export class TraderDirectoryController {
   constructor(@Inject(DIRECTORY_SERVICE) private readonly directory: TraderDirectory) {}
-  @Get('traders') list(@Actor() actor: string, @Query() query: unknown) { const { q, offset } = parse<{ q: string; offset: number }>(ListQuery as never, query); return this.directory.list(actor, q, offset); }
+  @Get('traders') list(@Actor() actor: string, @Query() query: unknown) { const { q, offset, confirmed } = parse<{ q: string; offset: number; confirmed: string }>(ListQuery as never, query); return this.directory.list(actor, q, offset, confirmed === 'true'); }
   @Get('me/directory') visible(@Actor() actor: string) { return this.directory.visible(actor); }
   @Patch('me/directory') setVisible(@Actor() actor: string, @Body() body: unknown) { const v = parse(z.object({ visible: z.boolean().optional(), steamProfile: z.boolean().optional() }).strict(), body); return this.directory.setVisible(actor, v.visible, v.steamProfile); }
 }

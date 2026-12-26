@@ -114,3 +114,4 @@ body>.main{flex:1 0 auto;width:100%}
 .ld-owner .rep-badge{margin-top:4px}.rep-note{grid-column:1/-1;color:var(--muted);font-size:12px}
 .rep-ask{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:16px 20px}.rep-ask>div{flex:1 1 320px}.rep-ask p{margin:4px 0 0;color:var(--muted);font-size:14px}.rep-ask .rep-error{color:var(--red)}
 .rep-check{margin:0 0 12px}
+.traders-confirmed{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:4px 0 8px;cursor:pointer}.trader-who .rep-badge{margin:3px 0}

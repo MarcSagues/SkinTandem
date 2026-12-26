@@ -82,17 +82,19 @@ export function useExtensionSync(post:(items:SteamSightingItem[])=>Promise<{acce
 
 // ── S16-D (ADR-016), S26-K (ADR-019): the extension's link to this account, with its own limited token ──
 /** `canCheck`: a version that opens Steam only when asked (0.6 or later). `looked`: that check did open it. */
-export type ExtensionLink={on:boolean;account:string|null;canCheck:boolean;lastCheck:{at:number;result:string;looked:boolean}|null};
+export type ExtensionLink={on:boolean;account:string|null;canCheck:boolean;/** 0.7 and later: it can watch the offers by itself, if the person turned it on. */canAuto:boolean;steamAuto:boolean;lastCheck:{at:number;result:string;looked:boolean}|null};
 const LINK_EVENT='skintandem-link';
 const tell=(message:Record<string,unknown>)=>window.postMessage({source:'skintandem-web',...message},window.location.origin);
 /** Asks the extension to look at the person's own Steam offers now, once. Only from a button. */
 export const checkOnSteam=()=>tell({type:'CHECK_NOW'});
 export const setBackgroundCheck=(on:boolean)=>tell({type:on?'LINK_ON':'LINK_OFF'});
+/** ADR-022: only from the switch that explains it. Off until then. */
+export const setSteamAuto=(on:boolean)=>tell({type:on?'STEAM_AUTO_ON':'STEAM_AUTO_OFF'});
 /** On signing out, the extension forgets this account too. */
 export const disconnectExtension=()=>tell({type:'LINK_SIGN_OUT'});
-export const readLink=(d:unknown):ExtensionLink|null=>{const x=d as {source?:string;type?:string;on?:unknown;account?:unknown;canCheck?:unknown;lastCheck?:{at?:unknown;result?:unknown;looked?:unknown}|null};
+export const readLink=(d:unknown):ExtensionLink|null=>{const x=d as {source?:string;type?:string;on?:unknown;account?:unknown;canCheck?:unknown;canAuto?:unknown;steamAuto?:unknown;lastCheck?:{at?:unknown;result?:unknown;looked?:unknown}|null};
  if(!x||x.source!=='skintandem-ext'||x.type!=='LINK'||typeof x.on!=='boolean')return null;
- return {on:x.on,account:typeof x.account==='string'?x.account:null,canCheck:x.canCheck===true,lastCheck:x.lastCheck&&typeof x.lastCheck.at==='number'?{at:x.lastCheck.at,result:String(x.lastCheck.result),looked:x.lastCheck.looked===true}:null}};
+ return {on:x.on,account:typeof x.account==='string'?x.account:null,canCheck:x.canCheck===true,canAuto:x.canAuto===true,steamAuto:x.steamAuto===true,lastCheck:x.lastCheck&&typeof x.lastCheck.at==='number'?{at:x.lastCheck.at,result:String(x.lastCheck.result),looked:x.lastCheck.looked===true}:null}};
 /** While signed in: if the extension is here, its notices are on and it is not connected to this account, connects it. */
 export function useExtensionLink(actor:string,token:()=>Promise<{token:string}>,enabled:boolean){
  useEffect(()=>{

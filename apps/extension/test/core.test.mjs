@@ -68,11 +68,14 @@ test('only background.js uses the network; nothing touches cookies, and never pr
   }
   // It only reads Steam's trade offers pages; it writes only to SkinTandem.
   const bg = read('background.js');
-  // S26-K (ADR-019): Steam is opened only after a press. One caller of the page reader, one caller of the look, behind `look`,
-  // and only CHECK_NOW turns it on: never the timer, the browser starting or the site asking for the status.
+  // S26-K (ADR-019), ADR-022: Steam is opened after a press, or by the timer only if the person turned `steamAuto` on. One caller of the
+  // page reader, one caller of the look, behind `opened`, which starts as the press and which nothing else can set.
   assert.equal(bg.match(/steamPage\(/g).length, 2); assert.equal(bg.match(/lookAtSteam\(/g).length, 2);
-  assert.match(bg, /if \(look && w\.items\.length\) await report\(link, await lookAtSteam\(/);
-  assert.deepEqual(bg.match(/\brun\([^)]*\)/g).sort(), ['run()', 'run()', 'run()', 'run()', 'run()', 'run()', 'run(true)']);
+  assert.match(bg, /if \(opened && pending\) \{ const news = await report\(link, await lookAtSteam\(/);
+  assert.match(bg, /opened = look, pending = false;/);assert.deepEqual(bg.match(/opened = .*?;/g), ['opened = look, pending = false;', 'opened = await autoDue(w.items);']);
+  assert.match(bg, /if \(!look && steamAuto\) opened = await autoDue/);
+  assert.doesNotMatch(bg, /steamAuto: true/, 'never on by default');assert.equal(bg.match(/steamAuto: m\.type === 'STEAM_AUTO_ON'/g).length, 1, 'only the switch turns it on');
+  assert.deepEqual(bg.match(/\brun\([^)]*\)/g).sort(), ['run()', 'run()', 'run()', 'run()', 'run()', 'run()', 'run()', 'run(true)']);
   assert.match(bg, /m\.type === 'CHECK_NOW'[^\n]*await checkNow\(\);/);
   // The agreed items are added from the button's own click handler and nowhere else.
   const panel = read('steam.js');

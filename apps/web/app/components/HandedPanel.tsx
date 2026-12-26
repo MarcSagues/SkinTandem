@@ -22,7 +22,7 @@ export default function HandedPanel({trade,actor,name,nameOf,busy,onConfirm,onCa
   'wait-send':[taken?tr('{0} is sending you the offer',name):tr('Send it yourself or wait for {0}',name),late?tr('{0} has not sent it in time. You can keep waiting or cancel without penalty.',name):(until?tr('They have until {0}.',until)+' ':'')+(taken?tr('Accept it there only if it has exactly these skins.'):tr('Whoever gets there first. If you open it, it is up to you to send it.'))],
   canceled:[tr('Trade canceled'),canceled?eventText(canceled,actor,nameOf)+'. '+tr('The skins of both of you are free again.'):''],
   mobile:[tr('Confirm the offer in the Steam app'),tr('Until you confirm it, {0} does not receive it.',name)],
-  'their-turn':[tr('Waiting for {0} to accept',name),tr('The offer is on Steam. When you have your skins, say it here or check it on Steam.')],
+  'their-turn':[tr('Waiting for {0} to accept',name),tr('The offer is on Steam. When they accept it, it is marked as done here by itself in a few minutes.')],
   'your-turn':[tr('Accept the offer on Steam'),tr('Accept it there only if it has exactly these skins.')],
   checking:[tr('Offer accepted'),tr('We are checking both inventories. It finishes by itself in a few minutes.')],
   confirm:[tr('Do you have your skins?'),tr('{0} says the exchange is done.',name)],

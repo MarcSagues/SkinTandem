@@ -144,6 +144,8 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-AN | P1 | VERIFY | Claude | - | ItemPreview.tsx, Viewer3D.tsx, viewer-options.ts, preview.ts, viewer-3d.css, privacidad, ADR-021 | Marc (2026-12-26): abrir la foto, o lo último que se tuvo abierto; mejores gráficos y rendimiento del visor 3D. |
 | S26-AO | P1 | VERIFY | Claude | - | Inventory.tsx, inventory.css, card-facts.ts, scripts/launch.sh, check-upgrade.sh, docs/launch/ | Marc (2026-12-26): Editar y Quitar con el estilo nuevo, y dejar preparado lo que falta para el 29. |
 | S26-AP | P1 | VERIFY | Claude | - | LookingFor.tsx, looking-for.css, Inventory.tsx, sync-wait.ts, ItemPreview.tsx, Viewer3D.tsx, own-items.ts, ADR-021 | Marc (2026-12-26): Busco más claro en el móvil, la espera dentro del botón de sincronizar, y en el visor: arma por defecto, sin foto, y guantes y agentes propios. |
+| S26-AQ | P1 | VERIFY | Claude | - | ExtensionPage.tsx, HandedPanel.tsx, how-it-works | Marc (2026-12-26): que la página de la extensión diga que el intercambio se marca solo como hecho. |
+| S26-AR | P2 | BLOCKED | Claude | S26-AQ | extensión 0.7.0, ExtensionPage.tsx, privacidad, condiciones | Marc (2026-12-26): opción apagada por defecto para que la extensión avise si aceptan o rechazan la oferta. ADR-022. No fusionar antes de abrir. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

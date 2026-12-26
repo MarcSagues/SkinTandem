@@ -83,13 +83,13 @@ function MissingItemCheck({title,api,refresh}:{title:string;api:Api;refresh:()=>
 /** S25-C: drawn again only when this skin or its tick changes, not when any of the other 999 does. */
 const InventoryCard=memo(function InventoryCard({item,on,can,busy,margin,toggle,open,hide}:{item:Item;/** What a new listing adds to the estimate. */margin:number;on:boolean;can:boolean;busy:boolean;toggle:(id:string,on:boolean)=>void;open:(item:Item)=>void;hide:(item:Item)=>void}){
  const ready=!item.listed&&!item.reserved&&item.tradable&&!item.sync_required,priced=item.price_known!==false&&item.price_minor>0;
- return <article style={rarityStyle(item)} className={'item invitem'+(on?' bulk-selected':'')+(item.listed||ready||item.reserved?'':' locked')}>
+ return <article style={rarityStyle(item)} className={'item invitem'+(can?' can-tick':'')+(on?' bulk-selected':'')+(item.listed||ready||item.reserved?'':' locked')}>
    {can&&<label className="bulk-check"><input type="checkbox" checked={on} onChange={e=>toggle(item.id,e.target.checked)} aria-label={tr('Select ')+item.title}/></label>}
    <CardHead item={item}/>
    <SkinVisual item={item}/>
    <SkinInfo item={item}/>{/* S10-H: what a listing asks for is in Edit. */}
-   <div className={'itemfoot mi-inv-card-actions'+(ready?' inv-cut':'')}>
-    {item.reserved?<span className="listing-state reserved">{tr('Reserved in agreement')}</span>:item.listed?<div className="mi-listing-actions"><button className="btn sm" disabled={busy||!item.tradable} onClick={()=>open(item)} aria-label={tr('Edit listing for {0}',item.title)}>{tr('Edit')}</button><button className="btn sm" disabled={busy||!item.listing_id} onClick={()=>hide(item)} aria-label={tr('Hide {0}',item.title)}>{tr('Remove')}</button></div>:ready?<><span className="inv-for">{priced&&<><small>{tr('It would ask')}</small><b>{money(Math.round(item.price_minor*(1+margin/100)))}</b></>}</span><button className="offer" disabled={busy} aria-label={tr('List skin')+': '+item.title} onClick={()=>open(item)}>{tr('List')}</button></>:null}
+   <div className={'itemfoot mi-inv-card-actions'+(ready||item.listed&&!item.reserved?' inv-cut':'')}>
+    {item.reserved?<span className="listing-state reserved">{tr('Reserved in agreement')}</span>:item.listed?<div className="mi-listing-actions"><button type="button" className="cut-off" disabled={busy||!item.listing_id} onClick={()=>hide(item)} aria-label={tr('Hide {0}',item.title)}>{tr('Remove')}</button><button type="button" className="offer" disabled={busy||!item.tradable} onClick={()=>open(item)} aria-label={tr('Edit listing for {0}',item.title)}>{tr('Edit')}</button></div>:ready?<><span className="inv-for">{priced&&<><small>{tr('It would ask')}</small><b>{money(Math.round(item.price_minor*(1+margin/100)))}</b></>}</span><button className="offer" disabled={busy} aria-label={tr('List skin')+': '+item.title} onClick={()=>open(item)}>{tr('List')}</button></>:null}
    </div>
   </article>;
 });

@@ -4,7 +4,7 @@ import {tr} from '../i18n';
 import {VIEWER_ORIGIN,viewerEvent} from '../preview';
 import {ownChoices,ownItems,type ViewerCatalog as Catalog} from '../own-items';
 import {gpuSpeed} from '../gpu-speed';
-import {DEFAULT_AGENTS,MAPS,QUALITIES,autoQuality,stutters,RANGES,VIEWER_PROTOCOL,defaults,losesGloves,withScene,writeOptions,optionsPatch,parseGlove,readOptions,renderScale,sidesOf,subjectOf,viewPatch,type Quality,type RangeKey,type Subject,type ViewName,type ViewerOptions} from '../viewer-options';
+import {DEFAULT_AGENTS,MAPS,QUALITIES,autoQuality,stutters,RANGES,VIEWER_PROTOCOL,defaults,NUDGES,nudgePatch,withScene,writeOptions,optionsPatch,parseGlove,readOptions,renderScale,sidesOf,subjectOf,viewPatch,type Quality,type RangeKey,type Subject,type ViewName,type ViewerOptions} from '../viewer-options';
 /** The viewer says hello as soon as its page runs: past this, it is down or blocked. */
 const HELLO_MS=15_000;
 /** Models and textures are heavy the first time. The photo is on screen meanwhile. */
@@ -35,8 +35,7 @@ export default function Viewer3D({src,title,poster,mode,onMode,onFail}:{src:stri
  const [view,setView]=useState<ViewName>(mode),[side,setSide]=useState<string|null>(null),[panel,setPanel]=useState<Panel|null>(null),[full,setFull]=useState(false);
  const [light]=useState(lightDevice),[size,setSize]=useState<[number,number]>([0,0]);
  const [options,setOptions]=useState<ViewerOptions>(()=>{let saved=null;try{saved=localStorage.getItem(STORE)}catch{/* private window */}return readOptions(saved)});
- const [address,setAddress]=useState(()=>withScene(src,options)),bare=useRef(src),/** The view to go to once the one in between is on screen. */next=useRef<object|null>(null);
- const dressed=useRef({agent:options.agent,glove:options.glove?.join(':')??'',at:-Infinity});
+ const [address,setAddress]=useState(()=>withScene(src,options)),bare=useRef(src);
  const subject=subjectOf(title),sides=sidesOf(view,subject);
  useEffect(()=>{fail.current=onFail},[onFail]);
  const send=useCallback((patch:object)=>frame.current?.contentWindow?.postMessage({channel:'skinhub-viewer',v:VIEWER_PROTOCOL,from:'host',type:'set',patch},VIEWER_ORIGIN),[]);
@@ -54,12 +53,11 @@ export default function Viewer3D({src,title,poster,mode,onMode,onFail}:{src:stri
     greeted=true;wait();
     // Another version would blank the viewer at our first message: then the skin is shown without controls.
     if((e.data as {v?:unknown}).v===VIEWER_PROTOCOL)setLinked(true);
-   }else if(event==='ready'&&next.current){const patch=next.current;next.current=null;wait();send(patch);
    }else{clearTimeout(timer.current);if(event==='failed'){if(!greeted||(e.data as {type?:unknown}).type==='error')fail.current()}else{drawn.current=true;setShown(true);setBusy(false)}}
   };
   window.addEventListener('message',listen);
   return()=>{clearTimeout(timer.current);window.removeEventListener('message',listen)};
- },[wait,send]);
+ },[wait]);
  // Sharpness follows the box: turning the phone or going full screen changes it.
  useEffect(()=>{
   const box=stage.current;if(!box||typeof ResizeObserver==='undefined')return;let later:ReturnType<typeof setTimeout>|undefined;
@@ -80,18 +78,19 @@ export default function Viewer3D({src,title,poster,mode,onMode,onFail}:{src:stri
  // The video goes first when the computer cannot keep up.
  const motion=options.motion&&!(options.quality==='auto'&&down>0);
  useEffect(()=>{
-  if(!linked)return;
-  const patch=optionsPatch({...options,quality,motion},scale),was=dressed.current,glove=options.glove?.join(':')??'',now=performance.now(),agent=was.agent!==options.agent;
-  const lost=losesGloves(view,options.glove,agent,was.glove!==glove,now-was.at);
-  dressed.current={agent:options.agent,glove,at:agent?now:was.at};
-  if(!lost){send(patch);return}
-  // Leaving first person and coming back puts them on again. It has to be drawn in between: going back sooner, SkinHub stays
-  // behind its own loading sign for ever.
-  next.current={view:'hands'};wait();send({...patch,view:'gun'});
- },[linked,options,quality,motion,scale,view,send,wait]);
+  if(linked)send(optionsPatch({...options,quality,motion},scale));
+ },[linked,options,quality,motion,scale,send]);
+ // S26-AT: in first person SkinHub does not always draw the new agent or gloves until something else happens, like a shot.
+ const gloveKey=options.glove?.join(':')??'',vmX=useRef(options.vmX);
+ useEffect(()=>{vmX.current=options.vmX},[options.vmX]);
+ useEffect(()=>{
+  if(!linked||view!=='hands')return;
+  const timers=NUDGES.map((ms,i)=>setTimeout(()=>send(nudgePatch(vmX.current,i)),ms));
+  return()=>timers.forEach(clearTimeout);
+ },[linked,view,options.agent,gloveKey,busy,send]);
  useEffect(()=>{try{localStorage.setItem(STORE,writeOptions(options))}catch{/* private window */}},[options]);
  // A view chosen while it loads waits for the viewer to answer.
- useEffect(()=>{if(!linked||mode===view)return;const patch=viewPatch(mode,subject,side!==null);if(next.current)next.current=mode==='gun'?null:patch;else{wait();send(patch)}if(side!==null&&mode!=='hands')setSide(sidesOf(mode,subject)[0]!);setView(mode)},[linked,mode,view,side,subject,send,wait]);
+ useEffect(()=>{if(!linked||mode===view)return;wait();send(viewPatch(mode,subject,side!==null));if(side!==null&&mode!=='hands')setSide(sidesOf(mode,subject)[0]!);setView(mode)},[linked,mode,view,side,subject,send,wait]);
  useEffect(()=>{const on=()=>setFull(!!stage.current&&document.fullscreenElement===stage.current);document.addEventListener('fullscreenchange',on);return()=>document.removeEventListener('fullscreenchange',on)},[]);
  // Escape closes the panel first; the dialog leaves it to us while there is one.
  useEffect(()=>{if(!panel)return;const k=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();setPanel(null)}};window.addEventListener('keydown',k,true);return()=>window.removeEventListener('keydown',k,true)},[panel]);

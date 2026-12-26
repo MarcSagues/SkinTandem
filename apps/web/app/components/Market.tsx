@@ -101,14 +101,14 @@ export function Deal({item}:{item:Item}){
  const pct=Math.round(100*(ask-item.price_minor)/item.price_minor);if(!pct)return null;
  return <span className={'deal'+(pct<0?' deal-good':'')} title={pct<0?tr('Asks {0} % less than the estimate',-pct):tr('Asks {0} % more than the estimate',pct)}>{pct<0?'−':'+'}{Math.abs(pct)}&nbsp;%</span>;
 }
-export function SkinInfo({item,onClick,children}:{item:Item;onClick?:()=>void;children?:ReactNode}){
+export function SkinInfo({item,onClick,children,askInFoot=false}:{item:Item;onClick?:()=>void;children?:ReactNode;askInFoot?:boolean}){
  const parts=item.title.split(' | '),display=parts.length>1?parts.slice(1).join(' | '):item.title;
  const float=item.float==null?null:Number(item.float),valid=float!=null&&Number.isFinite(float);
  return <div className="itembody">
   {parts.length>1&&<div className="itemtype">{parts[0]}</div>}
   {onClick?<button type="button" className="itemname skin-title-button" title={item.title} onClick={onClick}>{display}</button>:<div className="itemname" title={item.title}>{display}</div>}
   <div className="pricebar"><span className="price" title={estimateTitle(item)}><PriceTag item={item}/></span>{(!item.tradable||item.reserved||item.sync_required)&&<Availability item={item}/>}</div>
-  {askingPrice(item)!==null&&<div className="asking-line" title={item.ask_minor?tr('Price set by the owner. A minimum only warns; offers are never blocked.'):tr('Asking price = estimate + the seller\'s margin. A minimum only warns; offers are never blocked.')}>{tr('Asking')}{' '}{money(askingPrice(item)!)}<Deal item={item}/>{minimumOffer(item)!==null&&<> {' '}{tr('· min')}{' '}{money(minimumOffer(item)!)}</>}</div>}
+  {!askInFoot&&askingPrice(item)!==null&&<div className="asking-line" title={item.ask_minor?tr('Price set by the owner. A minimum only warns; offers are never blocked.'):tr('Asking price = estimate + the seller\'s margin. A minimum only warns; offers are never blocked.')}>{tr('Asking')}{' '}{money(askingPrice(item)!)}<Deal item={item}/>{minimumOffer(item)!==null&&<> {' '}{tr('· min')}{' '}{money(minimumOffer(item)!)}</>}</div>}
   {/* S10-G: one line of facts (float · phase · Fade % · pattern); stickers are on the image, the rest in the pop-up. */}
   {(()=>{const f=cardFacts(item);return <div className="itemdata" title={metadataTooltip(item)}><span>{f.left}</span>{f.right&&<span>{f.right}</span>}</div>})()}
   {valid&&<div className="floatline" title={tr('Float {0}',formatItemFloat(item.float))}><i style={{left:`${Math.min(100,Math.max(0,float!*100))}%`}}/></div>}
@@ -156,8 +156,10 @@ export function MarketCard({listing,listMode,onDetail,onOffer,onEdit}:{listing:L
  return <article className={`item market-card${listMode?' listitem':''}`} style={rarityStyle(listing)} onClick={e=>{if(!(e.target as HTMLElement).closest('button,a'))onDetail()}}>
   <CardHead item={listing}/>
   <SkinVisual item={listing} onClick={onDetail}/>
-  <SkinInfo item={listing} onClick={onDetail}/>
-  <div className="itemfoot">
+  <SkinInfo item={listing} onClick={onDetail} askInFoot/>
+  {/* S26-AD: what they ask on one side of the cut, your answer on the other. */}
+  <div className="itemfoot cutfoot">
+   <span className="cut-ask" title={listing.ask_minor?tr('Price set by the owner. A minimum only warns; offers are never blocked.'):tr('Asking price = estimate + the seller\'s margin. A minimum only warns; offers are never blocked.')}>{askingPrice(listing)!==null&&<><small>{tr('Asking')}<Deal item={listing}/></small><b>{money(askingPrice(listing)!)}</b>{minimumOffer(listing)!==null&&<small>{tr('min')} {money(minimumOffer(listing)!)}</small>}</>}</span>
    {listing.mine?onEdit?<button className="offer offer-cta mine-edit" title={tr('Your listing')} aria-label={tr('Edit listing for {0}',listing.title)} onClick={onEdit}>{tr('Edit')}</button>:<span className="listing-state listed">{tr('Your listing')}</span>:<button className="offer offer-cta" onClick={onOffer}>{tr('Offer')}</button>}
   </div>
  </article>

@@ -29,3 +29,11 @@
 
 - **Replaces «The photo first»:** inspecting opens the weapon in 3D, or the view that was open last. The photo is only for items without 3D and for when the viewer fails, so the frame no longer hides behind it. SkinHub gets the visitor's request when they press Inspect; /privacy says so.
 - **Gloves and agents:** all of them, or the ones in your inventory. Your gloves go with their own float and pattern. The list comes from the inventory the page already has (`own-items.ts`), is matched by name in this browser and is not sent anywhere; only the chosen pair goes to SkinHub. Choosing closes the panel.
+
+## Faster, and gloves that stay on (S26-AS, 2026-12-26)
+
+- **Replaces «never in the address» (S26-AM):** the first address names the map, the agent and the gloves. Without them SkinHub first downloads its own (Dust II, agent 5036) and then ours. If `hello` reports a problem, the frame loads once more with the skin alone. The background never goes in the address: there it is always the video.
+- **Lost gloves:** when the agent changes in first person, or gloves are chosen while a new agent loads, SkinHub leaves plain dark gloves. Leaving first person and coming back puts them on. It has to wait for `ready` in between: going back sooner leaves SkinHub behind its own loading sign.
+- **Video off by default,** also on computers, and off once for whoever had it from the old default. It is 2560×1440 and 30 to 60 MB per map. Each map still needs 2 MB of lighting, which we cannot avoid.
+- **Lighter automatic quality:** at most «High», now 1.5 on an ordinary screen (it was 2, or 3 in «Ultra»). «Ultra» stays by hand. On a computer it steps down under 40 frames a second, is measured again after a change of map or view, and drops the video first.
+- **No `backdrop-filter` over the viewer:** the browser had to blur again on every frame.

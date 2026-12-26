@@ -20,7 +20,7 @@ export default function ExtensionPage(){
    <li><div className="ext-art" aria-hidden="true">{ART[0]}</div><strong>{tr('Adds the agreed items')}</strong><p>{tr('Press its button in Steam\'s trade window and it adds exactly what you both accepted, on both sides.')}</p></li>
    <li><div className="ext-art" aria-hidden="true">{ART[1]}</div><strong>{tr('Labels the offer')}</strong><p>{tr('It adds the trade code to the offer message, so you both recognise it.')}</p></li>
    <li><div className="ext-art" aria-hidden="true">{ART[2]}</div><strong>{tr('Brings back the offer number')}</strong><p>{tr('You press Send on Steam. It then takes you to the trade room with the number filled in.')}</p></li>
-   <li><div className="ext-art" aria-hidden="true">{ART[3]}</div><strong>{tr('Checks it on Steam when you ask')}</strong><p>{tr('Press “Check on Steam” in the trade and it looks once at your own trade offers. It never opens Steam by itself.')}</p></li>
+   <li><div className="ext-art" aria-hidden="true">{ART[3]}</div><strong>{tr('SkinTandem marks it as done')}</strong><p>{tr('It sees the skins change hands in both public inventories, in a few minutes. You press nothing.')}</p></li>
   </ol>
   <aside className="safety-notice ext-risk" role="note"><strong>{tr('Valve has not authorised this extension.')}</strong> {tr('The Steam Subscriber Agreement forbids programs that automate actions on Steam, and Valve could restrict your account for using it. If you do not want that risk, make the trade by hand: everything works without it.')} <a href="https://store.steampowered.com/subscriber_agreement/" target="_blank" rel="noopener noreferrer">{tr('Steam Subscriber Agreement')}</a></aside>
   <section className="panel ext-install" aria-labelledby="ext-install">
@@ -43,7 +43,8 @@ export default function ExtensionPage(){
     <li>{tr('Work on a Steam link that you did not open from SkinTandem.')}<small>{tr('Forged links get a warning instead.')}</small></li>
    </ul></section>
    <section aria-labelledby="ext-limits"><h2 id="ext-limits">{tr('Good to know')}</h2><ul className="ext-list">
-    <li>{tr('It reads your Steam trade offers page only when you ask, or when you open that page yourself.')}<small>{tr('It tells SkinTandem the state of the offers in your agreed trades. The rest are neither kept nor sent.')}</small></li>
+    <li>{tr('You do not have to check anything on Steam.')}<small>{tr('In a hurry, or is an inventory private? Press “Check on Steam” in the trade and the extension looks once at your own offers.')}</small></li>
+    <li>{tr('The extension reads your Steam trade offers page only when you ask, or when you open that page yourself.')}<small>{tr('It tells SkinTandem the state of the offers in your agreed trades. The rest are neither kept nor sent.')}</small></li>
     <li>{tr('If an item is missing or Steam\'s page has changed, it selects nothing and tells you.')}<small>{tr('You add the items by hand, as without the extension.')}</small></li>
     <li>{tr('The other trader does not need it.')}<small>{tr('What your browser sees is checked against both public inventories. It never changes reputation.')}</small></li>
    </ul></section>

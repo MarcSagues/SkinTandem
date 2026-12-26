@@ -37,6 +37,17 @@
 
 Móvil lento simulado (4G lento, procesador cuatro veces más lento): portada 2,9 s y mercado 2,7 s hasta ver lo principal (Google recomienda 2,5), sin saltos de contenido. En vivo, una página del mercado responde en unos 60 ms.
 
+**S26-T (25-12), misma máquina y mismo móvil simulado (1,6 Mb/s, 150 ms, procesador cuatro veces más lento), mediana de 5:**
+
+| Página | Antes | Después |
+| --- | --- | --- |
+| Portada, hasta ver lo principal | 2,60 s | 2,26 s |
+| Portada, saltos de contenido (bueno: menos de 0,1) | 0,25 | 0,001 |
+| Mercado sin cuenta, hasta ver lo principal | 3,24 s | 3,07 s |
+| Código que baja un visitante | 258 KB | 210 KB |
+
+Google recomienda 2,5 s: la portada ya cumple y el mercado todavía no.
+
 ## Límites reales y cuándo crecer
 
 | Límite | Dónde está | Señal | Qué hacer |

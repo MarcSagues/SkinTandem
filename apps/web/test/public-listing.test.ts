@@ -26,6 +26,6 @@ test('a bad id never reaches the API, and an API failure keeps the general descr
 });
 test('a visitor browses the Market; every other screen still asks to sign in',()=>{
  const page=readFileSync(new URL('../app/page.tsx',import.meta.url),'utf8'),guest=readFileSync(new URL('../app/components/GuestMarket.tsx',import.meta.url),'utf8');
- assert.match(page,/\/\^\\\/market\\\/\?\$\/\.test\(window\.location\.pathname\)\)return <GuestMarket/);
+ assert.match(page,/if\(onMarket\(\)\)return <GuestMarket/);assert.match(page,/onMarket=\(\)=>\/\^\\\/market/);
  assert.match(guest,/credentials:'omit'/);assert.match(guest,/'\/public'\+path/);
 });

@@ -26,17 +26,18 @@ import {ACCENTS,applyAppearance,loadAppearance,saveAppearance,themeTokens,resolv
 export type ListingDefaults={defaultMarginPct:number;defaultMaxDiscountPct:number|null};
 type Section='profile'|'steam'|'listings'|'device'|'account';
 type Auto={available:boolean;on:boolean;minMinor:number};
-const nothing={visible:null,steamProfile:null,auto:null,autoMin:0,margin:null,discount:null};
+const nothing={visible:null,steamProfile:null,auto:null,autoMin:0,margin:null,discount:null,alerts:null};
 /** S26-AF: every control writes in `edits`; the bar at the bottom saves them together or throws them away. */
 export default function Settings({api,me,unsaved,onSetupChanged,onExtension}:{api:Api;me:Me|null;/** Tells the page to ask before leaving. */unsaved:React.RefObject<boolean>;onSetupChanged?:()=>void;onExtension?:()=>void}){
  const ext=useExtension(),push=usePush(api);
  const [section,setSection]=useState<Section>('profile'),[badgeAt,setBadgeAt]=useState<string|null>(null);
  const [look,setLook]=useState<Appearance>(()=>loadAppearance()),[heat,setHeat]=useState(()=>answer()==='yes');
- const [server,setServer]=useState<Pick<Saved,'visible'|'steamProfile'|'auto'|'autoMin'|'margin'|'discount'>>(nothing);
+ const [server,setServer]=useState<Pick<Saved,'visible'|'steamProfile'|'auto'|'autoMin'|'margin'|'discount'|'alerts'>>(nothing);
  const [edits,setEdits]=useState<Edits>({}),[rates,setRates]=useState<RateTable|null>(null),[busy,setBusy]=useState(false),[note,setNote]=useState<{tone:'green'|'red';text:string}|null>(null);
  useEffect(()=>{let live=true;const got=(x:Partial<Saved>)=>{if(live)setServer(s=>({...s,...x}))};
   api<ListingDefaults>('/me/settings').then(d=>got({margin:d.defaultMarginPct,discount:d.defaultMaxDiscountPct}),()=>{});
   api<{visible:boolean;steamProfile:boolean}>('/me/directory').then(r=>got({visible:r.visible,steamProfile:r.steamProfile}),()=>{});
+  api<{on:boolean}>('/me/skin-alerts').then(r=>got({alerts:r.on}),()=>{});
   api<Auto>('/me/auto-list').then(r=>{if(r.available)got({auto:r.on,autoMin:r.minMinor})},()=>{});
   return()=>{live=false}},[api]);
  const saved:Saved={...server,...look,heatmaps:heat,push:push.state===null?null:push.state==='on',locale,currency};
@@ -64,6 +65,7 @@ export default function Settings({api,me,unsaved,onSetupChanged,onExtension}:{ap
   if(has('visible','steamProfile'))await part(async()=>{const x={...(has('visible')?{visible:edits.visible!}:{}),...(has('steamProfile')?{steamProfile:edits.steamProfile!}:{})};await api('/me/directory','PATCH',x);setServer(s=>({...s,...x}))});
   if(has('margin','discount'))await part(async()=>{const x={margin:parsePercent(margin),discount:discountOf(discount)};await api('/me/settings','PATCH',{defaultMarginPct:x.margin,defaultMaxDiscountPct:x.discount});setServer(s=>({...s,...x}))});
   if(has('auto','autoMin'))await part(async()=>{const r=await api<Auto>('/me/auto-list','PUT',{on:edits.auto??server.auto,minMinor:has('autoMin')?toEuroCents(autoMin)??0:server.autoMin});setServer(s=>({...s,auto:r.on,autoMin:r.minMinor}))});
+  if(has('alerts'))await part(async()=>{const r=await api<{on:boolean}>('/me/skin-alerts','PUT',{on:edits.alerts});setServer(s=>({...s,alerts:r.on}))});
   if(has('mode','accent')){saveAppearance({mode,accent});setLook({mode,accent})}
   if(has('heatmaps')){unsaved.current=false;setAnswer(edits.heatmaps!);setHeat(edits.heatmaps!)}
   // These two reload the page, so they wait until everything else is safe.
@@ -77,7 +79,7 @@ export default function Settings({api,me,unsaved,onSetupChanged,onExtension}:{ap
  const m=parsePercent(margin),d=discount.trim()===''?null:parsePercent(discount),known=margin.trim()!==''&&Number.isFinite(m)&&(d===null||Number.isFinite(d));
  const ask=100_00*(1+m/100),floor=d===null?null:ask*(1-d/100);
  // Five short places instead of one long page. All of them stay mounted: what was typed in one is there on the way back.
- const SECTIONS:{id:Section;label:string;fields:Field[]}[]=[{id:'profile',label:tr('Profile'),fields:['visible','steamProfile']},{id:'steam',label:'Steam',fields:[]},{id:'listings',label:tr('Listings'),fields:['auto','autoMin','margin','discount']},{id:'device',label:tr('Device'),fields:['mode','accent','locale','currency','push','heatmaps']},{id:'account',label:tr('Account'),fields:[]}];
+ const SECTIONS:{id:Section;label:string;fields:Field[]}[]=[{id:'profile',label:tr('Profile'),fields:['visible','steamProfile']},{id:'steam',label:'Steam',fields:[]},{id:'listings',label:tr('Listings'),fields:['auto','autoMin','margin','discount']},{id:'device',label:tr('Device'),fields:['mode','accent','locale','currency','push','heatmaps']},{id:'account',label:tr('Account'),fields:['alerts']}];
  const seen=edits.visible??server.visible??false,steamLink=edits.steamProfile??server.steamProfile??true;
  const tile=(mode:'dark'|'light')=>{const t=themeTokens(mode,accent);return <b key={mode} style={{background:t.bg,'--line':t['border-light'],'--accent':t.accent} as React.CSSProperties}/>};
  return <section className="set-page">
@@ -106,7 +108,7 @@ export default function Settings({api,me,unsaved,onSetupChanged,onExtension}:{ap
     <div className="set-row"><div><strong>{tr('Currency')}</strong><small>{rateNote()}</small></div><CurrencyPicker label={false} value={edits.currency??currency} onPick={(c,table)=>{setRates(table);edit({currency:c})}}/></div>
     <PushSetting push={push} checked={edits.push??saved.push??false} onChange={on=>edit({push:on})}/>{!me?.is_moderator&&<HeatmapsSetting checked={edits.heatmaps??heat} onChange={on=>edit({heatmaps:on})}/>}
    </div></section>
-   <div className="set-group" hidden={section!=='account'}><AccountData api={api}/></div>
+   <div className="set-group" hidden={section!=='account'}><section aria-labelledby="notices-title"><h2 id="notices-title">{tr('Notifications')}</h2><div className="set-rows"><div className="set-row"><div><label htmlFor="set-skin-alerts"><strong>{tr('Tell me about skins')}</strong></label><small>{tr('When someone lists a skin you are looking for, or one you saved gets cheaper or goes away.')}</small></div><input id="set-skin-alerts" type="checkbox" role="switch" checked={edits.alerts??server.alerts??true} disabled={server.alerts===null} onChange={e=>edit({alerts:e.target.checked})}/></div></div></section><AccountData api={api}/></div>
    <div className={'set-bar'+(dirty||note?' on':'')} role="region" aria-label={tr('Unsaved changes')}>{(dirty||note)&&<div className="set-bar-in">
      <div className="set-bar-text">{dirty&&<strong role="status">{changed.length===1?tr('1 unsaved change'):tr('{0} unsaved changes',changed.length)}</strong>}{note&&<span className={note.tone} role={note.tone==='red'?'alert':'status'}>{note.text}</span>}</div>
      {dirty&&<><button type="button" className="btn outline" disabled={busy} onClick={()=>{setEdits({});setNote(null)}}>{tr('Discard')}</button><button type="button" className="btn primary" disabled={busy} onClick={()=>void save()}>{busy?tr('Saving…'):tr('Save changes')}</button></>}

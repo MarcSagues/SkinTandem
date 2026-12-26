@@ -48,6 +48,7 @@ final class Notices: NSObject, WKScriptMessageHandlerWithReply {
     fileprivate func tapped(_ info: [AnyHashable: Any]) {
         var path = "/trades"
         if let trade = info["trade"] as? String, trade.range(of: "^[A-Za-z0-9_-]{1,100}$", options: .regularExpression) != nil { path += "/" + trade }
+        else if let place = info["open"] as? String, ["looking-for", "market"].contains(place) { path = "/" + place }
         if let open { open(path) } else { pending = path }
     }
 }

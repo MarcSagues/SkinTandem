@@ -17,6 +17,9 @@ const T = {
   AGREEMENT_CANCELED: ['Han cancelado el intercambio', 'The trade was canceled'],
   AGREEMENT_NOT_SENT: ['Han cancelado el intercambio', 'The trade was canceled'],
   MESSAGE_RECEIVED: ['Tienes un mensaje nuevo', 'You have a new message'],
+  REQUEST_MATCH: ['Han publicado una skin que buscas', 'Someone listed a skin you are looking for'],
+  SAVED_CHEAPER: ['Ha bajado una skin que guardaste', 'A skin you saved is cheaper now'],
+  SAVED_GONE: ['Ya no está una skin que guardaste', 'A skin you saved is no longer available'],
   AUTO_LISTED: ['Hemos publicado tus skins nuevas', 'Your new skins are on the Market'],
   MODERATION_CASE: ['Hay un caso que solo puedes revisar tú', 'There is a case only you can review'],
   SANCTION_ISSUED: ['Aviso sobre tu cuenta', 'Notice about your account'],
@@ -40,7 +43,7 @@ self.addEventListener('push', e => e.waitUntil((async () => {
   const open = await self.clients.matchAll({ type: 'window' });
   if (trade && open.some(c => c.visibilityState === 'visible' && c.focused && new URL(c.url).pathname === '/trades/' + trade)) return;
   // One notice per trade: a newer one takes its place.
-  await self.registration.showNotification('SkinTandem', { body: n ? text(n.kind) : NEWS[es ? 0 : 1], icon: '/apple-icon.png', badge: '/apple-icon.png', tag: trade || 'news', renotify: true, data: { path: trade ? '/trades/' + trade : '/' } });
+  await self.registration.showNotification('SkinTandem', { body: n ? text(n.kind) : NEWS[es ? 0 : 1], icon: '/apple-icon.png', badge: '/apple-icon.png', tag: trade || 'news', renotify: true, data: { path: trade ? '/trades/' + trade : n && n.kind === 'REQUEST_MATCH' ? '/looking-for' : '/' } });
 })()));
 self.addEventListener('notificationclick', e => {
   e.notification.close();

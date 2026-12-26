@@ -29,8 +29,11 @@ test('previews use the public origin; icons, fonts and the share image exist',()
 });
 
 test('S26-C: public pages are in the map, private ones are not, and every page says its address',async()=>{
- const {default:sitemap}=await import('../app/sitemap'),urls=sitemap().map(x=>new URL(x.url).pathname);
- assert.deepEqual(urls,['/','/market','/how-it-works','/privacy','/terms']);
+ const {default:sitemap}=await import('../app/sitemap'),real=globalThis.fetch;
+ // S26-S: with the API down the map still has the fixed pages; with it, one page per skin on offer.
+ globalThis.fetch=async()=>new Response(JSON.stringify({items:[{slug:'ak-47-redline'}]}));const withSkins=(await sitemap()).map(x=>new URL(x.url).pathname);
+ globalThis.fetch=async()=>{throw Error('down')};const urls=(await sitemap()).map(x=>new URL(x.url).pathname);globalThis.fetch=real;
+ assert.deepEqual(urls,['/','/market','/skins','/how-it-works','/privacy','/terms']);assert.deepEqual(withSkins,[...urls,'/skins/ak-47-redline']);
  const r=robots() as {sitemap:string;rules:{allow:string[]}};assert.match(r.sitemap,/\/sitemap\.xml$/);for(const u of urls.slice(1))assert.ok(r.rules.allow.includes(u),u);
  for(const f of ['layout','privacy/page','terms/page','how-it-works/page'])assert.match(readFileSync(new URL('app/'+f+'.tsx',web),'utf8'),/canonical:/,f);
  // The promise made in public is the one the API keeps.

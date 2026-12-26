@@ -1,13 +1,14 @@
 // S26-AJ (ADR-020): notices of the iPhone app. Apple is a local HTTP/2 server; nothing leaves the machine.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http2';
 import { createPublicKey, generateKeyPairSync, verify } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { connectDb, migrate } from '../src/db.ts';
 import { vapidKey } from '../src/derived-keys.ts';
 import { pushEndpoint, WebPush } from '../src/web-push.ts';
-import { appleDevice, applePayload, ApplePush } from '../src/apple-push.ts';
+import { KNOWN, appleDevice, applePayload, ApplePush } from '../src/apple-push.ts';
 import { testConfig } from './db-target.ts';
 
 const A = 'a'.repeat(64), B = 'b'.repeat(64), url = (d: string) => 'https://api.push.apple.com/3/device/' + d;
@@ -34,7 +35,13 @@ test('only the exact address of a phone is accepted', () => {
 
 test('Apple gets a kind and a trade, never names, skins or messages', () => {
   assert.deepEqual(applePayload({ kind: 'OFFER_SENT', tradeId: 't-1' }), { aps: { alert: { 'loc-key': 'PUSH_OFFER' }, sound: 'default', 'thread-id': 't-1' }, trade: 't-1' });
+  assert.deepEqual(applePayload({ kind: 'REQUEST_MATCH', tradeId: null }), { aps: { alert: { 'loc-key': 'PUSH_REQUEST_MATCH' }, sound: 'default' }, open: 'looking-for' });
   assert.deepEqual(applePayload({ kind: 'SOMETHING_NEW', tradeId: null }), { aps: { alert: { 'loc-key': 'PUSH_NEWS' }, sound: 'default' } });
+});
+
+test('every sentence the server can ask for exists in the app, in both languages', () => {
+  const strings = JSON.parse(readFileSync('apps/ios/SkinTandem/Localizable.xcstrings', 'utf8')).strings;
+  for (const kind of [...KNOWN, 'OFFER', 'NEWS']) for (const l of ['es', 'en']) assert.ok(strings['PUSH_' + kind]?.localizations[l]?.stringUnit.value, kind + ' ' + l);
 });
 
 test('one signed token for many notices, and a new one before the hour', () => {

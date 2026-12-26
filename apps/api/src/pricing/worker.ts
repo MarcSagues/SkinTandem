@@ -17,9 +17,11 @@ async function main(){
   await migrate(db,config);
   // ADR-012: with CSFloat as the main source, the Skinport catalog stays fresh as the fallback.
   // Each service keeps its own lease and interval in pricing_refresh, so a cycle with nothing due is one query.
+  // S26-R (ADR-020): real sales instead of asking prices, only when the operator turns it on.
+  const sales=process.env.PRICE_SALES==='1',catalog=()=>new CatalogRefreshService(db,new SkinportCatalogClient(fetch,30_000,undefined,sales));
   const services:{provider:'csfloat'|'skinport';service:{refresh():Promise<string>}}[]=provider==='csfloat'
-   ?[{provider:'csfloat',service:new CSFloatRefresh(db,new CSFloatClient(process.env.CSFLOAT_API_KEY))},{provider:'skinport',service:new CatalogRefreshService(db,new SkinportCatalogClient())}]
-   :[{provider:'skinport',service:new CatalogRefreshService(db,new SkinportCatalogClient())}];
+   ?[{provider:'csfloat',service:new CSFloatRefresh(db,new CSFloatClient(process.env.CSFLOAT_API_KEY))},{provider:'skinport',service:catalog()}]
+   :[{provider:'skinport',service:catalog()}];
   do{
    for(const {provider:name,service} of services){
     try{const result=await service.refresh();console.log(JSON.stringify({msg:'pricing_refresh',provider:name,result}));if(process.argv.includes('--once')&&name===provider&&result!=='OK'&&result!=='COOLDOWN')process.exitCode=1}

@@ -69,11 +69,12 @@ export class InventorySyncService {
       FROM pricing_refresh WHERE provider=main_price_feed()`);
     // ADR-012: the Skinport catalog backs CSFloat up whenever CSFloat has no current estimate.
     const [fallback]=feed?.provider==='csfloat'?await this.db.query<{last_success_at:string|null;quote_count:number|null;fresh:boolean}>("SELECT last_success_at,quote_count,last_success_at>=now()-interval '24 hours' AS fresh FROM pricing_refresh WHERE provider='skinport'"):[];
+    const [sold]=feed?await this.db.query<{sales:boolean}>("SELECT EXISTS(SELECT 1 FROM skinport_catalog WHERE basis<>'listing') AS sales"):[];
     const next = sync ? new Date(Math.max(new Date(sync.last_attempt_at).getTime() + this.cooldownFor(sync.last_result) * 1000,sync.lease_until?new Date(sync.lease_until).getTime():0)) : null;
     return {
       available: eligible.ok,
       detailsProviderAvailable:Boolean(this.inspection),
-      pricing:feed?{provider:feed.provider,failureStage:feed.failure_stage,httpStatus:feed.failure_http,keyMissing:feed.key_missing,retryAt:feed.next_attempt_at,result:feed.last_result,lastSuccessAt:feed.last_success_at,refreshing:Boolean(feed.refreshing),fresh:Boolean(feed.fresh),quoteCount:feed.quote_count,quota:feed.rate_limit!=null?{limit:feed.rate_limit,remaining:feed.rate_remaining,resetAt:feed.rate_reset_at}:null,fallback:feed.provider==='csfloat'?{provider:'skinport',lastSuccessAt:fallback?.last_success_at??null,quoteCount:fallback?.quote_count??null,fresh:Boolean(fallback?.fresh)}:null}:null,
+      pricing:feed?{provider:feed.provider,sales:Boolean(sold?.sales),failureStage:feed.failure_stage,httpStatus:feed.failure_http,keyMissing:feed.key_missing,retryAt:feed.next_attempt_at,result:feed.last_result,lastSuccessAt:feed.last_success_at,refreshing:Boolean(feed.refreshing),fresh:Boolean(feed.fresh),quoteCount:feed.quote_count,quota:feed.rate_limit!=null?{limit:feed.rate_limit,remaining:feed.rate_remaining,resetAt:feed.rate_reset_at}:null,fallback:feed.provider==='csfloat'?{provider:'skinport',lastSuccessAt:fallback?.last_success_at??null,quoteCount:fallback?.quote_count??null,fresh:Boolean(fallback?.fresh)}:null}:null,
       reason: eligible.ok ? null : eligible.code,
       message: eligible.ok ? null : eligible.message,
       inventoryVisibility: setup?.inventory_visibility ?? 'UNKNOWN',

@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {pending,wrong,type Saved} from '../app/settings-draft';
 import {toEuroCents} from '../app/currency';
-const saved:Saved={visible:false,steamProfile:true,push:false,heatmaps:false,auto:true,autoMin:150,margin:8,discount:null,mode:'dark',accent:'amber',locale:'es',currency:'EUR'};
+const saved:Saved={visible:false,steamProfile:true,push:false,heatmaps:false,alerts:true,auto:true,autoMin:150,margin:8,discount:null,mode:'dark',accent:'amber',locale:'es',currency:'EUR'};
 const cents=(t:string)=>toEuroCents(t,1);
 test('only what ends up different is a change',()=>{
  assert.deepEqual(pending(saved,{},cents),[]);

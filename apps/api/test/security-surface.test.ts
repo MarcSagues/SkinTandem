@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeApp } from '../src/app.ts';
 
-const PUBLIC = ['GET /auth/capabilities', 'GET /auth/session', 'GET /auth/steam/callback', 'GET /auth/steam/start', 'GET /extension/watch', 'GET /health/live', 'GET /health/ready', 'GET /public/exchange-rates', 'GET /public/listings', 'GET /public/listings/{id}', 'GET /public/market', 'GET /public/status',
+const PUBLIC = ['GET /auth/capabilities', 'GET /auth/session', 'GET /auth/steam/callback', 'GET /auth/steam/start', 'GET /extension/watch', 'GET /health/live', 'GET /health/ready', 'GET /public/exchange-rates', 'GET /public/listings', 'GET /public/listings/{id}', 'GET /public/market', 'GET /public/skins', 'GET /public/skins/{slug}', 'GET /public/status',
   'POST /auth/demo', 'POST /auth/logout', 'POST /auth/steam/start', 'POST /extension/disconnect', 'POST /extension/observations', 'POST /public/client-error', 'POST /public/visit'].sort();
 const ORIGIN = 'http://localhost:3000';
 async function withApi(fn: (url: string, routes: { method: string; path: string }[], as: (actor: string) => Promise<Record<string, string>>) => Promise<void>) {

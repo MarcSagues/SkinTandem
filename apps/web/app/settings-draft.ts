@@ -5,9 +5,9 @@ import {toEuroCents} from './currency';
 import type {Appearance} from './themes';
 
 /** null: not known (still loading, or not offered here). */
-export type Saved={visible:boolean|null;steamProfile:boolean|null;push:boolean|null;heatmaps:boolean|null;auto:boolean|null;autoMin:number;margin:number|null;discount:number|null;mode:Appearance['mode'];accent:Appearance['accent'];locale:string;currency:string};
+export type Saved={visible:boolean|null;steamProfile:boolean|null;push:boolean|null;heatmaps:boolean|null;/** News about skins looked for or saved. */alerts:boolean|null;auto:boolean|null;autoMin:number;margin:number|null;discount:number|null;mode:Appearance['mode'];accent:Appearance['accent'];locale:string;currency:string};
 /** The three amounts are kept as typed. */
-export type Edits=Partial<{visible:boolean;steamProfile:boolean;push:boolean;heatmaps:boolean;auto:boolean;autoMin:string;margin:string;discount:string;mode:Appearance['mode'];accent:Appearance['accent'];locale:string;currency:string}>;
+export type Edits=Partial<{visible:boolean;steamProfile:boolean;push:boolean;heatmaps:boolean;alerts:boolean;auto:boolean;autoMin:string;margin:string;discount:string;mode:Appearance['mode'];accent:Appearance['accent'];locale:string;currency:string}>;
 export type Field=keyof Edits;
 
 export const discountOf=(text:string)=>text.trim()===''?null:parsePercent(text);

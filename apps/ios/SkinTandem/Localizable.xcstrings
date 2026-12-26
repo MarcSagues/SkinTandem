@@ -386,6 +386,57 @@
           }
         }
       }
+    },
+    "PUSH_REQUEST_MATCH": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone listed a skin you are looking for"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Han publicado una skin que buscas"
+          }
+        }
+      }
+    },
+    "PUSH_SAVED_CHEAPER": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A skin you saved is cheaper now"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ha bajado una skin que guardaste"
+          }
+        }
+      }
+    },
+    "PUSH_SAVED_GONE": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A skin you saved is no longer available"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no está una skin que guardaste"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

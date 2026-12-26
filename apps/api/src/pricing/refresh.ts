@@ -25,9 +25,9 @@ export class CatalogRefreshService{
     // Replace atomically. Removed/missing quotes do not keep a stale value after a complete fetch.
     await q.exec('DELETE FROM skinport_catalog');
     const quotes=result.quotes;
-    await q.query(`INSERT INTO skinport_catalog(market_hash_name,variant,price_minor,observed_at,quantity)
-     SELECT * FROM unnest($1::text[],$2::text[],$3::int[],$4::timestamptz[],$5::int[])`,
-     [quotes.map(x=>x.marketHashName),quotes.map(x=>x.variant),quotes.map(x=>x.priceMinor),quotes.map(x=>x.observedAt),quotes.map(x=>x.quantity)]);
+    await q.query(`INSERT INTO skinport_catalog(market_hash_name,variant,price_minor,observed_at,quantity,basis)
+     SELECT * FROM unnest($1::text[],$2::text[],$3::int[],$4::timestamptz[],$5::int[],$6::text[])`,
+     [quotes.map(x=>x.marketHashName),quotes.map(x=>x.variant),quotes.map(x=>x.priceMinor),quotes.map(x=>x.observedAt),quotes.map(x=>x.quantity),quotes.map(x=>x.basis??'listing')]);
     await q.query("UPDATE pricing_refresh SET attempt_id=NULL,lease_until=NULL,last_result='OK',last_success_at=now(),quote_count=$1 WHERE provider='skinport' AND attempt_id=$2",[quotes.filter(x=>x.priceMinor!==null).length,attempt]);
     return 'OK';
    }

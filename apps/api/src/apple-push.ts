@@ -11,12 +11,12 @@ const DEVICE = /^[0-9a-f]{64,200}$/, TIMEOUT_MS = 10_000, TOKEN_MS = 40 * 60_000
 export const appleDevice = (endpoint: string) => endpoint.startsWith(APPLE_HOST + APPLE_PATH) && DEVICE.test(endpoint.slice((APPLE_HOST + APPLE_PATH).length)) ? endpoint.slice((APPLE_HOST + APPLE_PATH).length) : null;
 
 /** The kinds the app has a sentence for (apps/ios Localizable.xcstrings, same words as sw.js). The rest say "You have news". */
-const KNOWN = new Set(['REVISION_SENT', 'AGREEMENT_REACHED', 'SENDER_CHANGED', 'SEND_REMINDER_12', 'SEND_REMINDER_3', 'SEND_OVERDUE', 'EXCHANGE_CONFIRMED', 'EXCHANGE_COMPLETED', 'STEAM_ACCEPTED_BY_BOTH', 'AGREEMENT_CANCELED', 'AGREEMENT_NOT_SENT', 'MESSAGE_RECEIVED', 'AUTO_LISTED', 'MODERATION_CASE', 'SANCTION_ISSUED', 'TEST']);
+export const KNOWN = new Set(['REVISION_SENT', 'AGREEMENT_REACHED', 'SENDER_CHANGED', 'SEND_REMINDER_12', 'SEND_REMINDER_3', 'SEND_OVERDUE', 'EXCHANGE_CONFIRMED', 'EXCHANGE_COMPLETED', 'STEAM_ACCEPTED_BY_BOTH', 'AGREEMENT_CANCELED', 'AGREEMENT_NOT_SENT', 'MESSAGE_RECEIVED', 'AUTO_LISTED', 'MODERATION_CASE', 'SANCTION_ISSUED', 'REQUEST_MATCH', 'SAVED_CHEAPER', 'SAVED_GONE', 'TEST']);
 const OFFER = /^(OFFER|TRADE)_SENT$|^OFFER_CREATED$/;
 /** Never a name, a skin or a price: only which sentence to show, in the phone's language, and which trade to open. */
 export const applePayload = (n: AppleNews) => ({
   aps: { alert: { 'loc-key': 'PUSH_' + (OFFER.test(n.kind) ? 'OFFER' : KNOWN.has(n.kind) ? n.kind : 'NEWS') }, sound: 'default', ...(n.tradeId ? { 'thread-id': n.tradeId } : {}) },
-  ...(n.tradeId && /^[A-Za-z0-9_-]{1,100}$/.test(n.tradeId) ? { trade: n.tradeId } : {}),
+  ...(n.tradeId && /^[A-Za-z0-9_-]{1,100}$/.test(n.tradeId) ? { trade: n.tradeId } : n.kind === 'REQUEST_MATCH' ? { open: 'looking-for' } : n.kind.startsWith('SAVED_') ? { open: 'market' } : {}),
 });
 
 export class ApplePush {

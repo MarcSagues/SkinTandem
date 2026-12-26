@@ -4,7 +4,7 @@ import {tr} from '../i18n';
 import {VIEWER_ORIGIN,viewerEvent} from '../preview';
 import {ownChoices,ownItems,type ViewerCatalog as Catalog} from '../own-items';
 import {gpuSpeed} from '../gpu-speed';
-import {DEFAULT_AGENTS,MAPS,QUALITIES,autoQuality,stutters,RANGES,VIEWER_PROTOCOL,defaults,optionsPatch,parseGlove,readOptions,renderScale,sidesOf,subjectOf,viewPatch,type Quality,type RangeKey,type Subject,type ViewName,type ViewerOptions} from '../viewer-options';
+import {DEFAULT_AGENTS,MAPS,QUALITIES,autoQuality,stutters,RANGES,VIEWER_PROTOCOL,defaults,losesGloves,withScene,writeOptions,optionsPatch,parseGlove,readOptions,renderScale,sidesOf,subjectOf,viewPatch,type Quality,type RangeKey,type Subject,type ViewName,type ViewerOptions} from '../viewer-options';
 /** The viewer says hello as soon as its page runs: past this, it is down or blocked. */
 const HELLO_MS=15_000;
 /** Models and textures are heavy the first time. The photo is on screen meanwhile. */
@@ -33,28 +33,33 @@ export default function Viewer3D({src,title,poster,mode,onMode,onFail}:{src:stri
  const frame=useRef<HTMLIFrameElement>(null),stage=useRef<HTMLDivElement>(null),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),fail=useRef(onFail),drawn=useRef(false);
  const [shown,setShown]=useState(false),[busy,setBusy]=useState(true),[linked,setLinked]=useState(false);
  const [view,setView]=useState<ViewName>(mode),[side,setSide]=useState<string|null>(null),[panel,setPanel]=useState<Panel|null>(null),[full,setFull]=useState(false);
- const [firstSrc]=useState(src),[light]=useState(lightDevice),[size,setSize]=useState<[number,number]>([0,0]);
- const [options,setOptions]=useState<ViewerOptions>(()=>{let saved=null;try{saved=localStorage.getItem(STORE)}catch{/* private window */}return readOptions(saved,light)});
+ const [light]=useState(lightDevice),[size,setSize]=useState<[number,number]>([0,0]);
+ const [options,setOptions]=useState<ViewerOptions>(()=>{let saved=null;try{saved=localStorage.getItem(STORE)}catch{/* private window */}return readOptions(saved)});
+ const [address,setAddress]=useState(()=>withScene(src,options)),bare=useRef(src),/** The view to go to once the one in between is on screen. */next=useRef<object|null>(null);
+ const dressed=useRef({agent:options.agent,glove:options.glove?.join(':')??'',at:-Infinity});
  const subject=subjectOf(title),sides=sidesOf(view,subject);
  useEffect(()=>{fail.current=onFail},[onFail]);
  const send=useCallback((patch:object)=>frame.current?.contentWindow?.postMessage({channel:'skinhub-viewer',v:VIEWER_PROTOCOL,from:'host',type:'set',patch},VIEWER_ORIGIN),[]);
  const wait=useCallback(()=>{clearTimeout(timer.current);setBusy(true);timer.current=setTimeout(()=>{if(drawn.current)setBusy(false);else fail.current()},READY_MS)},[]);
  useEffect(()=>{
   timer.current=setTimeout(()=>fail.current(),HELLO_MS);
-  let greeted=false;
+  let greeted=false,scene=true;
   const listen=(e:MessageEvent)=>{
    if(e.origin!==VIEWER_ORIGIN||e.source!==frame.current?.contentWindow)return;
    const event=viewerEvent(e.data);if(!event)return;
+   // It does not know our map, agent or gloves any more: the skin on its own, before giving up.
+   if(event==='failed'&&!greeted&&scene){scene=false;clearTimeout(timer.current);timer.current=setTimeout(()=>fail.current(),HELLO_MS);setAddress(bare.current);return}
    if(event==='hello'){
     if(greeted)return;
     greeted=true;wait();
     // Another version would blank the viewer at our first message: then the skin is shown without controls.
     if((e.data as {v?:unknown}).v===VIEWER_PROTOCOL)setLinked(true);
+   }else if(event==='ready'&&next.current){const patch=next.current;next.current=null;wait();send(patch);
    }else{clearTimeout(timer.current);if(event==='failed'){if(!greeted||(e.data as {type?:unknown}).type==='error')fail.current()}else{drawn.current=true;setShown(true);setBusy(false)}}
   };
   window.addEventListener('message',listen);
   return()=>{clearTimeout(timer.current);window.removeEventListener('message',listen)};
- },[wait]);
+ },[wait,send]);
  // Sharpness follows the box: turning the phone or going full screen changes it.
  useEffect(()=>{
   const box=stage.current;if(!box||typeof ResizeObserver==='undefined')return;let later:ReturnType<typeof setTimeout>|undefined;
@@ -69,13 +74,24 @@ export default function Viewer3D({src,title,poster,mode,onMode,onFail}:{src:stri
  const scale=renderScale(quality,size[0]||800,size[1]||600,density,light);
  useEffect(()=>{
   if(options.quality!=='auto'||busy||down>1||quality==='saver')return;
-  let id=0;const times:number[]=[],late=setTimeout(()=>{const from=performance.now(),tick=(t:number)=>{times.push(t);if(document.hidden)return;if(t-from<2500)id=requestAnimationFrame(tick);else if(stutters(times))setDown(d=>d+1)};id=requestAnimationFrame(tick)},1500);
+  let id=0;const times:number[]=[],late=setTimeout(()=>{const from=performance.now(),tick=(t:number)=>{times.push(t);if(document.hidden)return;if(t-from<2500)id=requestAnimationFrame(tick);else if(stutters(times,light))setDown(d=>d+1)};id=requestAnimationFrame(tick)},1500);
   return()=>{clearTimeout(late);cancelAnimationFrame(id)};
- },[options.quality,busy,down,quality]);
- useEffect(()=>{if(linked)send(optionsPatch({...options,quality},scale))},[linked,options,quality,scale,send]);
- useEffect(()=>{try{localStorage.setItem(STORE,JSON.stringify(options))}catch{/* private window */}},[options]);
+ },[options.quality,options.map,options.motion,view,light,busy,down,quality]);
+ // The video goes first when the computer cannot keep up.
+ const motion=options.motion&&!(options.quality==='auto'&&down>0);
+ useEffect(()=>{
+  if(!linked)return;
+  const patch=optionsPatch({...options,quality,motion},scale),was=dressed.current,glove=options.glove?.join(':')??'',now=performance.now(),agent=was.agent!==options.agent;
+  const lost=losesGloves(view,options.glove,agent,was.glove!==glove,now-was.at);
+  dressed.current={agent:options.agent,glove,at:agent?now:was.at};
+  if(!lost){send(patch);return}
+  // Leaving first person and coming back puts them on again. It has to be drawn in between: going back sooner, SkinHub stays
+  // behind its own loading sign for ever.
+  next.current={view:'hands'};wait();send({...patch,view:'gun'});
+ },[linked,options,quality,motion,scale,view,send,wait]);
+ useEffect(()=>{try{localStorage.setItem(STORE,writeOptions(options))}catch{/* private window */}},[options]);
  // A view chosen while it loads waits for the viewer to answer.
- useEffect(()=>{if(!linked||mode===view)return;wait();send(viewPatch(mode,subject,side!==null));if(side!==null&&mode!=='hands')setSide(sidesOf(mode,subject)[0]!);setView(mode)},[linked,mode,view,side,subject,send,wait]);
+ useEffect(()=>{if(!linked||mode===view)return;const patch=viewPatch(mode,subject,side!==null);if(next.current)next.current=mode==='gun'?null:patch;else{wait();send(patch)}if(side!==null&&mode!=='hands')setSide(sidesOf(mode,subject)[0]!);setView(mode)},[linked,mode,view,side,subject,send,wait]);
  useEffect(()=>{const on=()=>setFull(!!stage.current&&document.fullscreenElement===stage.current);document.addEventListener('fullscreenchange',on);return()=>document.removeEventListener('fullscreenchange',on)},[]);
  // Escape closes the panel first; the dialog leaves it to us while there is one.
  useEffect(()=>{if(!panel)return;const k=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();setPanel(null)}};window.addEventListener('keydown',k,true);return()=>window.removeEventListener('keydown',k,true)},[panel]);
@@ -91,7 +107,7 @@ export default function Viewer3D({src,title,poster,mode,onMode,onFail}:{src:stri
  const check=(k:'backdrop'|'motion'|'spin'|'shadows'|'rain'|'sound'|'left',label:string)=><label className="v3-check"><input type="checkbox" checked={options[k]} onChange={e=>change({[k]:e.target.checked})}/><span>{label}</span></label>;
  return <div ref={stage} className={'ld-viewer-stage live v3'+(open?' v3-open':'')}>
   {/* The sandbox stops the frame from taking this tab elsewhere; its logo still opens in a new one. */}
-  <iframe ref={frame} className={'ld-viewer-frame'+(shown?' ready':'')} src={firstSrc} title={tr('3D view of ')+title} allow="autoplay; fullscreen"
+  <iframe ref={frame} className={'ld-viewer-frame'+(shown?' ready':'')} src={address} title={tr('3D view of ')+title} allow="autoplay; fullscreen"
    sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-pointer-lock"/>
   {!shown&&poster&&<img src={poster} alt="" referrerPolicy="no-referrer"/>}
   {busy&&<span className="v3-loading" role="status">{tr('Loading 3D view…')}</span>}
@@ -114,7 +130,7 @@ export default function Viewer3D({src,title,poster,mode,onMode,onFail}:{src:stri
       {view!=='hands'&&<Group name={tr('Camera')}>{check('spin',tr('Turn by itself'))}{range('zoom',tr('Zoom'))}{range('fov',tr('Field of view'))}</Group>}
       {view==='hands'&&<><Group name={tr('Hands')}>{range('vmFov','viewmodel_fov')}{range('vmX','viewmodel_offset_x')}{range('vmY','viewmodel_offset_y')}{range('vmZ','viewmodel_offset_z')}{check('left',tr('Left hand'))}</Group>
        <Group name={tr('Sound')}>{check('sound',tr('Shots and reloads'))}{options.sound&&range('volume',tr('Volume'))}</Group></>}
-      <button type="button" className="btn sm" onClick={()=>setOptions(defaults(light))}>{tr('Reset everything')}</button></>}
+      <button type="button" className="btn sm" onClick={()=>setOptions(defaults())}>{tr('Reset everything')}</button></>}
     </div></section>}
    {view==='hands'&&!open&&subject!=='glove'&&<p className="v3-keys">{subject==='knife'?tr('Click the view first: click to attack, F to inspect'):tr('Click the view first: click to shoot, R to reload, F to inspect')}</p>}
   </>}

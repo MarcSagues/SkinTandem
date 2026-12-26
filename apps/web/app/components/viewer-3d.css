@@ -1,10 +1,11 @@
 /* S26-AM: our controls over SkinHub's frame. Its logo is top left: nothing of ours goes there. */
+/* No backdrop-filter: blurring over a moving 3D view is worked out again on every frame (S26-AS). */
 .v3,.v3-photo{--glass:color-mix(in srgb,var(--bg) 84%,transparent)}.v3{overflow:hidden}
 .v3:fullscreen{width:100vw;height:100vh;background:var(--bg)}
 .v3 button{font:inherit;cursor:pointer}
 .v3-loading{position:absolute;top:14px;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:6px;background:var(--glass);color:var(--text);font-size:13px;pointer-events:none}
 .v3-corner{position:absolute;top:12px;right:12px;display:flex;gap:6px}
-.v3-corner button,.v3-tools button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:42px;min-height:42px;border:0;background:var(--glass);color:var(--text);backdrop-filter:blur(8px)}
+.v3-corner button,.v3-tools button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:42px;min-height:42px;border:0;background:var(--glass);color:var(--text)}
 .v3-corner button{border-radius:6px}.v3 svg{width:19px;height:19px;flex:none}
 .v3-corner button:hover,.v3-tools button:hover{background:var(--surface-3)}
 .v3-bar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 14px;pointer-events:none}
@@ -13,7 +14,7 @@
 .v3-tools button:first-child{border-radius:6px 0 0 6px}.v3-tools button:last-child{border-radius:0 6px 6px 0}
 .v3-tools button[aria-expanded=true]{background:var(--accent);color:var(--accent-text)}
 .v3-keys{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);margin:0;padding:5px 12px;border-radius:6px;background:var(--glass);font-size:12px;color:var(--text);text-align:center;pointer-events:none}
-.v3-panel{position:absolute;right:12px;bottom:66px;width:min(360px,calc(100% - 24px));max-height:calc(100% - 132px);display:flex;flex-direction:column;border-radius:10px;background:color-mix(in srgb,var(--bg) 94%,transparent);border:1px solid var(--border);backdrop-filter:blur(10px);cursor:default}
+.v3-panel{position:absolute;right:12px;bottom:66px;width:min(360px,calc(100% - 24px));max-height:calc(100% - 132px);display:flex;flex-direction:column;border-radius:10px;background:color-mix(in srgb,var(--bg) 94%,transparent);border:1px solid var(--border);cursor:default}
 .v3-panel.v3-panel>header{display:flex;align-items:center;justify-content:space-between;padding:6px 6px 6px 14px;border-bottom:1px solid var(--border)}
 .v3-panel>header button{width:40px;height:40px;border:0;background:none;color:var(--muted);font-size:22px}
 .v3-body{overflow-y:auto;overscroll-behavior:contain;padding:12px 14px 14px;display:grid;gap:10px;font-size:13px}

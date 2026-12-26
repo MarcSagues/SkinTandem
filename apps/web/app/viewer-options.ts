@@ -28,22 +28,43 @@ export const RANGES={bloom:[0,2,.1],fov:[10,70,1],zoom:[.4,3,.05],volume:[0,1,.0
 export type RangeKey=keyof typeof RANGES;
 /** The two default agents are not items, so no catalogue has them. */
 export const DEFAULT_AGENTS={T:5036,CT:5037} as const;
-/** A map's background is a still picture of 80 KB or a video of 30 to 60 MB: phones and people who save data start with the picture. */
-export const defaults=(light:boolean):ViewerOptions=>({quality:'auto',motion:!light,spin:false,map:'Mirage',backdrop:true,agent:DEFAULT_AGENTS.T,glove:null,bloom:1,shadows:true,rain:true,fov:26,zoom:1,sound:true,volume:.2,vmFov:60,vmX:1,vmY:1,vmZ:-1,left:false});
+/**
+ * A map's background is a still picture of 80 KB or a video of 30 to 60 MB, 2560 wide, that keeps the computer busy all the
+ * time. S26-AS: everybody starts with the picture; the video is for whoever asks for it.
+ */
+export const defaults=():ViewerOptions=>({quality:'auto',motion:false,spin:false,map:'Mirage',backdrop:true,agent:DEFAULT_AGENTS.T,glove:null,bloom:1,shadows:true,rain:true,fov:26,zoom:1,sound:true,volume:.2,vmFov:60,vmX:1,vmY:1,vmZ:-1,left:false});
+const SAVED=2;
+export const writeOptions=(o:ViewerOptions)=>JSON.stringify({...o,saved:SAVED});
 /** What this browser remembered; anything out of range goes back to its default. */
-export function readOptions(text:string|null,light:boolean):ViewerOptions{
- const base=defaults(light);let x:Record<string,unknown>;
+export function readOptions(text:string|null):ViewerOptions{
+ const base=defaults();let x:Record<string,unknown>;
  try{x=JSON.parse(text??'') as Record<string,unknown>}catch{return base}
  // Without a quality it was saved before S26-AN, when phones had no maps.
  if(!x||typeof x!=='object'||!(x.quality==='auto'||QUALITIES.includes(x.quality as Quality)))return base;
  const out:ViewerOptions={...base,quality:x.quality as ViewerOptions['quality']};
  for(const k of Object.keys(RANGES) as RangeKey[]){const v=x[k],[min,max]=RANGES[k];if(typeof v==='number'&&v>=min&&v<=max)out[k]=v}
  for(const k of ['backdrop','motion','spin','shadows','rain','sound','left'] as const)if(typeof x[k]==='boolean')out[k]=x[k];
+ // Saved before S26-AS, the video was on because it was the default, not because somebody chose it.
+ if(x.saved!==SAVED)out.motion=false;
  if(x.map===null||MAPS.some(m=>m[0]===x.map))out.map=x.map as string|null;
  if(Number.isInteger(x.agent)&&Number(x.agent)>0)out.agent=Number(x.agent);
  if(Array.isArray(x.glove))out.glove=parseGlove(x.glove.join(':'));
  return out;
 }
+const gloveText=(g:Glove)=>g.join(':');
+/**
+ * S26-AS: the first address already names the map, the agent and the gloves. Otherwise SkinHub starts with its own (Dust II,
+ * its default agent) and downloads everything twice. The background stays out: in the address it is always the video.
+ */
+export function withScene(src:string,o:ViewerOptions):string{
+ const u=new URL(src);
+ u.searchParams.set('map',o.map??'none');u.searchParams.set('agent',String(o.agent));
+ if(o.glove)u.searchParams.set('glove',gloveText(o.glove));
+ return u.toString().replace(/\+/g,'%20');
+}
+/** SkinHub drops the gloves when the agent changes in first person, or while a new agent loads: the hands stay dark. */
+export const losesGloves=(view:ViewName,glove:Glove|null,agentChanged:boolean,gloveChanged:boolean,sinceAgent:number)=>
+ view==='hands'&&!!glove&&(agentChanged||(gloveChanged&&sinceAgent<10_000));
 /** Every option at once: SkinHub ignores what did not change, and merges the rest without reloading the item. */
 export const optionsPatch=(o:ViewerOptions&{quality:Quality},scale=1.5)=>({
  agent:{id:o.agent},gloves:o.glove?{type:o.glove[0],paintIndex:o.glove[1],...(o.glove[2]===undefined?{}:{float:o.glove[2]}),...(o.glove[3]===undefined?{}:{seed:o.glove[3]})}:null,
@@ -68,18 +89,18 @@ export const viewPatch=(view:ViewName,subject:Subject,pinned:boolean)=>{const si
  */
 export function autoQuality(speed:number|null,width:number,height:number,density:number,light:boolean,down=0):Quality{
  const takes=(q:Quality)=>(speed??0)*(.5+.09*width*height*renderScale(q,width,height,density,light)**2/1e6);
- // A phone already shows all it can in «high»; more would only heat it.
- const best:Quality=speed===null?'balanced':!light&&takes('ultra')<=7?'ultra':takes('high')<=14?'high':takes('balanced')<=14?'balanced':'saver';
+ // «Ultra» is only by hand (S26-AS): it draws four times the pixels for a difference that is hard to see.
+ const best:Quality=speed===null?'balanced':takes('high')<=(light?14:9)?'high':takes('balanced')<=14?'balanced':'saver';
  return QUALITIES[Math.min(QUALITIES.length-1,QUALITIES.indexOf(best)+down)]!;
 }
-/** Real stutter: under 25 frames a second. An iPhone saving battery goes at 30 on purpose, and that is fine. */
-export const stutters=(times:readonly number[])=>{const gaps=times.slice(1).map((t,i)=>t-times[i]!).sort((a,b)=>a-b);return gaps.length>=8&&gaps[gaps.length>>1]!>40};
+/** Real stutter: under 25 frames a second on a phone (saving battery it goes at 30 on purpose), under 40 on a computer. */
+export const stutters=(times:readonly number[],light=true)=>{const gaps=times.slice(1).map((t,i)=>t-times[i]!).sort((a,b)=>a-b);return gaps.length>=8&&gaps[gaps.length>>1]!>(light?40:25)};
 /**
  * How sharp to draw a box of this size: what the screen can show and a little more, within a budget of pixels, so a big
  * monitor in full screen does not get slow. Measured on 2026-12-26: 7 million pixels take 2.7 ms on an RTX 3060.
  */
 export function renderScale(quality:Quality,width:number,height:number,density:number,light:boolean):number{
- const [want,budget]=({ultra:[3,light?5e6:16e6],high:[light?density:Math.max(density,2),light?3.5e6:9e6],balanced:[1.5,light?1.6e6:4e6],saver:[1,1.2e6]} as const satisfies Record<Quality,readonly [number,number]>)[quality];
+ const [want,budget]=({ultra:[3,light?5e6:16e6],high:[light?density:Math.max(density,1.5),light?3.5e6:5e6],balanced:[1.5,light?1.6e6:4e6],saver:[1,1.2e6]} as const satisfies Record<Quality,readonly [number,number]>)[quality];
  const most=Math.sqrt(budget/Math.max(1,width*height));
  return Math.round(Math.min(3,Math.max(.75,Math.min(want,most)))*20)/20;
 }

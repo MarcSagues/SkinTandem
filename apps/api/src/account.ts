@@ -30,6 +30,7 @@ export class AccountService {
       // Never the Trade URL token: the user already has it on Steam, and an export is a file that travels.
       tradingSetup: (await q('SELECT partner_account_id,inventory_visibility,updated_at FROM steam_trading_setup WHERE user_id=$1'))[0] ?? null,
       settings: (await q('SELECT default_margin_pct,default_max_discount_pct,show_in_traders,show_steam_profile,auto_list_since,auto_list_min_minor FROM user_settings WHERE user_id=$1'))[0] ?? null,
+      csgoRepBadge: (await q('SELECT status,requested_at,decided_at FROM rep_badges WHERE user_id=$1'))[0] ?? null,
       inventory: await q('SELECT title,wear,float,phase,steam_asset_id,listed,sampled_at,removed_at FROM inventory_items WHERE owner_id=$1 ORDER BY title,id'),
       listings: await q('SELECT id,asset_id,status,ask_margin_pct,ask_minor,created_at FROM listings WHERE owner_id=$1 ORDER BY created_at'),
       requests: await q('SELECT id,target_kind,target_category,target_title,active,created_at FROM requests WHERE owner_id=$1 ORDER BY created_at'),
@@ -86,6 +87,7 @@ export class AccountService {
         'DELETE FROM user_days WHERE user_id=$1',
         'DELETE FROM push_subscriptions WHERE user_id=$1',
         'DELETE FROM user_settings WHERE user_id=$1',
+        'DELETE FROM rep_badges WHERE user_id=$1',
         'DELETE FROM steam_inventory_sync WHERE user_id=$1',
         'DELETE FROM steam_trading_setup WHERE user_id=$1',
         'DELETE FROM user_blocks WHERE blocker_id=$1 OR blocked_id=$1',

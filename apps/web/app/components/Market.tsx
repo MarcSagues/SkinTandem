@@ -33,7 +33,7 @@ export type Item = ItemDetails & {
  price_known?:boolean; icon_path?:string|null; sync_required?:boolean;
  wanted_title?:string|null; wanted_min_minor?:number|null; wanted_max_minor?:number|null;
 };
-export type Listing=Item & {listing_id:string;owner_name:string;owner_avatar?:string|null;accepts_items_i_own:boolean;mine?:boolean};
+export type Listing=Item & {listing_id:string;owner_name:string;owner_avatar?:string|null;owner_rep_at?:string|null;accepts_items_i_own:boolean;mine?:boolean};
 export type OfferPrefill={recipientId:string;recipientName:string;offeredAssetIds:string[];requestedAssetIds:string[]};
 
 export {money};

@@ -109,3 +109,8 @@ body>.main{flex:1 0 auto;width:100%}
 .trade-list-row>*{min-width:0;overflow-wrap:anywhere}
 /* S26-Y: margin or fixed price. */
 .price-mode{margin-bottom:12px}.price-mode button{flex:1;white-space:normal}.trade-skin .own-price{display:block;color:var(--accent)}
+/* S26-AC: the CSGO-Rep badge, and how to ask for it. */
+.profile-badge.rep-badge{display:inline-block;width:fit-content;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid currentColor;color:var(--accent);font-weight:600;white-space:nowrap}
+.ld-owner .rep-badge{margin-top:4px}.rep-note{grid-column:1/-1;color:var(--muted);font-size:12px}
+.rep-ask{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:16px 20px}.rep-ask>div{flex:1 1 320px}.rep-ask p{margin:4px 0 0;color:var(--muted);font-size:14px}.rep-ask .rep-error{color:var(--red)}
+.rep-check{margin:0 0 12px}

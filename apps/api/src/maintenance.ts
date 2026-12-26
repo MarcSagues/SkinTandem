@@ -2,7 +2,7 @@ import type { Database } from './db.ts';
 import type { LogFn } from './observability.ts';
 
 // S23-E: retention. Data that no longer serves the user is deleted, not kept for ever.
-export const RETENTION = { sessionDays: 7, readNotificationDays: 90, notificationDays: 365, penaltyDays: 90, activityDays: 60, closedCaseDays: 90, undecidedCaseDays: 30 } as const;
+export const RETENTION = { sessionDays: 7, readNotificationDays: 90, notificationDays: 365, penaltyDays: 90, activityDays: 60, closedCaseDays: 90, undecidedCaseDays: 30, refusedBadgeDays: 14 } as const;
 
 /**
  * S26-K (ADR-019): reports, disputes, broken agreements, sanctions and appeals are deleted 90 days after they end, with their notices
@@ -47,6 +47,7 @@ export async function runMaintenance(db: Database) {
     extensionTokens: await count("DELETE FROM extension_tokens WHERE expires_at<now()-make_interval(days=>$1::int)", RETENTION.sessionDays),
     readNotifications: await count("DELETE FROM notifications WHERE read_at IS NOT NULL AND created_at<now()-make_interval(days=>$1::int)", RETENTION.readNotificationDays),
     oldNotifications: await count("DELETE FROM notifications WHERE created_at<now()-make_interval(days=>$1::int)", RETENTION.notificationDays),
+    refusedBadges: await count("DELETE FROM rep_badges WHERE status='DECLINED' AND decided_at<now()-make_interval(days=>$1::int)", RETENTION.refusedBadgeDays),
     userDays: await count("DELETE FROM user_days WHERE day<current_date-$1::int", RETENTION.activityDays),
     // Nobody decided in a month: it closes and nothing happens to the trader.
     undecidedCases: await count("UPDATE agreement_cases SET status='EXPIRED',resolved_at=now() WHERE status='OPEN' AND created_at<now()-make_interval(days=>$1::int)", RETENTION.undecidedCaseDays),

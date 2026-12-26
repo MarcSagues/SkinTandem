@@ -40,3 +40,11 @@
  .v3-panel{left:8px;right:8px;bottom:114px;width:auto;max-height:min(52%,calc(100% - 170px))}.v3-keys{display:none}
 }
 @media(prefers-reduced-motion:no-preference){.v3-panel{animation:v3-up .16s ease-out}@keyframes v3-up{from{opacity:0;transform:translateY(8px)}}}
+/* On a phone the skin comes first: one line of title and one of facts, stickers as pictures (tap for their data), and
+   no «Inspect in game», which needs the PC. */
+@media(max-width:760px){
+ .ld-viewer-box header{display:block;padding:9px 56px 9px 14px;flex:none}.ld-viewer-box header strong,.ld-viewer-box header .ld-viewer-facts{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ .ld-viewer-box header strong{font-size:15px}.ld-viewer-box header .ld-viewer-facts{font-size:12px;margin-top:2px}.ld-viewer-box header .ld-viewer-actions{display:none}
+ .ld-viewer-parts{flex-wrap:nowrap;overflow-x:auto;gap:8px;padding:7px 14px;flex:none}.ld-viewer-parts li{flex:none}.ld-viewer-parts li>span:last-child{display:none}
+ .ld-viewer-box footer.live{display:none}.ld-viewer-box footer.live.lacks{display:block;padding:6px 14px}.ld-viewer-box footer.lacks>span:first-child{display:none}.ld-viewer-box footer.lacks>span:last-child.ld-viewer-credit{display:inline}
+}

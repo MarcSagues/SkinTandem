@@ -68,3 +68,7 @@ test('S26-AM: the catalogue of agents and gloves is complete and small',()=>{
  for(const a of c.agents)assert.ok(Number.isInteger(a[0])&&/^(T|CT)$/.test(a[2])&&/^~?[A-Za-z0-9_-]+$/.test(a[3]),a[1]);
  for(const g of c.gloves)assert.ok(/^[a-z_]+$/.test(g[0])&&g[1]>0,g[2]);
 });
+test('S26-AM: the transparent frame is never painted white',()=>{
+ // `normal` means the page's own schemes (dark light), which do not match SkinHub's page: Marc's iPhone showed it white.
+ assert.match(readFileSync(new URL('../app/components/listing-detail.css',import.meta.url),'utf8'),/\.ld-viewer-frame\{[^}]*color-scheme:light;/);
+});

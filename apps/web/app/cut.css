@@ -1,0 +1,79 @@
+/* S26-AD (Marc, 2026-12-26): the logo is two pieces that lock along a slanted cut. That cut appears only where two sides meet:
+ * the landing's swap, the trade balance and the card's "asks / offer". Grey is what you give, orange what you get.
+ * Everything else gets quieter: fewer frames, no nested boxes. */
+:root{--cut:26px;--side-give:#3a3a36;--side-give-text:#f3f1e9;--side-get:var(--accent);--side-get-text:var(--accent-text)}
+[data-theme="light"]{--side-give:#d9d6cb;--side-give-text:#23231f}
+
+/* The cut, drawn with two shapes. --at is where it falls. */
+.seam{position:relative;height:54px;margin-top:12px;isolation:isolate}
+.seam>span{position:absolute;inset:0;display:grid;align-content:center;gap:1px;padding:0 16px;line-height:1.15}
+.seam-give{background:var(--side-give);color:var(--side-give-text);border-radius:6px;clip-path:polygon(0 0,calc(var(--at) + 10px) 0,calc(var(--at) - 14px) 100%,0 100%);justify-items:start}
+.seam-get{background:var(--side-get);color:var(--side-get-text);border-radius:6px;clip-path:polygon(calc(var(--at) + 15px) 0,100% 0,100% 100%,calc(var(--at) - 9px) 100%);justify-items:end;text-align:right}
+.seam small{font-size:12px;color:inherit}.seam b{font-size:16px;font-variant-numeric:tabular-nums}
+.seam>span{transition:clip-path .28s cubic-bezier(.3,.8,.3,1)}
+@media(prefers-reduced-motion:reduce){.seam>span{transition:none}}
+.balance-summary{border:0;padding:12px 0 4px}
+
+/* Landing: say it, show it, let them in. */
+.landing{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-areas:"copy stage" "card stage" "steps steps";gap:0 clamp(32px,5vw,72px);align-items:start;max-width:1180px;padding-top:clamp(24px,5vh,56px)}
+.landing-copy{grid-area:copy}.landing-card{grid-area:card;padding:0;margin-top:26px;border-radius:0}.landing-steps{grid-area:steps}.stage{grid-area:stage}
+.landing-copy h1{font-size:clamp(34px,4.6vw,58px);line-height:1.02;letter-spacing:-.03em;margin-bottom:18px}
+.landing-copy>p{margin-bottom:0}.landing-copy .landing-browse{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin:20px 0 0;font-size:15px}.landing-browse .landing-how{margin-left:0}
+.landing-card h2{font-size:17px}
+.landing-steps{list-style:none;margin:clamp(36px,6vw,64px) 0 0;padding:26px 0 0;border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px clamp(24px,4vw,56px)}
+.landing-steps h2{font-size:17px;margin:0 0 6px}.landing-steps p{color:var(--muted);line-height:1.5}
+.stage p{margin:12px 0 0;font-size:13px;color:var(--muted)}
+.stage-slabs{display:grid;grid-template-columns:1fr 1fr;height:clamp(300px,34vw,470px)}
+.slab{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:18px;text-align:left;border-radius:8px;min-width:0}
+.slab-give{background:var(--side-give);color:var(--side-give-text);margin-right:calc(var(--cut)*-1 + 5px);clip-path:polygon(0 0,100% 0,calc(100% - var(--cut)*2) 100%,0 100%);padding-right:calc(var(--cut)*1.4)}
+.slab-get{background:var(--side-get);color:var(--side-get-text);margin-left:calc(var(--cut)*-1 + 5px);clip-path:polygon(calc(var(--cut)*2) 0,100% 0,100% 100%,0 100%);padding-left:calc(var(--cut)*1.4);text-align:right}
+.slab-side{font-size:15px;font-weight:650}.slab-name{font-size:15px;font-weight:650;line-height:1.25;text-wrap:balance;overflow-wrap:anywhere}
+.slab-give .slab-name{padding-right:calc(var(--cut)*.9)}
+.slab .swap-pic{width:100%;height:100%;aspect-ratio:auto;background:none;border:0;border-radius:0;overflow:visible;animation:slab-in .26s cubic-bezier(.2,.8,.3,1)}
+.slab .swap-pic img{padding:0;filter:drop-shadow(0 10px 14px rgb(0 0 0/.38))}
+.slab:hover .swap-pic img{transform:scale(1.03)}.slab .swap-pic img{transition:transform .18s}
+.slab-give:focus-visible,.slab-get:focus-visible{outline:none}.slab:focus-visible .slab-side{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:5px}
+@keyframes slab-in{from{opacity:0;transform:translateX(var(--from,-14px))}}.slab-get .swap-pic{--from:14px}
+@media(prefers-reduced-motion:reduce){.slab .swap-pic{animation:none}.slab .swap-pic img{transition:none}}
+.landing-browse .btn{color:var(--text)}
+.landing-now.main{max-width:1180px}
+.landing-now li{padding:0 0 4px;background:none;border:0;border-radius:0}.landing-now li:hover strong{text-decoration:underline;text-underline-offset:3px}
+.landing-now .swap-pic{border-radius:6px;background:linear-gradient(180deg,var(--surface),color-mix(in srgb,var(--rarity) 34%,var(--surface)));margin-bottom:8px}
+@media(max-width:860px){.landing{grid-template-columns:minmax(0,1fr);grid-template-areas:"copy" "stage" "card" "steps";padding-top:20px}.stage{margin-top:22px}.landing-card{order:0}.stage-slabs{height:min(62vw,300px)}.landing-steps{grid-template-columns:1fr}.slab{padding-block:13px}.stage{--cut:17px}.slab-give{padding-left:13px}.slab-get{padding-right:13px}.slab-side,.slab-name{font-size:13.5px}.landing-copy h1{font-size:clamp(32px,9.4vw,44px)}}
+.topright>.language-picker{gap:0;align-content:center}.topright>.language-picker .select{min-height:38px}
+
+/* Skin cards: a surface, not a frame; the price they ask and your answer share the last line. */
+.item{border-color:transparent;border-radius:8px;overflow:hidden}.item:hover{border-color:var(--border-light);transform:none}
+[data-theme="light"] .item{border-color:var(--hairline)}
+.pricebar{flex-wrap:wrap;row-gap:2px}
+.market-card .itemfoot.cutfoot{display:flex;align-items:stretch;padding:0;border:0;min-height:50px;margin-top:4px}
+.cut-ask{flex:1;min-width:0;display:grid;align-content:center;padding:5px 0 7px 12px;line-height:1.25}
+.cut-ask small{font-size:12px;white-space:nowrap}.cut-ask b{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}.cut-ask .deal{margin-left:5px}
+.market-card .cutfoot .offer{flex:none;width:auto;min-width:46%;min-height:50px;padding:0 12px 0 28px;border:0;border-radius:0;background:var(--surface-3);color:var(--accent);font-size:14px;font-weight:700;clip-path:polygon(22px 0,100% 0,100% 100%,0 100%);transition:background .12s,color .12s}
+.market-card:hover .cutfoot .offer,.market-card .cutfoot .offer:focus-visible{background:var(--side-get);color:var(--side-get-text)}
+.market-card .cutfoot .mine-edit,.market-card:hover .cutfoot .mine-edit{background:var(--surface-3);color:var(--text)}
+.cutfoot .listing-state{align-self:center;padding-right:12px}
+
+/* Menu: the open section carries a piece of the cut. */
+.navlink.active{background:none}.navlink.active::after{left:10px;right:10px;bottom:-11px;height:4px;border-radius:0;transform:skewX(-42deg)}
+
+/* Nothing yet: the logo's two pieces, still apart. */
+.swap-empty{background:none;border:0;padding-block:56px}
+.swap-apart{width:148px;height:122px;margin-bottom:4px}.apart-give{fill:var(--side-give);transform:translate(-9px,-9px)}.apart-get{fill:var(--side-get);transform:translate(9px,9px)}
+.empty{background:none;border:0}
+
+/* Choosing what to give: rows as tall as their content. */
+.pick-grid{grid-auto-rows:max-content;align-content:start}
+.pick-item{border-color:transparent}.pick-item:focus-within:not(:has(:focus-visible)){outline:none}.pick-item .swap-pic{border-radius:5px}
+
+/* Profile: a page heading, not a box. */
+.profile-page .profile-card{background:none;border:0;border-bottom:1px solid var(--border);border-radius:0;padding:6px 0 18px}
+.profile-page .profile-facts{border:0;padding-top:0}
+
+/* List view: one line per skin (the picture was filling the screen). */
+.market-card.item.listitem{grid-template-columns:132px minmax(0,1.1fr) minmax(0,1.5fr) 250px;grid-template-rows:auto;align-items:center;column-gap:16px}
+.market-card.listitem .itemvisual{grid-column:1;grid-row:1;width:auto;height:92px;min-height:0;padding:6px;border:0;align-self:stretch}.market-card.listitem .itemvisual img{height:100%;width:100%;object-fit:contain}
+.market-card.listitem .mc-head{grid-column:2;grid-row:1;padding:0}.market-card.listitem .mc-head strong{font-size:15px}
+.market-card.item.listitem .itembody{grid-column:3;grid-row:1;display:block;padding:8px 0}.market-card.listitem .itembody>*+*{margin-top:4px}
+.market-card.item.listitem .itemfoot.cutfoot{grid-column:4;grid-row:1;align-self:stretch;margin:0;flex-wrap:nowrap}
+@media(max-width:900px){.market-card.item.listitem{grid-template-columns:104px minmax(0,1fr);column-gap:12px}.market-card.listitem .itemvisual{grid-row:1/3;height:100%;max-height:116px}.market-card.listitem .mc-head{padding:10px 12px 0 0}.market-card.item.listitem .itembody{grid-column:2;grid-row:2;padding:4px 12px 8px 0}.market-card.item.listitem .itemfoot.cutfoot{grid-column:1/-1;grid-row:3}}

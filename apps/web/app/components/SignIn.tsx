@@ -8,7 +8,7 @@ import {nameOf} from '../api-types';
 import {useEffect,useState} from 'react';
 import {requestJson} from '../http';
 import {money,wearNames} from './Market';
-import {Pic,type Picture} from './Swap';
+import {Pic,Seam,type Picture} from './Swap';
 import SiteFooter from './SiteFooter';
 import HeatmapsPrompt from './HeatmapsPrompt';
 import {arrival} from '../arrival';
@@ -23,17 +23,20 @@ export type SignInProps={onSteam:()=>void;capabilities:LoginCapabilities|null|un
 // The next page is a full load: the link carries where the visit came from, and nothing is saved on the device.
 const from=arrival==='direct'?'':'?utm_source='+encodeURIComponent(arrival);
 export default function SignIn({capabilities,error,busy,demoAccounts,steamHref,onDemo,onRetry,onSteam,listingsUrl}:SignInProps&{listingsUrl:string}){
+ const now=useMarketNow(listingsUrl);
  return <><header className="topbar"><span className="brand"><Brandmark/><span className="wordmark">SKIN<em>TANDEM</em></span></span><div className="topright"><CurrencyPicker short/><LanguagePicker/></div></header>
   <main className="main landing" data-clarity-unmask="true">
    <section className="landing-copy"><h1>{tr('Trade CS2 skins, skin for skin')}</h1>
     <p>{tr('Agree a swap directly with another player and complete it on Steam. No deposits, no balance, no fees.')}</p>
     <p className="landing-browse"><a className="btn" href={'/market'+from}>{tr('Browse the whole Market')}</a> <a className="landing-how" href={'/how-it-works?lang='+locale}>{tr('How it works and how to stay safe')}</a></p>
-    <ol>{STEPS.map(([t,d],i)=><li key={t}><span aria-hidden="true">{i+1}</span><div><h2>{t}</h2><p>{d}</p></div></li>)}</ol></section>
-   <section className="panel landing-card" aria-labelledby="signin-title">
+   </section>
+   <SwapStage items={now?.items??[]}/>
+   <section className="landing-card" aria-labelledby="signin-title">
     <h2 id="signin-title">{tr('Sign in')}</h2>
     <SignInOptions {...{capabilities,error,busy,demoAccounts,steamHref,onDemo,onRetry,onSteam}}/>
    </section>
-  </main><MarketNow url={listingsUrl}/><SiteFooter/><HeatmapsPrompt/></>;
+   <ol className="landing-steps">{STEPS.map(([t,d])=><li key={t}><h2>{t}</h2><p>{d}</p></li>)}</ol>
+  </main><MarketNow data={now}/><SiteFooter/><HeatmapsPrompt/></>;
 }
 /** S20-E: the same ways to sign in, on the landing and in the dialog a visitor gets when making an offer. */
 export function SignInOptions({capabilities,error,busy,demoAccounts,steamHref,onDemo,onRetry,onSteam}:SignInProps){
@@ -50,11 +53,30 @@ export function SignInOptions({capabilities,error,busy,demoAccounts,steamHref,on
  </>;
 }
 
+/** S26-AD: the product in one picture. Real listings when there are enough; until then, two example skins without a price. */
+const EXAMPLE:StageItem[]=[{title:'★ Butterfly Knife | Doppler',catalog_key:'butterfly',price_minor:null},{title:'★ Karambit | Tiger Tooth',catalog_key:'tigertooth',price_minor:null},{title:'★ Sport Gloves | Vice',catalog_key:'vice',price_minor:null}];
+type StageItem=Picture&{price_minor:number|null};
+function SwapStage({items}:{items:StageItem[]}){
+ const real=items.length>1,pool=real?items:EXAMPLE,[pick,setPick]=useState<[number,number]>([0,1]);
+ const at=(n:number)=>pool[n%pool.length]!,give=at(pick[0]),get=at(pick[1]);
+ // The next skin that is not already on the other side.
+ const next=(side:0|1)=>setPick(p=>{let n=(p[side]+1)%pool.length;if(n===p[side===0?1:0]%pool.length)n=(n+1)%pool.length;return side===0?[n,p[1]]:[p[0],n]});
+ const slab=(side:0|1,x:StageItem)=><button type="button" className={'slab '+(side===0?'slab-give':'slab-get')} onClick={()=>next(side)}>
+  <span className="slab-side">{tr(side===0?'You offer':'You receive')}</span><Pic key={x.title+x.price_minor} size="lg" item={x}/><span className="slab-name">{x.title.replace('★ ','')}</span><span className="sr-only">{tr('Change this skin')}</span></button>;
+ return <section className="stage" aria-label={tr('Try a swap')}><div className="stage-slabs">{slab(0,give)}{slab(1,get)}</div>
+  {give.price_minor!=null&&get.price_minor!=null&&<Seam give={give.price_minor} get={get.price_minor} giveText={money(give.price_minor)} getText={money(get.price_minor)}/>}
+  <p>{real?tr('Skins on the Market now, with their estimated value. Press one to change it.'):tr('An example. Press a skin to change it.')}</p></section>;
+}
+
 type PublicListing=Picture&{listing_id:string;wear:string|null;price_minor:number};
 /** S06-J: a visitor sees real skins before signing in. No trader names: those are only for members. */
-function MarketNow({url}:{url:string}){
- const [data,setData]=useState<{total:number;items:PublicListing[]}|null>(null);
- useEffect(()=>{let live=true;void requestJson(url).then(r=>{if(live&&r.ok)setData(r.data as unknown as {total:number;items:PublicListing[]})}).catch(()=>{});return()=>{live=false}},[url]);
+type Now={total:number;items:PublicListing[]};
+function useMarketNow(url:string){
+ const [data,setData]=useState<Now|null>(null);
+ useEffect(()=>{let live=true;void requestJson(url).then(r=>{if(live&&r.ok)setData(r.data as unknown as Now)}).catch(()=>{});return()=>{live=false}},[url]);
+ return data;
+}
+function MarketNow({data}:{data:Now|null}){
  if(!data||data.items.length<4)return null;
  return <section className="landing-now main" aria-labelledby="now-title"><h2 id="now-title">{tr('On the Market now')}</h2><p>{tr('{0} skins waiting for an offer.',data.total)} <a href={'/market'+from}>{tr('See them all')}</a></p>
   <ul>{data.items.map((x,i)=><li key={i}><Pic size="lg" item={x}/><strong title={x.title}><a href={'/market?listing='+encodeURIComponent(x.listing_id)}>{x.title}</a></strong><small>{[wearNames[x.wear??''],x.phase].filter(Boolean).join(' · ')||'\u00a0'}</small><b>{money(x.price_minor)}</b></li>)}</ul></section>;

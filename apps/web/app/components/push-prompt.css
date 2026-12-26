@@ -2,3 +2,4 @@
 .push-prompt>.icon{flex:none;color:var(--accent)}.push-prompt>div{margin-right:auto;display:grid;gap:2px;min-width:0}
 .push-prompt small{color:var(--muted);font-size:14px;line-height:1.35}.push-prompt .btn{flex:none}
 .drawer .push-prompt{margin:12px}
+.main>.push-prompt{margin-bottom:18px}

@@ -91,3 +91,7 @@
 .lf-step .lf-chips{gap:8px}.lf-step-skin+.lf-chips{display:grid;grid-template-columns:1.5fr repeat(5,1fr);gap:6px}.lf-step-skin+.lf-chips .lf-chip{padding-inline:4px;text-align:center;justify-content:center}
 .lf-step-float{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font-size:14px}.lf-step-float .input{width:110px;text-align:right}
 .lf-step-actions{display:flex;gap:8px}.lf-step-actions .btn{flex:1}.lf-add-skin{margin-top:10px;width:100%}
+
+/* S26-AI: the difference is chosen beside the results it changes. */
+.lf-page .lf-results-head{align-items:center}.lf-accept{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}.lf-accept>span{color:var(--muted);font-size:13.5px;margin-right:6px}.lf-accept .lf-chip{font-variant-numeric:tabular-nums}
+@media(max-width:700px){.lf-results-head{flex-wrap:wrap}.lf-accept{margin-left:0;flex-basis:100%}.lf-accept>span{flex-basis:100%}}

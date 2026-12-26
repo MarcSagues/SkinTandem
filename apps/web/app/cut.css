@@ -47,6 +47,8 @@
 [data-theme="light"] .item{border-color:var(--hairline)}
 .pricebar{flex-wrap:wrap;row-gap:2px}
 .market-card .itemfoot.cutfoot{display:flex;align-items:stretch;padding:0;border:0;min-height:50px;margin-top:4px}
+/* Stickers and the like have no float: their card is shorter, and the foot still ends at the edge. */
+.marketgrid:not(.listmode) .market-card,.profile-grid .market-card{display:flex;flex-direction:column}.market-card:not(.listitem) .itembody{flex:1 0 auto}.market-card:not(.listitem) .itemfoot.cutfoot{flex:none;margin-top:auto}
 .cut-ask{flex:1;min-width:0;display:grid;align-content:center;padding:5px 0 7px 12px;line-height:1.25}
 .cut-ask small{font-size:12px;white-space:nowrap}.cut-ask b{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}.cut-ask .deal{margin-left:5px}
 .market-card .cutfoot .offer{flex:none;width:auto;min-width:46%;min-height:50px;padding:0 12px 0 28px;border:0;border-radius:0;background:var(--surface-3);color:var(--accent);font-size:14px;font-weight:700;clip-path:polygon(22px 0,100% 0,100% 100%,0 100%);transition:background .12s,color .12s}

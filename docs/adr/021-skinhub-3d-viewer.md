@@ -24,3 +24,8 @@
 - **Sharpness:** SkinHub draws at 1.5 whatever the screen, half of what a phone shows. We send `renderScale` from the size of the box, the density of the screen and a budget of pixels. On an RTX 3060, 7 million pixels took 1.8 to 2.7 ms.
 - **Undocumented fields:** `environment.motion`, `quality.compositeQuality` and `autoRotation`. The live viewer names them itself when it gets a wrong key. With `motion: false` a map is a picture of about 80 KB, so phones have maps from the start. If SkinHub removes one it answers `bad-message` and draws the rest.
 - **The quality is automatic.** `gpu-speed.ts` times a few squares of our own on the graphics card, once per visit (about 40 ms on the RTX 3060; nothing is kept or sent), and `autoQuality` picks the best level that leaves time to spare at that size. If our page then goes under 25 frames a second it steps down, twice at most. Settings can still fix a level. Only the 3060 and a computer without a card were measured; the rest is estimated from them.
+
+## The weapon first, and your own gloves (S26-AP, 2026-12-26)
+
+- **Replaces «The photo first»:** inspecting opens the weapon in 3D, or the view that was open last. The photo is only for items without 3D and for when the viewer fails, so the frame no longer hides behind it. SkinHub gets the visitor's request when they press Inspect; /privacy says so.
+- **Gloves and agents:** all of them, or the ones in your inventory. Your gloves go with their own float and pattern. The list comes from the inventory the page already has (`own-items.ts`), is matched by name in this browser and is not sent anywhere; only the chosen pair goes to SkinHub. Choosing closes the panel.

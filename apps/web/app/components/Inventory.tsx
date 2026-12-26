@@ -18,6 +18,7 @@ type Api=<T>(path:string,method?:string,body?:unknown)=>Promise<T>;
 type InventoryProps={inventory:Item[];api:Api;refresh:()=>Promise<void>;onOpenSetup?:()=>void;toList?:{current:boolean}};
 import {priceCoverage} from '../pricing-status';
 import './inventory.css';
+import {syncWait} from '../sync-wait';
 type SyncStatus={available:boolean;detailsProviderAvailable?:boolean;reason:string|null;message:string|null;inventoryVisibility:string;lastAttemptAt:string|null;lastResult:string|null;lastSuccessAt:string|null;itemCount:number|null;nextSyncAt:string|null;inProgress:boolean;fresh:boolean};
 type SyncResult={inspectionResult?:'OK'|'UNAVAILABLE'|'RATE_LIMITED'|'COOLDOWN';result:'OK'|'PRIVATE'|'RATE_LIMITED'|'UNAVAILABLE';itemCount:number|null;removedCount:number;notTradableCount:number;notVisibleCount?:number};
 const SYNC_TEXT:Record<Exclude<SyncResult['result'],'OK'>,string>={
@@ -37,6 +38,7 @@ export function inventoryAction(mode:string,syncAvailable:boolean|null):'sync'|'
 }
 
 /** Steam inventory sync (0.10): on demand, after the Trade URL, from the Public Steam inventory. */
+const clock=(s:number)=>s<100?s+' s':Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 function SteamSync({api,refresh,onOpenSetup,onAvailability}:{api:Api;refresh:()=>Promise<void>;onOpenSetup?:()=>void;onAvailability?:(available:boolean)=>void}){
  const [s,setS]=useState<SyncStatus|null>(null),[busy,setBusy]=useState(false),[msg,setMsg]=useState<{tone:'green'|'red';text:string}|null>(null);
  const load=async()=>{try{setS(await api<SyncStatus>('/me/inventory/sync'))}catch{setS(null)}};
@@ -48,10 +50,17 @@ function SteamSync({api,refresh,onOpenSetup,onAvailability}:{api:Api;refresh:()=
   void check();const timer=setInterval(()=>{if(!document.hidden)void check()},30000);
   return()=>{active=false;clearInterval(timer)};
  },[api]);
+ // S26-AP (Marc): the wait is counted inside the button, not in an error after pressing it.
+ const [now,setNow]=useState(()=>Date.now()),[told,setTold]=useState(0),wait=Math.max(syncWait(s,now),Math.ceil((told-now)/1000),0),waiting=wait>0;
+ useEffect(()=>{setNow(Date.now())},[s]);
+ useEffect(()=>{if(!waiting)return;const t=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(t)},[waiting]);
  async function sync(){setBusy(true);setMsg(null);
   try{const r=await api<SyncResult>('/me/inventory/sync','POST');await refresh();if(r.result!=='OK')setMsg({tone:'red',text:SYNC_TEXT[r.result]})}
-  catch(e){setMsg({tone:'red',text:e instanceof Error?e.message:tr('Could not sync your inventory.')})}
-  finally{setBusy(false);void load()}
+  catch(e){
+   const text=e instanceof Error?e.message:tr('Could not sync your inventory.'),seconds=Number(/\d+/.exec(text)?.[0]);
+   if(seconds&&text===tr('You can sync your inventory again in {0} seconds.',seconds)){setNow(Date.now());setTold(Date.now()+seconds*1000)}else setMsg({tone:'red',text});
+  }
+  finally{await load();setBusy(false)}
  }
  // S06-K: the first visit after adding the Trade URL brings the skins by itself; later it is always the person's choice.
  const first=useRef(false);
@@ -59,7 +68,7 @@ function SteamSync({api,refresh,onOpenSetup,onAvailability}:{api:Api;refresh:()=
  if(!s)return null;
  if(!s.available)return <div className="safety-notice sync-panel" role="status"><span>{trServer(s.message??'')}</span>{s.reason==='TRADE_URL_REQUIRED'&&onOpenSetup&&<button className="btn sm primary" onClick={onOpenSetup}>{tr('Add Trade URL')}</button>}</div>;
  // S25-A (Marc): no explanations here. The date is in the button's tooltip; text only when the person has to do something.
- return <><button className="btn outline sm sync-btn" disabled={busy} title={tr('Last synced:')+' '+when(s.lastSuccessAt)} onClick={()=>void sync()}><svg className={'icon'+(busy?' spin':'')} aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4"/></svg>{busy?tr('Syncing…'):tr('Sync with Steam')}</button>
+ return <><button className="btn outline sm sync-btn" disabled={busy||waiting} title={tr('Last synced:')+' '+when(s.lastSuccessAt)} onClick={()=>void sync()}><svg className={'icon'+(busy?' spin':'')} aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4"/></svg><span>{busy?tr('Syncing…'):waiting?tr('Sync in {0}',clock(wait)):tr('Sync with Steam')}</span></button>
   {(s.inventoryVisibility==='NOT_PUBLIC'||msg?.tone==='red')&&<p className="sync-warn" role="alert">{msg?.tone==='red'?msg.text:SYNC_TEXT.PRIVATE}</p>}</>;
 }
 function MissingItemCheck({title,api,refresh}:{title:string;api:Api;refresh:()=>Promise<void>}){

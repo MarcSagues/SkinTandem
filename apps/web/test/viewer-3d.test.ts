@@ -34,23 +34,34 @@ test('messages: an item the viewer could not read is a failure, never its defaul
  assert.equal(m({type:'ready'}),'ready');assert.equal(m({type:'resize'}),null);
  for(const x of [null,'x',{type:'ready'},{channel:'skinhub-viewer',from:'host',type:'ready'}])assert.equal(viewerEvent(x),null);
 });
-test('S26-AN: the dialog opens the photo first, then what was open last; other items are always a photo',async t=>{
+test('S26-AP: the dialog opens the weapon in 3D, then the view that was open last; what has no 3D is a photo',async t=>{
  const React=await import('react');(globalThis as {React?:unknown}).React=React;
  const {renderToStaticMarkup}=await import('react-dom/server');
  const {InspectViewer}=await import('../app/components/ItemPreview');
  const html=(item:{title:string;wear:string;inspect_link?:string|null})=>renderToStaticMarkup(React.createElement(InspectViewer,{item,image:'/assets/x.png',close:()=>{}}));
- const ak={title:'AK-47 | Redline',wear:'FT',inspect_link:link},first=html(ak);
- assert.doesNotMatch(first,/<iframe/,'nothing goes to SkinHub before asking for 3D');assert.match(first,/>Weapon<.*>In hands<.*>Agent</);
- const old=Object.getOwnPropertyDescriptor(globalThis,'localStorage');let last='hands';
- Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(k:string)=>k.endsWith('.mode')?last:null,setItem(){}}});
+ const ak={title:'AK-47 | Redline',wear:'FT',inspect_link:link},gun=html(ak);
+ assert.match(gun,/<iframe[^>]*src="https:\/\/skinhub\.gg\/frame\?i=[0-9A-F]+&amp;hostloading=1"/);assert.match(gun,/sandbox="[^"]*"/);assert.doesNotMatch(gun,/allow-top-navigation/);
+ assert.match(gun,/>Weapon<.*>In hands<.*>Agent</);assert.doesNotMatch(gun,/>Photo</);
+ const old=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(k:string)=>k.endsWith('.mode')?'hands':null,setItem(){}}});
  t.after(()=>{if(old)Object.defineProperty(globalThis,'localStorage',old);else delete (globalThis as {localStorage?:unknown}).localStorage});
- assert.match(html(ak),/frame\?i=[0-9A-F]+&amp;view=hands/);assert.doesNotMatch(html({...ak,inspect_link:null}),/without the stickers/);
- last='gun';const gun=html(ak);
- assert.match(gun,/<iframe[^>]*src="https:\/\/skinhub\.gg\/frame\?i=/);assert.match(gun,/sandbox="[^"]*"/);assert.doesNotMatch(gun,/allow-top-navigation/);
- assert.match(gun,/3D view by SkinHub/);
+ assert.match(html(ak),/&amp;view=hands/);
  const box=html({title:'Kilowatt Case',wear:'No wear'});assert.doesNotMatch(box,/<iframe/);assert.match(box,/<img/);
 });
-
+test('S26-AP: your own gloves bring their float and pattern, and stay chosen',async()=>{
+ const {defaults,optionsPatch,parseGlove,readOptions}=await import('../app/viewer-options'),{ownChoices}=await import('../app/own-items');
+ const catalog=JSON.parse(readFileSync(new URL('../public/assets/viewer-catalog.json',import.meta.url),'utf8'));
+ const mine=ownChoices('glove',[{id:'1',title:'★ Sport Gloves | Vice',category:'glove',wear:'FT',float:'0.28134972',paint_seed:982},{id:'2',title:'AK-47 | Redline',category:'rifle',wear:'FT',float:.2}],catalog);
+ assert.deepEqual(mine.map(x=>[x.id,x.detail]),[['sporty_gloves:10048:0.28134972:982','FT · 0.2813']]);
+ const glove=parseGlove(mine[0]!.id)!;assert.deepEqual(optionsPatch({...defaults(false),quality:'high',glove}).gloves,{type:'sporty_gloves',paintIndex:10048,float:.28134972,seed:982});
+ assert.deepEqual(readOptions(JSON.stringify({...defaults(false),glove}),false).glove,glove);
+ assert.deepEqual(parseGlove('sporty_gloves:10048'),['sporty_gloves',10048]);for(const bad of ['','x','<b>:1','sporty_gloves:x'])assert.equal(parseGlove(bad),null);
+ const [,name]=catalog.agents[0];assert.equal(ownChoices('agent',[{id:'1',title:name,category:'agent',wear:'No wear',float:null},{id:'2',title:name,category:'agent',wear:'No wear',float:null}],catalog).length,1,'two equal agents are one choice');
+});
+test('S26-AP: the wait to sync again is never longer than it is, whatever the clock of the phone',async()=>{
+ const {syncWait}=await import('../app/sync-wait'),at=Date.parse('2026-12-26T20:00:00Z'),s={lastAttemptAt:'2026-12-26T20:00:00Z',nextSyncAt:'2026-12-26T20:01:00Z'};
+ assert.deepEqual([at+2000,at+59_500,at+60_000,at-3_600_000,at+3_600_000].map(t=>syncWait(s,t)),[58,1,0,60,0]);assert.equal(syncWait(null,at),0);assert.equal(syncWait({lastAttemptAt:null,nextSyncAt:null},at),0);
+});
 test('S26-AM: what the browser remembers is checked, and phones start with a still map',async()=>{
  const {defaults,readOptions}=await import('../app/viewer-options');
  assert.equal(defaults(false).motion,true);assert.equal(defaults(true).motion,false);assert.equal(defaults(true).map,'Mirage');
@@ -86,7 +97,7 @@ test('S26-AN: as sharp as the screen, within a budget of pixels',async()=>{
  assert.equal(renderScale('saver',1398,707,2,false),1);assert.ok(renderScale('ultra',800,600,1,false)===3);
  for(const q of ['ultra','high','balanced','saver'] as const)for(const w of [1,320,1024,7680]){const s=renderScale(q,w,w,3,false);assert.ok(s>=.75&&s<=3)}
  const low=optionsPatch({...defaults(false),quality:'saver'}).settings;assert.deepEqual([low.quality.bloom,low.quality.shadows,low.environment.motion],[0,false,false]);
- assert.deepEqual([null,'x','photo','gun','hands','agent'].map(readMode),['photo','photo','photo','gun','hands','agent']);
+ assert.deepEqual([null,'x','photo','gun','hands','agent'].map(readMode),['gun','gun','gun','gun','hands','agent']);
 });
 test('S26-AN: the quality picks itself for each device',async()=>{
  const {autoQuality,defaults,stutters}=await import('../app/viewer-options'),{gpuSpeed}=await import('../app/gpu-speed');

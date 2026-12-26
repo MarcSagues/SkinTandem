@@ -37,6 +37,7 @@ import Moderation from './components/Moderation';
 import {AccountNotices} from './components/ModerationDialogs';
 import {TradingSetupDialog} from './components/TradingSetup';
 
+import {setOwnItems} from './own-items';
 import {parseRoute,routePath,type Route,type Tab,pageTitle} from './routes';
 const RETURN_KEY='skintandem.return';
 const keepReturnPath=()=>{try{sessionStorage.setItem(RETURN_KEY,window.location.pathname+window.location.search)}catch{/* Private mode: the Market is a fine place to land. */}};
@@ -51,6 +52,7 @@ function Guide({close}:{close:()=>void}){useEffect(()=>{const handler=(e:Keyboar
 function Workspace({session,onActor,onLogout,authBusy,onInvalid}:{session:SessionInfo;onActor:(id:string)=>void;onLogout:()=>void;authBusy:boolean;onInvalid:(csrf:string)=>void}){
  const actor=session.actor,mode:AppMode=session.mode==='steam'?'steam':'demo';
  const [reloadKey,setReloadKey]=useState(0),[tab,setTab]=useState<Tab>('Market'),[inventory,setInventory]=useState<Item[]>([]),[trades,setTrades]=useState<TradeSummary[]>([]),[notifications,setNotifications]=useState<Notification[]>([]),[room,setRoom]=useState<Room|null>(null),[profile,setProfile]=useState<string|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[showNotes,setShowNotes]=useState(false),[guide,setGuide]=useState(false),[newRequest,setNewRequest]=useState(false),[me,setMe]=useState<Me|null>(null),[notices,setNotices]=useState(false),[setupOpen,setSetupOpen]=useState(false),[welcome,setWelcome]=useState(()=>!welcomeSeen(session.actor));
+ useEffect(()=>{setOwnItems(inventory);return()=>setOwnItems(null)},[inventory]);
  const staff=!!(me?.is_moderator||me?.is_reserve_moderator),tabs:Tab[]=staff?[...baseTabs,'Moderation']:baseTabs;
  const api:Api=useCallback(async<T,>(path:string,method='GET',body?:unknown):Promise<T>=>{const {ok,status,data:d}=await requestJson(apiBase()+path,{method,headers:{'content-type':'application/json','x-csrf-token':session.csrfToken},body:body===undefined?undefined:JSON.stringify(body)});if(!ok){if(status===401||d.error==='CSRF_INVALID')onInvalid(session.csrfToken);throw Error(friendlyError(d.error,d.message))}return d as T},[session.csrfToken,onInvalid]);
  const refresh=useCallback(async()=>{try{const [i,t,n,who]=await Promise.all([api<Item[]>('/me/inventory'),api<TradeSummary[]>('/trades'),api<Notification[]>('/notifications'),api<Me>('/me')]);rememberName(who.id,who.display_name,who.avatar_hash);t.forEach(x=>rememberName(x.initiator_id===actor?x.recipient_id:x.initiator_id,x.counterparty_name,x.counterparty_avatar));setReloadKey(k=>k+1);setInventory(i);setTrades(t);setNotifications(n);setMe(who);setError('')}catch(e){setError(e instanceof Error?e.message:NETWORK_ERROR)}finally{setLoading(false)}},[api]);

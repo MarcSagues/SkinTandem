@@ -1,6 +1,6 @@
 /* S25-A: inventory and stall, like two shelves. */
 .inv-head{align-items:center;margin-bottom:14px}.inv-head .actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px}
-.sync-btn .icon{width:16px;height:16px}.sync-btn .spin{animation:inv-spin 1s linear infinite}@keyframes inv-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.sync-btn .spin{animation:none}}
+.sync-btn{font-variant-numeric:tabular-nums}.sync-btn .icon{width:16px;height:16px}.sync-btn .spin{animation:inv-spin 1s linear infinite}@keyframes inv-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.sync-btn .spin{animation:none}}
 .inv-head .sync-warn{flex-basis:100%;margin:0;color:var(--red);font-size:14px;text-align:right}
 /* S26-AF: the two shelves are the two halves of the logo. The one you are in is lit. */
 .inv-views{--lean:26px;display:flex;max-width:620px;margin-bottom:18px}

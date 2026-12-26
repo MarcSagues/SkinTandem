@@ -2,15 +2,15 @@
 import {useCallback,useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
 import {tr} from '../i18n';
 import {VIEWER_ORIGIN,viewerEvent} from '../preview';
+import {ownChoices,ownItems,type ViewerCatalog as Catalog} from '../own-items';
 import {gpuSpeed} from '../gpu-speed';
-import {DEFAULT_AGENTS,MAPS,QUALITIES,autoQuality,stutters,RANGES,VIEWER_PROTOCOL,defaults,optionsPatch,readOptions,renderScale,sidesOf,subjectOf,viewPatch,type Mode,type Quality,type RangeKey,type Subject,type ViewName,type ViewerOptions} from '../viewer-options';
+import {DEFAULT_AGENTS,MAPS,QUALITIES,autoQuality,stutters,RANGES,VIEWER_PROTOCOL,defaults,optionsPatch,parseGlove,readOptions,renderScale,sidesOf,subjectOf,viewPatch,type Quality,type RangeKey,type Subject,type ViewName,type ViewerOptions} from '../viewer-options';
 /** The viewer says hello as soon as its page runs: past this, it is down or blocked. */
 const HELLO_MS=15_000;
 /** Models and textures are heavy the first time. The photo is on screen meanwhile. */
 const READY_MS=60_000;
 const STORE='skintandem.viewer3d';
 type Panel='map'|'agent'|'glove'|'side'|'more';
-type Catalog={prefix:string;agents:[number,string,'T'|'CT',string][];gloves:[string,number,string,string][]};
 let catalog:Promise<Catalog>|null=null;
 const loadCatalog=()=>catalog??=fetch('/assets/viewer-catalog.json').then(r=>{if(!r.ok)throw new Error(String(r.status));return r.json() as Promise<Catalog>}).catch(e=>{catalog=null;throw e});
 /** Phones and people who save data. */
@@ -20,20 +20,19 @@ const ICONS={map:'M9 4 3 6.5v13L9 17l6 2.5 6-2.500v-13L15 6.5 9 4Zm0 0v13m6-10.5
  glove:'M7 20v-5l-2.5-4a1.4 1.4 0 0 1 2.3-1.600L8 11V5.500a1.3 1.3 0 0 1 2.6 0V10V4.300a1.3 1.3 0 0 1 2.6 0V10V5.300a1.3 1.3 0 0 1 2.6 0V11V7.500a1.3 1.3 0 0 1 2.6 0V15l-1.4 5Z',
  side:'M4 12a8 8 0 0 1 14-5.300L20 9m0-5v5h-5M20 12a8 8 0 0 1-14 5.300L4 15m0 5v-5h5',more:'M4 7h9m5 0h2M4 17h2m5 0h9M15.5 9.500a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm-7 10a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
  full:'M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5'};
-/** Photo, weapon, in hands or with an agent: the same bar over the photo and over the 3D view. */
-export function ModeBar({mode,subject,pick,only}:{mode:Mode;subject:Subject;pick:(m:Mode)=>void;only?:readonly Mode[]}){
- const all:[Mode,string][]=[['photo',tr('Photo')],['gun',subject==='gun'?tr('Weapon'):subject==='knife'?tr('Knife'):tr('Gloves')],['hands',tr('In hands')],['agent',tr('Agent')]];
+/** Weapon, in hands or with an agent. */
+function ModeBar({mode,subject,pick,only}:{mode:ViewName;subject:Subject;pick:(m:ViewName)=>void;only?:readonly ViewName[]}){
+ const all:[ViewName,string][]=[['gun',subject==='gun'?tr('Weapon'):subject==='knife'?tr('Knife'):tr('Gloves')],['hands',tr('In hands')],['agent',tr('Agent')]];
  return <div className="segment" role="group" aria-label={tr('View')}>{all.filter(([m])=>!only||only.includes(m)).map(([m,label])=><button key={m} type="button" className={mode===m?'active':''} aria-pressed={mode===m} onClick={()=>pick(m)}>{label}</button>)}</div>;
 }
 /**
  * SkinHub's 3D viewer in a frame (S26-AL) with our controls over it (S26-AM). It only mounts after a click, so the
- * listener is there before its first message, and stays mounted behind the photo so that coming back is instant: a frame
- * that is not displayed does not draw. `src` already names the first view. `onFail`: it did not answer or cannot draw it.
+ * listener is there before its first message. `src` already names the first view. `onFail`: it did not answer or cannot draw it.
  */
-export default function Viewer3D({src,title,poster,mode,onMode,onFail}:{src:string;title:string;poster:string|null;mode:Mode;onMode:(m:Mode)=>void;onFail:()=>void}){
+export default function Viewer3D({src,title,poster,mode,onMode,onFail}:{src:string;title:string;poster:string|null;mode:ViewName;onMode:(m:ViewName)=>void;onFail:()=>void}){
  const frame=useRef<HTMLIFrameElement>(null),stage=useRef<HTMLDivElement>(null),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),fail=useRef(onFail),drawn=useRef(false);
  const [shown,setShown]=useState(false),[busy,setBusy]=useState(true),[linked,setLinked]=useState(false);
- const hidden=mode==='photo',[view,setView]=useState<ViewName>(mode==='photo'?'gun':mode),[side,setSide]=useState<string|null>(null),[panel,setPanel]=useState<Panel|null>(null),[full,setFull]=useState(false);
+ const [view,setView]=useState<ViewName>(mode),[side,setSide]=useState<string|null>(null),[panel,setPanel]=useState<Panel|null>(null),[full,setFull]=useState(false);
  const [firstSrc]=useState(src),[light]=useState(lightDevice),[size,setSize]=useState<[number,number]>([0,0]);
  const [options,setOptions]=useState<ViewerOptions>(()=>{let saved=null;try{saved=localStorage.getItem(STORE)}catch{/* private window */}return readOptions(saved,light)});
  const subject=subjectOf(title),sides=sidesOf(view,subject);
@@ -69,18 +68,14 @@ export default function Viewer3D({src,title,poster,mode,onMode,onFail}:{src:stri
  const quality:Quality=options.quality==='auto'?autoQuality(speed,size[0]||800,size[1]||600,density,light,down):options.quality;
  const scale=renderScale(quality,size[0]||800,size[1]||600,density,light);
  useEffect(()=>{
-  if(options.quality!=='auto'||busy||hidden||down>1||quality==='saver')return;
+  if(options.quality!=='auto'||busy||down>1||quality==='saver')return;
   let id=0;const times:number[]=[],late=setTimeout(()=>{const from=performance.now(),tick=(t:number)=>{times.push(t);if(document.hidden)return;if(t-from<2500)id=requestAnimationFrame(tick);else if(stutters(times))setDown(d=>d+1)};id=requestAnimationFrame(tick)},1500);
   return()=>{clearTimeout(late);cancelAnimationFrame(id)};
- },[options.quality,busy,hidden,down,quality]);
- // No video behind the photo.
- useEffect(()=>{if(linked)send(optionsPatch({...options,quality,motion:options.motion&&!hidden},scale))},[linked,options,quality,scale,hidden,send]);
+ },[options.quality,busy,down,quality]);
+ useEffect(()=>{if(linked)send(optionsPatch({...options,quality},scale))},[linked,options,quality,scale,send]);
  useEffect(()=>{try{localStorage.setItem(STORE,JSON.stringify(options))}catch{/* private window */}},[options]);
  // A view chosen while it loads waits for the viewer to answer.
- useEffect(()=>{if(!linked||mode==='photo'||mode===view)return;wait();send(viewPatch(mode,subject,side!==null));if(side!==null&&mode!=='hands')setSide(sidesOf(mode,subject)[0]!);setView(mode)},[linked,mode,view,side,subject,send,wait]);
- // Not displayed, it does not finish loading either: the clock stops with it.
- const pending=useRef(true);useEffect(()=>{pending.current=busy},[busy]);
- useEffect(()=>{if(hidden){clearTimeout(timer.current);setPanel(null);if(stage.current&&document.fullscreenElement===stage.current)void document.exitFullscreen().catch(()=>{})}else if(pending.current&&linked)wait()},[hidden,linked,wait]);
+ useEffect(()=>{if(!linked||mode===view)return;wait();send(viewPatch(mode,subject,side!==null));if(side!==null&&mode!=='hands')setSide(sidesOf(mode,subject)[0]!);setView(mode)},[linked,mode,view,side,subject,send,wait]);
  useEffect(()=>{const on=()=>setFull(!!stage.current&&document.fullscreenElement===stage.current);document.addEventListener('fullscreenchange',on);return()=>document.removeEventListener('fullscreenchange',on)},[]);
  // Escape closes the panel first; the dialog leaves it to us while there is one.
  useEffect(()=>{if(!panel)return;const k=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();setPanel(null)}};window.addEventListener('keydown',k,true);return()=>window.removeEventListener('keydown',k,true)},[panel]);
@@ -94,7 +89,7 @@ export default function Viewer3D({src,title,poster,mode,onMode,onFail}:{src:stri
  const open=panel&&tools.includes(panel)?panel:null;
  const range=(k:RangeKey,label:string)=><label className="v3-range"><span>{label}</span><output>{Math.round(options[k]*100)/100}</output><input type="range" min={RANGES[k][0]} max={RANGES[k][1]} step={RANGES[k][2]} value={options[k]} onChange={e=>change({[k]:Number(e.target.value)})}/></label>;
  const check=(k:'backdrop'|'motion'|'spin'|'shadows'|'rain'|'sound'|'left',label:string)=><label className="v3-check"><input type="checkbox" checked={options[k]} onChange={e=>change({[k]:e.target.checked})}/><span>{label}</span></label>;
- return <div ref={stage} className={'ld-viewer-stage live v3'+(open?' v3-open':'')} hidden={hidden}>
+ return <div ref={stage} className={'ld-viewer-stage live v3'+(open?' v3-open':'')}>
   {/* The sandbox stops the frame from taking this tab elsewhere; its logo still opens in a new one. */}
   <iframe ref={frame} className={'ld-viewer-frame'+(shown?' ready':'')} src={firstSrc} title={tr('3D view of ')+title} allow="autoplay; fullscreen"
    sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-pointer-lock"/>
@@ -110,8 +105,8 @@ export default function Viewer3D({src,title,poster,mode,onMode,onFail}:{src:stri
      {open==='map'&&<>{check('backdrop',tr('Show the map behind the skin'))}{options.map&&options.backdrop&&quality!=='saver'&&<>{check('motion',tr('Moving background'))}<p>{tr('It is a video of 30 to 60 MB. Without it, the map is a still picture.')}</p></>}
       <div className="v3-maps"><button type="button" aria-pressed={options.map===null} onClick={()=>change({map:null})}><i/>{tr('Studio light')}</button>
        {MAPS.map(([name,a,b])=><button key={name} type="button" aria-pressed={options.map===name} onClick={()=>change({map:name})}><i style={{'--a':a,'--b':b} as CSSProperties}/>{name}</button>)}</div></>}
-     {open==='agent'&&<Choices kind="agent" value={String(options.agent)} pick={v=>{change({agent:Number(v)});if(view==='gun')onMode('agent');else if(view==='agent'&&Number(v)!==options.agent)wait()}}/>}
-     {open==='glove'&&<Choices kind="glove" value={options.glove?options.glove.join(':'):''} pick={v=>{const [m,p]=v.split(':');change({glove:m&&p?[m,Number(p)]:null});if(view==='gun')onMode('hands')}}/>}
+     {open==='agent'&&<Choices kind="agent" value={String(options.agent)} pick={v=>{setPanel(null);change({agent:Number(v)});if(view==='gun')onMode('agent');else if(view==='agent'&&Number(v)!==options.agent)wait()}}/>}
+     {open==='glove'&&<Choices kind="glove" value={options.glove?options.glove.join(':'):''} pick={v=>{setPanel(null);change({glove:parseGlove(v)});if(view==='gun')onMode('hands')}}/>}
      {open==='side'&&<div className="v3-sides">{sides.map(s=><button key={s} type="button" aria-pressed={side===s} onClick={()=>turn(s)}>{sideNames[s]}</button>)}</div>}
      {open==='more'&&<>
       <Group name={tr('Graphics')}><div className="v3-quality"><button type="button" className="v3-auto" aria-pressed={options.quality==='auto'} onClick={()=>{setDown(0);change({quality:'auto'})}}>{options.quality==='auto'?tr('Automatic for your device: {0}',qualityNames[quality]):tr('Automatic for your device')}</button>{QUALITIES.map(q=><button key={q} type="button" aria-pressed={options.quality===q} onClick={()=>change({quality:q})}>{qualityNames[q]}</button>)}</div>{quality==='saver'&&<p>{tr('No glow, shadows or video: for slow devices.')}</p>}</Group>
@@ -125,26 +120,32 @@ export default function Viewer3D({src,title,poster,mode,onMode,onFail}:{src:stri
   </>}
   <div className="v3-bar">
    {/* Shown but not linked: it speaks another version, and only the first view can be seen. */}
-   <ModeBar mode={mode} subject={subject} pick={onMode} only={shown&&!linked?['photo',view]:undefined}/>
+   <ModeBar mode={mode} subject={subject} pick={onMode} only={shown&&!linked?[view]:undefined}/>
    {linked&&<div className="v3-tools">{tools.map(p=><button key={p} type="button" aria-expanded={open===p} onClick={()=>toggle(p)}><Icon d={ICONS[p]}/><span>{names[p]}</span></button>)}</div>}
   </div>
  </div>;
 }
 const Group=({name,children}:{name:string;children:ReactNode})=><fieldset className="v3-group"><legend>{name}</legend>{children}</fieldset>;
-/** Agents by team, or gloves, with Steam's pictures. */
+/** Which of the two lists was open last, for as long as the page lives. */
+let lastList:'all'|'own'='all';
+/** Agents by team, or gloves, with Steam's pictures: all of them, or the ones in your inventory (S26-AP). */
 function Choices({kind,value,pick}:{kind:'agent'|'glove';value:string;pick:(v:string)=>void}){
- const [data,setData]=useState<Catalog|null>(null),[failed,setFailed]=useState(false),[query,setQuery]=useState('');
+ const [data,setData]=useState<Catalog|null>(null),[failed,setFailed]=useState(false),[query,setQuery]=useState(''),[list,setList]=useState(lastList);
  useEffect(()=>{let on=true;loadCatalog().then(x=>{if(on)setData(x)},()=>{if(on)setFailed(true)});return()=>{on=false}},[]);
+ const items=ownItems(),own=items&&data?ownChoices(kind,items,data):[],mine=!!items&&list==='own';
  const icon=(x:string)=>'https://community.cloudflare.steamstatic.com/economy/image/'+(x.startsWith('~')?data!.prefix+x.slice(1):x)+'/128fx128f';
- const rows:{id:string;name:string;team:string;image:string|null}[]=kind==='agent'
+ type Row={id:string;name:string;team:string;detail?:string;image:string|null};
+ const rows:Row[]=mine?own.map(x=>({...x,team:'',image:icon(x.image)})):kind==='agent'
   ?[{id:String(DEFAULT_AGENTS.T),name:tr('Default agent (T)'),team:'T',image:null},{id:String(DEFAULT_AGENTS.CT),name:tr('Default agent (CT)'),team:'CT',image:null},...(data?.agents??[]).map(([id,name,team,x])=>({id:String(id),name,team,image:icon(x)}))]
   :[{id:'',name:tr('The agent’s own gloves'),team:'',image:null},...(data?.gloves??[]).map(([m,p,name,x])=>({id:m+':'+p,name,team:'',image:icon(x)}))];
- const words=query.toLowerCase().split(/\s+/).filter(Boolean),list=rows.filter(r=>words.every(w=>r.name.toLowerCase().includes(w)));
+ const words=query.toLowerCase().split(/\s+/).filter(Boolean),found=rows.filter(r=>words.every(w=>r.name.toLowerCase().includes(w)));
+ const show=(l:'all'|'own')=>{lastList=l;setList(l);setQuery('')};
  return <>
-  <input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={tr('Search by name')} aria-label={tr('Search by name')}/>
+  {items&&<div className="segment v3-lists" role="group" aria-label={tr('Which ones')}><button type="button" className={mine?'':'active'} aria-pressed={!mine} onClick={()=>show('all')}>{tr('All of them')}</button><button type="button" className={mine?'active':''} aria-pressed={mine} onClick={()=>show('own')}>{tr('Mine')}{data&&<span>{own.length}</span>}</button></div>}
+  {rows.length>6&&<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={tr('Search by name')} aria-label={tr('Search by name')}/>}
   {failed&&<p role="status">{tr('The list could not be loaded. Close this panel and open it again.')}</p>}
-  {(kind==='agent'?['T','CT']:['']).map(team=>{const some=list.filter(r=>r.team===team);return some.length>0&&<div key={team} className="v3-choices">{team&&<h4>{team==='T'?tr('Terrorists'):tr('Counter-Terrorists')}</h4>}
-   {some.map(r=><button key={r.id} type="button" aria-pressed={r.id===value} title={r.name} onClick={()=>pick(r.id)}>{r.image?<img src={r.image} loading="lazy" alt="" referrerPolicy="no-referrer"/>:<i aria-hidden="true">{team||'—'}</i>}<span>{r.name}</span></button>)}</div>})}
-  {!list.length&&<p>{tr('Nothing with that name.')}</p>}
+  {(kind==='agent'&&!mine?['T','CT']:['']).map(team=>{const some=found.filter(r=>r.team===team);return some.length>0&&<div key={team} className="v3-choices">{team&&<h4>{team==='T'?tr('Terrorists'):tr('Counter-Terrorists')}</h4>}
+   {some.map(r=><button key={r.id} type="button" aria-pressed={r.id===value} title={r.name} onClick={()=>pick(r.id)}>{r.image?<img src={r.image} loading="lazy" alt="" referrerPolicy="no-referrer"/>:<i aria-hidden="true">{team||'—'}</i>}<span>{r.name}</span>{r.detail&&<small>{r.detail}</small>}</button>)}</div>})}
+  {!found.length&&!failed&&(data||!mine)&&<p>{mine&&!own.length?(kind==='agent'?tr('There are no agents in your inventory.'):tr('There are no gloves in your inventory.')):tr('Nothing with that name.')}</p>}
  </>;
 }

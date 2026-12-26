@@ -449,6 +449,8 @@ export const ES:Record<string,string>={
  "Balanced":"Media",
  "Saver":"Ahorro",
  "No glow, shadows or video: for slow devices.":"Sin brillo, sombras ni vídeo: para dispositivos lentos.",
+ "Automatic for your device":"Automática según tu dispositivo",
+ "Automatic for your device: {0}":"Automática según tu dispositivo: {0}",
  "Turn by itself":"Girar sola",
  "Left":"Izquierda",
  "Right":"Derecha",

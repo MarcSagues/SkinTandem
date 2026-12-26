@@ -2,7 +2,8 @@
 import {useCallback,useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
 import {tr} from '../i18n';
 import {VIEWER_ORIGIN,viewerEvent} from '../preview';
-import {DEFAULT_AGENTS,MAPS,QUALITIES,RANGES,VIEWER_PROTOCOL,defaults,optionsPatch,readOptions,renderScale,sidesOf,subjectOf,viewPatch,type Mode,type Quality,type RangeKey,type Subject,type ViewName,type ViewerOptions} from '../viewer-options';
+import {gpuSpeed} from '../gpu-speed';
+import {DEFAULT_AGENTS,MAPS,QUALITIES,autoQuality,stutters,RANGES,VIEWER_PROTOCOL,defaults,optionsPatch,readOptions,renderScale,sidesOf,subjectOf,viewPatch,type Mode,type Quality,type RangeKey,type Subject,type ViewName,type ViewerOptions} from '../viewer-options';
 /** The viewer says hello as soon as its page runs: past this, it is down or blocked. */
 const HELLO_MS=15_000;
 /** Models and textures are heavy the first time. The photo is on screen meanwhile. */
@@ -61,9 +62,19 @@ export default function Viewer3D({src,title,poster,mode,onMode,onFail}:{src:stri
   const seen=new ResizeObserver(([e])=>{const {width,height}=e!.contentRect;if(!width||!height)return;clearTimeout(later);later=setTimeout(()=>setSize([Math.round(width),Math.round(height)]),150)});
   seen.observe(box);return()=>{clearTimeout(later);seen.disconnect()};
  },[]);
- const scale=size[0]?renderScale(options.quality,size[0],size[1],window.devicePixelRatio||1,light):1.5;
+ // S26-AN (Marc): the quality picks itself, from a test of the graphics card and from how it really goes.
+ const [speed,setSpeed]=useState<number|null>(null),[down,setDown]=useState(0);
+ useEffect(()=>{setSpeed(gpuSpeed())},[]);
+ const density=typeof window==='undefined'?1:window.devicePixelRatio||1;
+ const quality:Quality=options.quality==='auto'?autoQuality(speed,size[0]||800,size[1]||600,density,light,down):options.quality;
+ const scale=renderScale(quality,size[0]||800,size[1]||600,density,light);
+ useEffect(()=>{
+  if(options.quality!=='auto'||busy||hidden||down>1||quality==='saver')return;
+  let id=0;const times:number[]=[],late=setTimeout(()=>{const from=performance.now(),tick=(t:number)=>{times.push(t);if(document.hidden)return;if(t-from<2500)id=requestAnimationFrame(tick);else if(stutters(times))setDown(d=>d+1)};id=requestAnimationFrame(tick)},1500);
+  return()=>{clearTimeout(late);cancelAnimationFrame(id)};
+ },[options.quality,busy,hidden,down,quality]);
  // No video behind the photo.
- useEffect(()=>{if(linked)send(optionsPatch(hidden?{...options,motion:false}:options,scale))},[linked,options,scale,hidden,send]);
+ useEffect(()=>{if(linked)send(optionsPatch({...options,quality,motion:options.motion&&!hidden},scale))},[linked,options,quality,scale,hidden,send]);
  useEffect(()=>{try{localStorage.setItem(STORE,JSON.stringify(options))}catch{/* private window */}},[options]);
  // A view chosen while it loads waits for the viewer to answer.
  useEffect(()=>{if(!linked||mode==='photo'||mode===view)return;wait();send(viewPatch(mode,subject,side!==null));if(side!==null&&mode!=='hands')setSide(sidesOf(mode,subject)[0]!);setView(mode)},[linked,mode,view,side,subject,send,wait]);
@@ -78,7 +89,7 @@ export default function Viewer3D({src,title,poster,mode,onMode,onFail}:{src:stri
  const toggle=(p:Panel)=>setPanel(x=>x===p?null:p);
  const sideNames:Record<string,string>={left:tr('Left'),right:tr('Right'),top:tr('Top'),bottom:tr('Bottom'),muzzle:tr('Muzzle'),stock:tr('Stock'),tip:tr('Tip'),handle:tr('Handle'),front:tr('Front'),back:tr('Rear'),palm:tr('Palm')};
  const names:Record<Panel,string>={map:tr('Map'),agent:tr('Agents'),glove:tr('Gloves'),side:tr('Angle'),more:tr('Settings')};
- const quality:Record<Quality,string>={ultra:'Ultra',high:tr('High'),balanced:tr('Balanced'),saver:tr('Saver')};
+ const qualityNames:Record<Quality,string>={ultra:'Ultra',high:tr('High'),balanced:tr('Balanced'),saver:tr('Saver')};
  const tools:Panel[]=['map','agent',...(subject==='glove'?[]:['glove' as const]),...(sides.length?['side' as const]:[]),'more'];
  const open=panel&&tools.includes(panel)?panel:null;
  const range=(k:RangeKey,label:string)=><label className="v3-range"><span>{label}</span><output>{Math.round(options[k]*100)/100}</output><input type="range" min={RANGES[k][0]} max={RANGES[k][1]} step={RANGES[k][2]} value={options[k]} onChange={e=>change({[k]:Number(e.target.value)})}/></label>;
@@ -96,15 +107,15 @@ export default function Viewer3D({src,title,poster,mode,onMode,onFail}:{src:stri
    {open&&<section className={'v3-panel v3-'+open} aria-label={names[open]}>
     <header><strong>{names[open]}</strong><button type="button" aria-label={tr('Close')} onClick={()=>setPanel(null)}>×</button></header>
     <div className="v3-body">
-     {open==='map'&&<>{check('backdrop',tr('Show the map behind the skin'))}{options.map&&options.backdrop&&options.quality!=='saver'&&<>{check('motion',tr('Moving background'))}<p>{tr('It is a video of 30 to 60 MB. Without it, the map is a still picture.')}</p></>}
+     {open==='map'&&<>{check('backdrop',tr('Show the map behind the skin'))}{options.map&&options.backdrop&&quality!=='saver'&&<>{check('motion',tr('Moving background'))}<p>{tr('It is a video of 30 to 60 MB. Without it, the map is a still picture.')}</p></>}
       <div className="v3-maps"><button type="button" aria-pressed={options.map===null} onClick={()=>change({map:null})}><i/>{tr('Studio light')}</button>
        {MAPS.map(([name,a,b])=><button key={name} type="button" aria-pressed={options.map===name} onClick={()=>change({map:name})}><i style={{'--a':a,'--b':b} as CSSProperties}/>{name}</button>)}</div></>}
      {open==='agent'&&<Choices kind="agent" value={String(options.agent)} pick={v=>{change({agent:Number(v)});if(view==='gun')onMode('agent');else if(view==='agent'&&Number(v)!==options.agent)wait()}}/>}
      {open==='glove'&&<Choices kind="glove" value={options.glove?options.glove.join(':'):''} pick={v=>{const [m,p]=v.split(':');change({glove:m&&p?[m,Number(p)]:null});if(view==='gun')onMode('hands')}}/>}
      {open==='side'&&<div className="v3-sides">{sides.map(s=><button key={s} type="button" aria-pressed={side===s} onClick={()=>turn(s)}>{sideNames[s]}</button>)}</div>}
      {open==='more'&&<>
-      <Group name={tr('Graphics')}><div className="v3-quality">{QUALITIES.map(q=><button key={q} type="button" aria-pressed={options.quality===q} onClick={()=>change({quality:q})}>{quality[q]}</button>)}</div>{options.quality==='saver'&&<p>{tr('No glow, shadows or video: for slow devices.')}</p>}</Group>
-      <Group name={tr('Lighting')}>{options.quality!=='saver'&&<>{range('bloom',tr('Glow'))}{check('shadows',tr('Shadows'))}</>}{check('rain',tr('Rain on the maps where it rains'))}</Group>
+      <Group name={tr('Graphics')}><div className="v3-quality"><button type="button" className="v3-auto" aria-pressed={options.quality==='auto'} onClick={()=>{setDown(0);change({quality:'auto'})}}>{options.quality==='auto'?tr('Automatic for your device: {0}',qualityNames[quality]):tr('Automatic for your device')}</button>{QUALITIES.map(q=><button key={q} type="button" aria-pressed={options.quality===q} onClick={()=>change({quality:q})}>{qualityNames[q]}</button>)}</div>{quality==='saver'&&<p>{tr('No glow, shadows or video: for slow devices.')}</p>}</Group>
+      <Group name={tr('Lighting')}>{quality!=='saver'&&<>{range('bloom',tr('Glow'))}{check('shadows',tr('Shadows'))}</>}{check('rain',tr('Rain on the maps where it rains'))}</Group>
       {view!=='hands'&&<Group name={tr('Camera')}>{check('spin',tr('Turn by itself'))}{range('zoom',tr('Zoom'))}{range('fov',tr('Field of view'))}</Group>}
       {view==='hands'&&<><Group name={tr('Hands')}>{range('vmFov','viewmodel_fov')}{range('vmX','viewmodel_offset_x')}{range('vmY','viewmodel_offset_y')}{range('vmZ','viewmodel_offset_z')}{check('left',tr('Left hand'))}</Group>
        <Group name={tr('Sound')}>{check('sound',tr('Shots and reloads'))}{options.sound&&range('volume',tr('Volume'))}</Group></>}

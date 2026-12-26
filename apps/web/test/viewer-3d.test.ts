@@ -60,9 +60,9 @@ test('S26-AM: what the browser remembers is checked, and phones start with a sti
 });
 test('S26-AM: the messages carry SkinHub\'s fields, and a chosen side does not follow you to another view',async()=>{
  const {MAPS,defaults,optionsPatch,sidesOf,subjectOf,viewPatch}=await import('../app/viewer-options');
- const p=optionsPatch({...defaults(false),map:'Nuke',glove:['sporty_gloves',10048]});
+ const p=optionsPatch({...defaults(false),quality:'high',map:'Nuke',glove:['sporty_gloves',10048]});
  assert.deepEqual(p.settings.environment,{map:'Nuke',background:'Nuke',rain:true,motion:true});assert.deepEqual(p.gloves,{type:'sporty_gloves',paintIndex:10048});
- assert.equal(optionsPatch({...defaults(false),map:null}).settings.environment.background,'transparent');
+ assert.equal(optionsPatch({...defaults(false),quality:'high',map:null}).settings.environment.background,'transparent');
  assert.equal(MAPS.length,17);assert.equal(new Set(MAPS.map(m=>m[0])).size,17);
  assert.deepEqual(['★ Sport Gloves | Vice','★ Hand Wraps | Slaughter','★ Karambit | Fade','AK-47 | Redline'].map(subjectOf),['glove','glove','knife','gun']);
  assert.deepEqual(viewPatch('agent','gun',false),{view:'agent'});assert.deepEqual(viewPatch('agent','gun',true),{view:'agent',settings:{camera:{side:'front'}}});
@@ -87,4 +87,15 @@ test('S26-AN: as sharp as the screen, within a budget of pixels',async()=>{
  for(const q of ['ultra','high','balanced','saver'] as const)for(const w of [1,320,1024,7680]){const s=renderScale(q,w,w,3,false);assert.ok(s>=.75&&s<=3)}
  const low=optionsPatch({...defaults(false),quality:'saver'}).settings;assert.deepEqual([low.quality.bloom,low.quality.shadows,low.environment.motion],[0,false,false]);
  assert.deepEqual([null,'x','photo','gun','hands','agent'].map(readMode),['photo','photo','photo','gun','hands','agent']);
+});
+test('S26-AN: the quality picks itself for each device',async()=>{
+ const {autoQuality,defaults,stutters}=await import('../app/viewer-options'),{gpuSpeed}=await import('../app/gpu-speed');
+ assert.equal(defaults(false).quality,'auto');
+ const desk=(speed:number|null,down=0)=>autoQuality(speed,1398,707,1,false,down),phone=(speed:number)=>autoQuality(speed,391,643,3,true);
+ assert.equal(desk(2.5),'ultra','an RTX 3060');assert.equal(desk(9),'high');assert.equal(desk(18),'balanced','integrated graphics');assert.equal(desk(230),'saver','no graphics card');
+ assert.equal(phone(17),'high','a recent iPhone');assert.equal(phone(2),'high');assert.equal(phone(24),'balanced');assert.equal(phone(80),'saver');
+ assert.equal(desk(null),'balanced');assert.equal(desk(2.5,1),'high');assert.equal(desk(230,2),'saver');
+ const at=(ms:number,n=60)=>Array.from({length:n},(_,i)=>i*ms);
+ assert.deepEqual([at(16.7),at(33.4),at(60),at(60,4),[]].map(stutters),[false,false,true,false,false]);
+ assert.equal(gpuSpeed(),null,'without a page there is nothing to measure');
 });

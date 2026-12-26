@@ -34,7 +34,7 @@
 .v3-check{display:flex;align-items:center;gap:9px;min-height:32px;cursor:pointer}.v3-check input{accent-color:var(--accent);width:17px;height:17px;flex:none}
 .v3[hidden]{display:none}
 .v3-photo{position:absolute;inset:0;pointer-events:none;color:var(--text);font-size:13px}.v3-photo>span{position:absolute;top:14px;left:14px;right:14px;text-align:center}
-.v3-quality{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.v3-quality button{min-height:40px;padding:0 4px;border:1px solid transparent;border-radius:6px;background:var(--surface-2);color:var(--text);font-size:12px}.v3-quality button:hover{background:var(--surface-3)}
+.v3-quality{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.v3-quality button{min-height:40px;padding:0 4px;border:1px solid transparent;border-radius:6px;background:var(--surface-2);color:var(--text);font-size:12px}.v3-quality .v3-auto{grid-column:1/-1;font-size:13px}.v3-quality button:hover{background:var(--surface-3)}
 .ld-viewer-stage{position:relative}
 @media(max-width:760px){
  .v3-bar{left:8px;right:8px;bottom:8px;gap:6px}.v3-bar .segment.segment{width:100%}.v3-tools{width:100%}

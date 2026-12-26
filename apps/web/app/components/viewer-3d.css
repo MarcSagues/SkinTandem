@@ -1,0 +1,50 @@
+/* S26-AM: our controls over SkinHub's frame. Its logo is top left: nothing of ours goes there. */
+.v3{--glass:color-mix(in srgb,var(--bg) 84%,transparent);overflow:hidden}
+.v3:fullscreen{width:100vw;height:100vh;background:var(--bg)}
+.v3 button{font:inherit;cursor:pointer}
+.v3-loading{position:absolute;top:14px;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:6px;background:var(--glass);color:var(--text);font-size:13px;pointer-events:none}
+.v3-corner{position:absolute;top:12px;right:12px;display:flex;gap:6px}
+.v3-corner button,.v3-tools button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:42px;min-height:42px;border:0;background:var(--glass);color:var(--text);backdrop-filter:blur(8px)}
+.v3-corner button{border-radius:6px}.v3 svg{width:19px;height:19px;flex:none}
+.v3-corner button:hover,.v3-tools button:hover{background:var(--surface-3)}
+.v3-bar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 14px;pointer-events:none}
+.v3-bar>*{pointer-events:auto}.v3-bar .segment.segment button:not(.active){background:var(--glass);color:var(--text)}
+.v3-tools{display:flex;gap:4px}.v3-tools button{padding:0 13px;font-size:13px;font-weight:600}
+.v3-tools button:first-child{border-radius:6px 0 0 6px}.v3-tools button:last-child{border-radius:0 6px 6px 0}
+.v3-tools button[aria-expanded=true]{background:var(--accent);color:var(--accent-text)}
+.v3-keys{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);margin:0;padding:5px 12px;border-radius:6px;background:var(--glass);font-size:12px;color:var(--text);text-align:center;pointer-events:none}
+.v3-panel{position:absolute;right:12px;bottom:66px;width:min(360px,calc(100% - 24px));max-height:calc(100% - 132px);display:flex;flex-direction:column;border-radius:10px;background:color-mix(in srgb,var(--bg) 94%,transparent);border:1px solid var(--border);backdrop-filter:blur(10px);cursor:default}
+.v3-panel.v3-panel>header{display:flex;align-items:center;justify-content:space-between;padding:6px 6px 6px 14px;border-bottom:1px solid var(--border)}
+.v3-panel>header button{width:40px;height:40px;border:0;background:none;color:var(--muted);font-size:22px}
+.v3-body{overflow-y:auto;overscroll-behavior:contain;padding:12px 14px 14px;display:grid;gap:10px;font-size:13px}
+.v3-body p{margin:0;color:var(--muted);line-height:1.45}.v3-body input[type=search]{width:100%;min-height:42px;padding:0 12px;border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:var(--text);font:inherit}
+.v3-maps,.v3-sides{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.v3-maps button,.v3-sides button,.v3-choices button{display:flex;align-items:center;gap:9px;min-height:42px;padding:5px 9px;border:1px solid transparent;border-radius:6px;background:var(--surface-2);color:var(--text);text-align:left;min-width:0}
+.v3-sides button{justify-content:center}
+.v3-maps button:hover,.v3-sides button:hover,.v3-choices button:hover{background:var(--surface-3)}
+.v3-panel button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.v3-maps i{flex:none;width:30px;height:24px;border-radius:3px;background:linear-gradient(115deg,var(--a,#8b8b8b) 52%,var(--b,#d9d9d9) 53%)}
+.v3-choices{display:grid;grid-template-columns:1fr 1fr;gap:6px}.v3-choices h4{grid-column:1/-1;margin:4px 0 0;font-size:12px;color:var(--muted)}
+.v3-choices button{flex-direction:column;justify-content:flex-start;gap:4px;padding:8px 6px;text-align:center;font-size:12px;line-height:1.3}
+.v3-choices img,.v3-choices i{height:66px;width:100%;object-fit:contain;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:18px;color:var(--muted)}
+.v3-choices img{max-width:none;max-height:none;transition:none}
+.v3-choices span{overflow-wrap:anywhere}
+.v3-group{margin:0;padding:0;border:0;display:grid;gap:8px;min-width:0}.v3-group legend{padding:0 0 6px;font-weight:700}
+.v3-range{display:grid;grid-template-columns:1fr auto;gap:2px 10px}.v3-range output{color:var(--muted);font-variant-numeric:tabular-nums}.v3-range input{grid-column:1/-1;width:100%;accent-color:var(--accent);min-height:24px}
+.v3-check{display:flex;align-items:center;gap:9px;min-height:32px;cursor:pointer}.v3-check input{accent-color:var(--accent);width:17px;height:17px;flex:none}
+.v3-photo{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;font-size:13px;color:var(--text);cursor:default}
+.ld-viewer-stage{position:relative}
+@media(max-width:760px){
+ .v3-bar{left:8px;right:8px;bottom:8px;gap:6px}.v3-bar .segment.segment{width:100%}.v3-tools{width:100%}
+ .v3-tools button{flex:1 1 0;min-width:0;flex-direction:column;gap:2px;padding:5px 2px;min-height:50px;font-size:11px}
+ .v3-panel{left:8px;right:8px;bottom:114px;width:auto;max-height:min(52%,calc(100% - 170px))}.v3-keys{display:none}
+}
+@media(prefers-reduced-motion:no-preference){.v3-panel{animation:v3-up .16s ease-out}@keyframes v3-up{from{opacity:0;transform:translateY(8px)}}}
+/* On a phone the skin comes first: one line of title and one of facts, stickers as pictures (tap for their data), and
+   no «Inspect in game», which needs the PC. */
+@media(max-width:760px){
+ .ld-viewer-box header{display:block;padding:9px 56px 9px 14px;flex:none}.ld-viewer-box header strong,.ld-viewer-box header .ld-viewer-facts{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ .ld-viewer-box header strong{font-size:15px}.ld-viewer-box header .ld-viewer-facts{font-size:12px;margin-top:2px}.ld-viewer-box header .ld-viewer-actions{display:none}
+ .ld-viewer-parts{flex-wrap:nowrap;overflow-x:auto;gap:8px;padding:7px 14px;flex:none}.ld-viewer-parts li{flex:none}.ld-viewer-parts li>span:last-child{display:none}
+ .ld-viewer-box footer.live{display:none}.ld-viewer-box footer.live.lacks{display:block;padding:6px 14px}.ld-viewer-box footer.lacks>span:first-child{display:none}.ld-viewer-box footer.lacks>span:last-child.ld-viewer-credit{display:inline}
+}

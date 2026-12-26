@@ -12,14 +12,14 @@ export function renderURL(value:string|null,view:'front'|'back',key?:string){
 }
 /** S26-AL: SkinHub's free 3D viewer (https://skinhub.gg/docs/embed). The only site the CSP lets us frame. */
 export const VIEWER_ORIGIN='https://skinhub.gg';
-export type View3D='gun'|'hands';
 type Viewable={title:string;wear?:string|null;inspect_link?:string|null;float?:number|string|null;paint_seed?:number|null;paint_index?:number|null};
 /**
  * The address of the 3D view of one weapon, knife or pair of gloves, or null when it could show something else.
  * With an inspect link the certificate says it all (stickers, charm, name tag). Visitors without an account never get
  * the link, so theirs is built from what the listing already says in public: name, finish, float and pattern.
+ * Only the item goes here: the rest is sent once the viewer answers, so a setting it rejects never hides the skin.
  */
-export function viewerURL(item:Viewable,view:View3D):string|null{
+export function viewerURL(item:Viewable):string|null{
  if(!/^(FN|MW|FT|WW|BS)$/.test(item.wear??'')&&!item.title.startsWith('★'))return null; // cases, stickers, agents…
  const params=new URLSearchParams(),link=safeInspectLink(item.inspect_link);
  if(link)params.set('i',link.slice(link.indexOf('%20')+3));
@@ -33,14 +33,15 @@ export function viewerURL(item:Viewable,view:View3D):string|null{
   if(float>=0&&float<=1)params.set('float',String(float));
   if(item.paint_seed!=null)params.set('seed',String(item.paint_seed));
  }
- params.set('view',view);params.set('hostloading','1');
+ params.set('hostloading','1');
  return VIEWER_ORIGIN+'/frame?'+params.toString().replace(/\+/g,'%20');
 }
 /** What a message from the viewer means for us. An item it could not read is a failure: it would draw its default AK-47. */
 export function viewerEvent(data:unknown):'hello'|'ready'|'failed'|null{
- const m=data as {channel?:unknown;from?:unknown;type?:unknown;problems?:unknown}|null;
+ const m=data as {channel?:unknown;from?:unknown;type?:unknown;problems?:unknown;error?:unknown}|null;
  if(!m||typeof m!=='object'||m.channel!=='skinhub-viewer'||m.from!=='viewer')return null;
- if(m.type==='error')return 'failed';
+ // It refused one setting and kept drawing.
+ if(m.type==='error')return (m.error as {code?:unknown}|undefined)?.code==='bad-message'?null:'failed';
  if(m.type==='hello')return Array.isArray(m.problems)&&m.problems.length?'failed':'hello';
  return m.type==='ready'?'ready':null;
 }

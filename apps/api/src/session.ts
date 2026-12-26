@@ -3,9 +3,9 @@ import type { Database } from './db.ts';
 import { fail } from './errors.ts';
 
 export const SESSION_COOKIE='skintandem_session';
-/** S26-K (ADR-019): half a year (Marc, S26-AG) only for whoever ticks "Remember me". Otherwise the cookie goes with the browser, and this is the limit. */
+/** S26-K (ADR-019): half a year (Marc, S26-AJ) only for whoever ticks "Remember me". Otherwise the cookie goes with the browser, and this is the limit. */
 export const SHORT_SESSION_TTL_SECONDS=7*86400;
-export const SESSION_TTL_SECONDS=180*86400; // S06-J, S26-AG: 180 days, absolute, no implicit extension (ADR-003). "Sign out everywhere" revokes them all.
+export const SESSION_TTL_SECONDS=180*86400; // S06-J, S26-AJ: 180 days, absolute, no implicit extension (ADR-003). "Sign out everywhere" revokes them all.
 export type SessionIdentity={actor:string;csrfToken:string;expiresAt:string};
 export type IssuedSession=SessionIdentity & {sessionToken:string;remember:boolean};
 export type SessionMode='DEMO'|'STEAM'|'DISABLED';

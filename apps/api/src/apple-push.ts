@@ -1,7 +1,7 @@
 import { connect } from 'node:http2';
 import { createPrivateKey, sign, type KeyObject } from 'node:crypto';
 
-/** S26-AG (ADR-020): the iPhone app is reached through Apple, with the key of Marc's developer account. */
+/** S26-AJ (ADR-020): the iPhone app is reached through Apple, with the key of Marc's developer account. */
 export type AppleConfig = { keyBase64: string; keyId: string; teamId: string; topic: string };
 export type AppleNews = { kind: string; tradeId: string | null };
 export type AppleResult = 'sent' | 'gone' | 'failed';

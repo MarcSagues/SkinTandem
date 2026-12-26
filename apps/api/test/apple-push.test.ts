@@ -1,4 +1,4 @@
-// S26-AG (ADR-020): notices of the iPhone app. Apple is a local HTTP/2 server; nothing leaves the machine.
+// S26-AJ (ADR-020): notices of the iPhone app. Apple is a local HTTP/2 server; nothing leaves the machine.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http2';

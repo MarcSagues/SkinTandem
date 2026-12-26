@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# S26-AG · Turns on the notices of the iPhone app. The Apple key arrives through the pipe and stays only in .env.production.
+# S26-AJ · Turns on the notices of the iPhone app. The Apple key arrives through the pipe and stays only in .env.production.
 #   <key in base64> | sh scripts/iphone-push.sh KEY_ID TEAM_ID   save the key and restart the API (a few seconds)
 #   sh scripts/iphone-push.sh status                             whether there is a key
 #   sh scripts/iphone-push.sh off                                forget it

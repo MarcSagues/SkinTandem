@@ -4,7 +4,7 @@ import {apiBase} from './api-base';
 import {locale,tr} from './i18n';
 import type {Api} from './api-types';
 
-/** S26-AG: inside the iPhone app the notices are Apple's, and the app itself answers. Older versions of the app have no such door. */
+/** S26-AJ: inside the iPhone app the notices are Apple's, and the app itself answers. Older versions of the app have no such door. */
 type Notices={postMessage:(ask:'state'|'address'|'settings')=>Promise<unknown>};
 export const inApp=()=>typeof navigator!=='undefined'&&/SkinTandemApp/.test(navigator.userAgent);
 const notices=():Notices|undefined=>typeof window==='undefined'?undefined:(window as unknown as {webkit?:{messageHandlers?:{notices?:Notices}}}).webkit?.messageHandlers?.notices;

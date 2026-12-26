@@ -14,7 +14,7 @@
 - **Everywhere it is offered, it says that Valve has not authorised it** and that the same can be done by hand.
 - **18 or over, and terms accepted** before writing anything in Steam mode (`TermsGuard`). The version and date are kept (`users.terms_version`, `terms_accepted_at`), not the age or a birth date. Changing `TERMS_VERSION` asks everybody again. Until then a person can still read, decline, withdraw, download their data, appeal, leave and delete the account.
 - **Traders is opt-in.** Everyone starts out of it, including whoever was in.
-- **"Remember me" is a choice.** Without it, the cookie goes when the browser closes, 7 days at most. With it, 180 days (30 until S26-AG).
+- **"Remember me" is a choice.** Without it, the cookie goes when the browser closes, 7 days at most. With it, 180 days (30 until S26-AJ).
 - **Closed cases are deleted after 90 days** (reports, disputes, sanctions, appeals, agreement cases, their notices and log lines). The append-only log accepts deletions only from that job.
 
 ## Consequences

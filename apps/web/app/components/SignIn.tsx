@@ -42,7 +42,7 @@ export default function SignIn({capabilities,error,busy,demoAccounts,steamHref,o
 /** S20-E: the same ways to sign in, on the landing and in the dialog a visitor gets when making an offer. */
 export function SignInOptions({capabilities,error,busy,demoAccounts,steamHref,onDemo,onRetry,onSteam}:SignInProps){
  const demo=capabilities?.demoSignIn===true,[remember,setRemember]=useState(false);
- // S26-AG (Marc): the phone is one person's, so the app starts with it ticked. In a browser it stays their choice.
+ // S26-AJ (Marc): the phone is one person's, so the app starts with it ticked. In a browser it stays their choice.
  useEffect(()=>{if(inApp())setRemember(true)},[]);
  return <>
     {error&&<div role="alert" className="safety-notice">{error}</div>}

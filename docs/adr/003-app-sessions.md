@@ -17,6 +17,6 @@ Official references reviewed 2026-12-19:
 
 The absolute lifetime is now **30 days** (it was eight hours). Signing in through Steam again every day pushed people away and trained them to type their Steam password often, which is itself a phishing risk. What limits the damage of a stolen session: the cookie stays HttpOnly, SameSite=Strict, Secure and host-only; the lifetime is absolute, with no silent renewal; `POST /auth/logout-all` (Settings › Your data) revokes every session at once; and a session can never move skins, because every exchange is confirmed by its owner in the Steam app.
 
-## Update 2026-12-26 (S26-AG): 180 days when asked for
+## Update 2026-12-26 (S26-AJ): 180 days when asked for
 
 Marc asked for longer sessions, first of all in the iPhone app, where signing in means typing the Steam password on the phone. "Remember me" now lasts **180 days**; without it nothing changes (until the browser closes, 7 days at most). The box starts ticked only in the app, because a phone belongs to one person. The limits above still apply: absolute lifetime, "Sign out everywhere", and a session cannot move skins.

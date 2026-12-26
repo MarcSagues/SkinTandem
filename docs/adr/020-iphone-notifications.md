@@ -1,4 +1,4 @@
-# ADR-020 — Notifications in the iPhone app (S26-AG)
+# ADR-020 — Notifications in the iPhone app (S26-AJ)
 
 **Status:** built 2026-12-26 at Marc's request ("turn on notifications in iOS too").
 

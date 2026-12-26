@@ -1,6 +1,6 @@
-# S26-AG · Relevo
+# S26-AJ · Relevo
 
-- **ID:** S26-AG · **Estado:** VERIFY · **Autor:** Claude · **Siguiente responsable:** Marc (permiso de avisos en Apple, clave en el servidor y build nueva) · **Rama:** `work/S26-AG` · **Base:** `work/S26-AI`
+- **ID:** S26-AJ · **Estado:** VERIFY · **Autor:** Claude · **Siguiente responsable:** Marc (permiso de avisos en Apple, clave en el servidor y build nueva) · **Rama:** `work/S26-AJ` · **Base:** `work/S26-AI`
 
 - **Avisos en el iPhone** (ADR-020): la app se registra en Apple y el servidor le manda qué frase enseñar y qué intercambio abrir. Nunca nombres, skins, precios ni mensajes. Se activan en Ajustes › Dispositivo o en la invitación del Mercado, y «Enviarme una prueba» recorre todo el camino.
 - **Sin la clave** no cambia nada para nadie: la app dice que aún no están disponibles. La build 2, sin esta parte, pide actualizar.

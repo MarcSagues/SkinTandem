@@ -2,7 +2,7 @@ import UIKit
 import UserNotifications
 import WebKit
 
-/// S26-AG: notifications. SkinTandem's own page asks for them through `webkit.messageHandlers.notices`; no script is injected
+/// S26-AJ: notifications. SkinTandem's own page asks for them through `webkit.messageHandlers.notices`; no script is injected
 /// and no other page can reach it. Apple only learns which kind of notice it is and which trade it opens.
 final class Notices: NSObject, WKScriptMessageHandlerWithReply {
     static let shared = Notices()

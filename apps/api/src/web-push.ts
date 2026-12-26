@@ -19,7 +19,7 @@ export function pushEndpoint(value: string): string | null {
   let u: URL;
   try { u = new URL(value); } catch { return null; }
   const h = u.hostname;
-  // The iPhone app's own address (S26-AG) has one exact shape; it is not a browser's.
+  // The iPhone app's own address (S26-AJ) has one exact shape; it is not a browser's.
   if (u.origin === APPLE_HOST) return appleDevice(value) ? value : null;
   const known = h === 'fcm.googleapis.com' || h === 'updates.push.services.mozilla.com' || h === 'web.push.apple.com' || h.endsWith('.push.apple.com') || h.endsWith('.notify.windows.com');
   return known && u.protocol === 'https:' && !u.port && !u.username && !u.password && value.length <= 1000 ? u.href : null;

@@ -43,7 +43,7 @@ export default function Spanish(){return <>
  <h2>Cookies y datos en tu navegador</h2>
  <ul><li>Una cookie protege el inicio de sesión con Steam. Dura 10 minutos.</li>
   <li>Otra mantiene tu sesión. Dura hasta que cierras el navegador, con un máximo de 7 días, o 180 días si marcas «Recordarme en este dispositivo», que en la app de iPhone viene marcado. Se borra al cerrar sesión.</li>
-  <li>Tu navegador recuerda el idioma, los colores, la moneda y qué mensajes de ayuda ya has visto. Durante la visita, también la página a la que volver y qué vista del inventario tenías abierta.</li></ul>
+  <li>Tu navegador recuerda el idioma, los colores, la moneda, los ajustes del visor 3D y qué mensajes de ayuda ya has visto. Durante la visita, también la página a la que volver y qué vista del inventario tenías abierta.</li></ul>
  <p>Puedes borrar todo esto desde tu navegador. No usamos cookies de publicidad{CLARITY_ID?', y de analítica solo si dices que sí':' ni de analítica'}.</p>
  {CLARITY_ID&&<p><strong>Microsoft Clarity, solo si dices que sí.</strong> Graba clics, desplazamientos y movimientos en la web para ver qué confunde. Guarda cookies en tu navegador y Microsoft recibe tu dirección IP, tu navegador y esas grabaciones, que pueden tratarse fuera de la Unión Europea. El texto de tu cuenta, tus chats y tus intercambios se oculta antes de salir de tu navegador. La base legal es tu consentimiento: puedes retirarlo en <strong>Ajustes › Cuenta</strong> o borrando los datos de esta web en tu navegador. Más en la <a href="https://www.microsoft.com/es-es/privacy/privacystatement" rel="noopener noreferrer" target="_blank">declaración de privacidad de Microsoft</a>.</p>}
  <h2>Cómo contamos las visitas</h2>

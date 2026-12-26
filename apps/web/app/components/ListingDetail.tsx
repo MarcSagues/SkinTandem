@@ -16,6 +16,7 @@ import {largeImage,floatPercent,similarQuery} from '../listing-detail';
 import {useFocusTrap} from '../focus-trap';
 import {RepBadge} from './RepBadge';
 import './listing-detail.css';
+import './viewer-3d.css';
 
 function useEscape(handler:()=>void){useEffect(()=>{const k=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();handler()}};window.addEventListener('keydown',k,true);return()=>window.removeEventListener('keydown',k,true)},[handler])}
 

@@ -3,7 +3,7 @@ import {tr} from '../i18n';
 import {useCallback,useEffect,useRef,useState,type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
 import {safeInspectLink,itemDetailText,type ItemDetails,type Decoration} from '../api-types';
-import {inspectURL,viewerURL,type View3D} from '../preview';
+import {inspectURL,viewerURL} from '../preview';
 import Viewer3D from './Viewer3D';
 import {decorationLines} from '../accessories';
 import {useFocusTrap} from '../focus-trap';
@@ -45,7 +45,7 @@ export function PreviewButton({item,image}:Props){
  // The dialog is unmounted on close, so the browser cannot restore focus by itself: send it back to the opener.
  useEffect(()=>{if(wasOpen.current&&!open)opener.current?.focus({preventScroll:true});wasOpen.current=open},[open]);
  // S10-U: the magnifier opens the full-screen viewer whenever there is an image (or an inspect link / accessories).
- if(!image&&!safeInspectLink(item.inspect_link)&&!viewerURL(item,'gun')&&!(item.stickers?.length||item.attachments?.charms.length))return null;
+ if(!image&&!safeInspectLink(item.inspect_link)&&!viewerURL(item)&&!(item.stickers?.length||item.attachments?.charms.length))return null;
  return <>
   <button ref={opener} type="button" className="st-preview" title={tr('Inspect')} aria-label={tr('Inspect ')+item.title} onClick={e=>{e.stopPropagation();setOpen(true)}}>
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/><circle cx="11" cy="11" r="4.3"/><path d="m14 14 4 4"/></svg>
@@ -65,13 +65,11 @@ function CopyInspectLink({link}:{link:string}){
  * S10-U (Marc, 2026-12-21): the magnifier opens a full-screen viewer, as on CSFloat: Steam's large image with zoom,
  * every applied sticker and charm with its data, and «Inspect in game» / «Copy inspect link». The certificate gives
  * sticker coordinates for very few items, so placement is not drawn on the image; the game shows it exactly.
- * S26-AL (Marc, 2026-12-26): weapons, knives and gloves open in 3D (SkinHub), also held in first person. The photo stays
- * one click away, and takes over if the viewer fails.
+ * S26-AL (Marc, 2026-12-26): weapons, knives and gloves open in 3D (SkinHub), and every control is inside the viewer
+ * (S26-AM). The photo stays one click away, and takes over if the viewer fails.
  */
 export function InspectViewer({item,image,close}:Props&{close:()=>void}){
- const [view,setView]=useState<View3D|'photo'>(()=>viewerURL(item,'gun')?'gun':'photo'),[failed,setFailed]=useState(false);
- const has3D=!!viewerURL(item,'gun'),src=view==='photo'?null:viewerURL(item,view);
- const show=(v:View3D|'photo')=>{setFailed(false);setZoom(false);setView(v)};
+ const src=viewerURL(item),[photo,setPhoto]=useState(!src),[failed,setFailed]=useState(false),live=!!src&&!photo,[hands,setHands]=useState(false);
  const [zoom,setZoom]=useState(false),[origin,setOrigin]=useState('50% 50%');
  const box=useRef<HTMLDivElement>(null);useFocusTrap(box);
  const inspect=safeInspectLink(item.inspect_link),link=inspectURL(inspect);
@@ -82,7 +80,7 @@ export function InspectViewer({item,image,close}:Props&{close:()=>void}){
  const rarity=item.rarity_color&&/^[0-9a-f]{6}$/i.test(item.rarity_color)?{['--rarity' as string]:'#'+item.rarity_color} as CSSProperties:undefined;
  useEffect(()=>{
   const old=document.body.style.overflow;document.body.style.overflow='hidden';
-  const k=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();close()}};window.addEventListener('keydown',k,true);
+  const k=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!box.current?.querySelector('.v3-panel')){e.stopPropagation();close()}};window.addEventListener('keydown',k,true);
   return()=>{document.body.style.overflow=old;window.removeEventListener('keydown',k,true)};
  },[close]);
  return <div className="ld-viewer" role="dialog" aria-modal="true" aria-label={tr('Inspect ')+item.title}
@@ -93,15 +91,14 @@ export function InspectViewer({item,image,close}:Props&{close:()=>void}){
    <header><strong>{item.title}</strong><span>{itemDetailText(item)}</span>
     {link&&<span className="ld-viewer-actions"><a className="btn sm primary" href={link} title={tr('Opens this exact item in CS2. Requires the game installed.')}>{tr('Inspect in game')}</a><CopyInspectLink link={link}/></span>}
     <button type="button" className="ld-close" aria-label={tr('Close viewer')} onClick={close}>×</button></header>
-   {has3D&&<div className="ld-viewer-views"><div className="segment" role="group" aria-label={tr('View')}>{([['gun',tr('3D')],['hands',tr('In hands')],['photo',tr('Photo')]] as const).map(([v,label])=><button key={v} type="button" className={view===v?'active':''} aria-pressed={view===v} onClick={()=>show(v)}>{label}</button>)}</div>
-    {failed&&<span role="status">{tr('The 3D view is not available right now. This is the photo.')}</span>}</div>}
-   {src?<div className="ld-viewer-stage live"><Viewer3D key={src} src={src} poster={image} title={tr('3D view of ')+item.title} onFail={()=>{setFailed(true);setView('photo')}}/></div>:
+   {live?<Viewer3D src={src} poster={image} title={item.title} onPhoto={()=>{setZoom(false);setPhoto(true)}} onView={v=>setHands(v==='hands')} onFail={()=>{setFailed(true);setPhoto(true)}}/>:
    <div className={'ld-viewer-stage'+(zoom?' zoomed':'')} onClick={()=>setZoom(z=>!z)} onMouseMove={e=>{const r=e.currentTarget.getBoundingClientRect();setOrigin(`${((e.clientX-r.left)/r.width*100).toFixed(1)}% ${((e.clientY-r.top)/r.height*100).toFixed(1)}%`)}}>
     {image?<img src={image} alt={item.title} referrerPolicy="no-referrer" style={{transformOrigin:origin}}/>:<span className="ld-noimage">{tr('No image')}</span>}
+    {src&&<div className="v3-photo" onClick={e=>e.stopPropagation()}>{failed&&<span role="status">{tr('The 3D view is not available right now. This is the photo.')}</span>}<button type="button" className="btn sm primary" onClick={()=>{setFailed(false);setHands(false);setPhoto(false)}}>{failed?tr('Try 3D again'):tr('View in 3D')}</button></div>}
    </div>}
    {parts.length>0&&<ul className="ld-viewer-parts" aria-label={tr('Applied stickers and charm')}>{parts.map(({part,kind},i)=>{const lines=decorationLines(part,kind,item.accessory_prices);return <li key={i}>
     <Decal part={part} kind={kind} prices={item.accessory_prices}/><span><strong>{lines[0]}</strong>{lines.length>1&&<small>{lines.slice(1).join(' · ')}</small>}</span></li>})}</ul>}
-   <footer>{src?<><span>{view==='gun'?tr('Drag to turn it · scroll or pinch to zoom'):tr('First-person view, as in the game')}</span><span className="ld-viewer-credit">{parts.length>0&&!inspect?tr('3D view by SkinHub, without the stickers and charm'):tr('3D view by SkinHub')}</span></>:<><span><span className="touch-only">{tr('Tap to zoom')}</span><span className="mouse-only">{zoom?tr('Click to zoom out'):tr('Click to zoom · move the mouse to look around')}</span></span><span>{parts.length?tr('Exact sticker placement depends on the weapon model')+(link?tr('; Inspect in game shows it as Steam does.'):'.'):tr('Steam\'s image.')}</span></>}</footer>
+   <footer>{live?<><span>{hands?tr('First-person view, as in the game'):tr('Drag to turn it · scroll or pinch to zoom')}</span><span className="ld-viewer-credit">{parts.length>0&&!inspect?tr('3D view by SkinHub, without the stickers and charm'):tr('3D view by SkinHub')}</span></>:<><span><span className="touch-only">{tr('Tap to zoom')}</span><span className="mouse-only">{zoom?tr('Click to zoom out'):tr('Click to zoom · move the mouse to look around')}</span></span><span>{parts.length?tr('Exact sticker placement depends on the weapon model')+(link?tr('; Inspect in game shows it as Steam does.'):'.'):tr('Steam\'s image.')}</span></>}</footer>
   </div>
  </div>;
 }

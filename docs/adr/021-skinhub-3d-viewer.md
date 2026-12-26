@@ -8,3 +8,11 @@
 - **Limits:** the CSP frames `https://skinhub.gg` only. The sandbox does not let it navigate our tab. Messages count only from that origin and that window.
 - **Privacy:** it loads only when someone presses Inspect. SkinHub gets their IP address, browser and our origin, and the item. The certificate includes the item's number on Steam, not the account. /privacy says so. We have no contract with SkinHub.
 - **Not theirs:** if SkinHub closes or changes, inspecting works as before, with the photo.
+
+## Controls inside the viewer (S26-AM, 2026-12-26)
+
+- **Ours, over the frame:** weapon, in hands or with an agent; 17 maps; agents, gloves, angles, light, camera, viewmodel and sound. They are sent with `postMessage` (protocol 2) after `hello`, never in the address, so a setting SkinHub refuses (`bad-message`) leaves the skin on screen.
+- **If the protocol changes,** a first message would blank the viewer. `hello` says the version: with another one we send nothing and show the skin without controls. Then update `viewer-options.ts`.
+- **Data:** a map's background is a video of 30 to 60 MB. Phones and people who save data start without one and choose.
+- **Left out on purpose:** changing the float, pattern, StatTrak, name or stickers. The dialog shows the skin that is being traded, not another.
+- **Agents and gloves** come from `public/assets/viewer-catalog.json`, made by `scripts/update-catalog.mjs`, with Steam's pictures. The choices stay in this browser (`skintandem.viewer3d`).

@@ -140,6 +140,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-AJ | P1 | VERIFY | Claude | - | apple-push.ts, web-push.ts, session.ts, push.ts, apps/ios, iphone-push.sh, privacidad, ADR-020 | Marc (2026-12-26): avisos también en iOS y recordar la sesión 180 días. |
 | S26-AK | P1 | VERIFY | Claude | - | cut.css | Marc (2026-12-26): todas las pestañas con el corte del logo, como en el Inventario. |
 | S26-AL | P1 | VERIFY | Claude | - | ItemPreview.tsx, Viewer3D.tsx, preview.ts, csp.ts, privacidad, ADR-021 | Marc (2026-12-26): al inspeccionar, ver la skin en 3D y en la mano con el visor de SkinHub, dentro de la web. |
+| S26-AM | P1 | VERIFY | Claude | - | Viewer3D.tsx, viewer-options.ts, viewer-3d.css, viewer-catalog.json, update-catalog.mjs, ADR-021 | Marc (2026-12-26): todas las opciones de SkinHub dentro del visor: mapas de fondo, en la mano, agentes, guantes, ángulos y ajustes. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

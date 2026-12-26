@@ -47,14 +47,34 @@ jobs:
           xcrun simctl boot "$device" && xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/SkinTandem.app"
           app=com.skintandem.app; mkdir -p shots
-          open_app() { xcrun simctl terminate "$device" $app 2>/dev/null || true; SIMCTL_CHILD_SKINTANDEM_URL="$1" xcrun simctl launch "$device" $app -AppleLanguages "($2)" -AppleLocale "$2"; sleep "$3"; xcrun simctl io "$device" screenshot "shots/$4.png"; }
-          open_app http://localhost:3000 es 30 home
-          open_app http://localhost:3999 es 8 offline
           swiftc -o read-text scripts/ios/read-text.swift
-          for shot in home offline; do echo "== $shot"; ./read-text "shots/$shot.png" | tee "shots/$shot.txt"; done
-          # The page really renders inside the app, with live data from the API, and the offline page is native and in Spanish.
-          grep -qi "skin por skin" shots/home.txt; grep -qi "Alice" shots/home.txt
-          grep -qi "Sin conexi" shots/offline.txt; grep -qi "Reintentar" shots/offline.txt
+          # Opens the app and looks every few seconds until all the expected texts are on screen: shared Macs can be slow.
+          open_app() { # address, shot, texts that have to appear
+            xcrun simctl terminate "$device" $app 2>/dev/null || true
+            SIMCTL_CHILD_SKINTANDEM_URL="$1" xcrun simctl launch "$device" $app -AppleLanguages "(es)" -AppleLocale es
+            local shot=$2; shift 2
+            for try in $(seq 1 20); do
+              sleep 4; xcrun simctl io "$device" screenshot "shots/$shot.png" 2>/dev/null || true
+              ./read-text "shots/$shot.png" > "shots/$shot.txt" 2>/dev/null || true
+              local missing=; for text in "$@"; do grep -qi "$text" "shots/$shot.txt" || missing=$text; done
+              if [ -z "$missing" ]; then echo "== $shot"; cat "shots/$shot.txt"; return 0; fi
+            done
+            echo "::error::$shot never showed: $missing"; cat "shots/$shot.txt"; return 1
+          }
+          lacks() { if grep -qi "$2" "shots/$1.txt"; then echo "::error::$1 shows: $2"; return 1; fi; }
+          # The page really renders inside the app, with live skins from the API, and the offline page is native and in Spanish.
+          open_app http://localhost:3000 home "skin por skin" "ahora en el Mercado"
+          lacks home "Entrar con mi enlace"
+          open_app http://localhost:3999 offline "Sin conexi" "Reintentar"
+          # S26-AE: the site before the launch. No link, a wrong one, the right one, and the app opened again.
+          python3 scripts/ios/closed-site.py &
+          sleep 1
+          open_app http://localhost:3998 closed "Cuenta atras" "Entrar con mi enlace"
+          SIMCTL_CHILD_SKINTANDEM_ENTRY=https://example.com/entrar/no-es-este-enlace open_app http://localhost:3998 wrong "no funciona"
+          SIMCTL_CHILD_SKINTANDEM_ENTRY=https://example.com/entrar/prueba-0123456789 open_app http://localhost:3998 inside "Mercado abierto"
+          lacks inside "Entrar con mi enlace"
+          open_app http://localhost:3998 again "Mercado abierto"
+          lacks again "Entrar con mi enlace"
           # Still running: launching twice must not leave a crash behind.
           xcrun simctl spawn "$device" launchctl list | grep -q "$app"
       - uses: actions/upload-artifact@v4

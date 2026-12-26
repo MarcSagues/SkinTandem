@@ -134,6 +134,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-AE | P0 | VERIFY | Claude | - | apps/ios/, ios-check.yml, scripts/ios/, docs/ios.md | Marc (2026-12-26): build de TestFlight y poder entrar en la app antes del lanzamiento. |
 | S26-AD | P1 | REVIEW | Claude | - | cut.css, SignIn.tsx, Swap.tsx, Market.tsx, TradeRoom.tsx | Marc (2026-12-26): que la web no parezca de plantilla, con capturas de antes y después. |
 | S26-AF | P1 | VERIFY | Claude | - | Settings.tsx, settings-draft.ts, Trades.tsx, Inventory.tsx, Traders.tsx, RepBadge.tsx y sus css | Marc (2026-12-26): ajustes que se guardan con un botón; diseño nuevo de Ajustes, Intercambios, Inventario y Traders; y que se encuentre cómo pedir la marca de trader. |
+| S26-AH | P1 | VERIFY | Claude | - | cut.css | Marc (2026-12-26): el pie de las tarjetas sin float no llegaba abajo. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

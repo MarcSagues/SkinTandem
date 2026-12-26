@@ -13,9 +13,8 @@ export default function HeatmapsPrompt(){
   <div><button type="button" className="btn" onClick={()=>say(false)}>{tr('No')}</button><button type="button" className="btn" onClick={()=>say(true)}>{tr('Yes, you can')}</button></div></aside>;
 }
 /** Settings: change your mind whenever you like. */
-export function HeatmapsSetting(){
- const [on,setOn]=useState(()=>answer()==='yes');
+export function HeatmapsSetting({checked,onChange}:{checked:boolean;onChange:(on:boolean)=>void}){
  if(!heatmapsAvailable())return null;
  return <div className="set-row"><div><label htmlFor="set-heatmaps"><strong>{tr('Usage recordings')}</strong></label><small>{tr('Microsoft Clarity records clicks and movements to improve the site, with your text hidden. In this browser only.')}</small></div>
-  <input id="set-heatmaps" type="checkbox" checked={on} onChange={e=>{setOn(e.target.checked);setAnswer(e.target.checked)}}/></div>;
+  <input id="set-heatmaps" type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)}/></div>;
 }

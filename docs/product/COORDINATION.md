@@ -133,6 +133,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-AC | P1 | VERIFY | Claude | - | 036_rep_badge.sql, rep-badge.ts, RepBadge.tsx, Moderation.tsx, privacidad | Marc (2026-12-26): marca «Trader confirmado», que pide el trader y decide Marc a mano, y filtro en Traders. |
 | S26-AE | P0 | VERIFY | Claude | - | apps/ios/, ios-check.yml, scripts/ios/, docs/ios.md | Marc (2026-12-26): build de TestFlight y poder entrar en la app antes del lanzamiento. |
 | S26-AD | P1 | REVIEW | Claude | - | cut.css, SignIn.tsx, Swap.tsx, Market.tsx, TradeRoom.tsx | Marc (2026-12-26): que la web no parezca de plantilla, con capturas de antes y después. |
+| S26-AF | P1 | VERIFY | Claude | - | Settings.tsx, settings-draft.ts, Trades.tsx, trades-list.css, RepBadge.tsx, Traders.tsx | Marc (2026-12-26): ajustes que se guardan con un botón, lista de intercambios nueva y que se encuentre cómo pedir la marca de trader. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

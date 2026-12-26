@@ -6,12 +6,12 @@ import {money,rememberName,type Api} from '../api-types';
 import Avatar from './Avatar';
 import {Pics,type Picture} from './Swap';
 import {RowSkeleton} from './Skeleton';
-import {RepBadge} from './RepBadge';
+import {RepBadge,RepBadgeHint} from './RepBadge';
 import './traders.css';
 type Trader={id:string;display_name:string;avatar_hash:string|null;value_minor:number;skins:number;listed:number;items:Picture[];rank:number;mine:boolean;rep_badge_at?:string|null};
 type Page={total:number;nextOffset:number|null;items:Trader[]};
 export type TradersMemory={query:string;confirmed:boolean;page:Page|null;at:number};
-export default function Traders({api,onProfile,memory}:{api:Api;onProfile:(id:string)=>void;memory:{current:TradersMemory|null}}){
+export default function Traders({api,onProfile,onBadge,memory}:{api:Api;/** Without it, this account cannot ask for the badge. */onBadge?:()=>void;onProfile:(id:string)=>void;memory:{current:TradersMemory|null}}){
  // Coming back from a profile finds the same search and the same rows.
  const [was]=useState(()=>memory.current&&Date.now()-memory.current.at<180_000?memory.current:null);
  const [query,setQuery]=useState(was?.query??''),[confirmed,setConfirmed]=useState(was?.confirmed??false),[page,setPage]=useState<Page|null>(was?.page??null),[error,setError]=useState(''),[more,setMore]=useState(false);
@@ -31,7 +31,7 @@ export default function Traders({api,onProfile,memory}:{api:Api;onProfile:(id:st
   <div className="pagehead"><div><h1>{tr('Traders')}</h1><p>{tr('Traders who chose to appear, by the estimated value of their skins.')}</p></div></div>
   {listed===false&&<div className="restriction-banner setup-banner" role="note"><div><strong>{tr('You are not on this list.')}</strong><p>{tr('If you turn it on, anyone signed in sees your name and the estimated total value of your inventory. You can leave whenever you like in Settings.')}</p></div><button type="button" className="btn sm outline" disabled={joining} onClick={()=>void join()}>{tr('Show me here')}</button></div>}
   <label className="search traders-search"><svg className="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" value={query} maxLength={64} aria-label={tr('Search traders')} placeholder={tr('Search by name or SteamID')} onChange={e=>setQuery(e.target.value)}/></label>
-  <label className="traders-confirmed"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> {tr('Confirmed traders only')}</label>
+  <div className="traders-filter"><label className="traders-confirmed"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> {tr('Confirmed traders only')}</label>{onBadge&&<RepBadgeHint api={api} onOpen={onBadge}/>}</div>
   {error&&<div className="safety-notice" role="alert">{error} <button className="btn sm" onClick={()=>void load(query.trim(),0)}>{tr('Retry')}</button></div>}
   {!page?!error&&<RowSkeleton label={tr('Loading traders…')}/>:page.items.length?<>
    <ol className="panel trader-list">{page.items.map(t=><li key={t.id}><button type="button" className={'trader-row'+(t.mine?' mine':'')} onClick={()=>onProfile(t.id)}>

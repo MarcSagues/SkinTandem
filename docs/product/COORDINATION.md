@@ -134,6 +134,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-AE | P0 | VERIFY | Claude | - | apps/ios/, ios-check.yml, scripts/ios/, docs/ios.md | Marc (2026-12-26): build de TestFlight y poder entrar en la app antes del lanzamiento. |
 | S26-AD | P1 | REVIEW | Claude | - | cut.css, SignIn.tsx, Swap.tsx, Market.tsx, TradeRoom.tsx | Marc (2026-12-26): que la web no parezca de plantilla, con capturas de antes y después. |
 | S26-AF | P1 | VERIFY | Claude | - | Settings.tsx, settings-draft.ts, Trades.tsx, Inventory.tsx, Traders.tsx, RepBadge.tsx y sus css | Marc (2026-12-26): ajustes que se guardan con un botón; diseño nuevo de Ajustes, Intercambios, Inventario y Traders; y que se encuentre cómo pedir la marca de trader. |
+| S26-AG | P1 | VERIFY | Claude | - | globals.css, site.css, browser-smoke.py | Marc (2026-12-26): en el móvil, la barra de buscar del Mercado no se queda fija al bajar; el logo y la cuenta sí. |
 | S26-AH | P1 | VERIFY | Claude | - | cut.css | Marc (2026-12-26): el pie de las tarjetas sin float no llegaba abajo. |
 | S26-AI | P1 | VERIFY | Claude | - | LookingFor.tsx, looking-for.css | Marc (2026-12-26): «fuera de tu tolerancia» es raro. La diferencia de valor se elige junto a los resultados. |
 | S26-AJ | P1 | VERIFY | Claude | - | apple-push.ts, web-push.ts, session.ts, push.ts, apps/ios, iphone-push.sh, privacidad, ADR-020 | Marc (2026-12-26): avisos también en iOS y recordar la sesión 180 días. |

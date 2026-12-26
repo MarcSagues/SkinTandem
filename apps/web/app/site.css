@@ -62,8 +62,8 @@ body>.main{flex:1 0 auto;width:100%}
 /* S06-H: language. */
 .language-picker{margin-top:14px;max-width:220px}.topbar .language-picker{margin:0;font-size:0}.topbar .language-picker .select{font-size:13px;min-height:34px}
 .legal-lang{float:right;margin:4px 0 0}
-/* On phones the search bar is sticky (z-index 25) and covered the open category panel. */
-@media(max-width:700px){.market-page .cat-wrap{z-index:26}.trade-skin .thumb{overflow:hidden;grid-template-rows:minmax(0,1fr)}.trade-skin .thumb img{min-height:0}}
+/* S26-AG: on phones the search bar scrolls away with the page, as on a computer; only the header stays. */
+@media(max-width:700px){.trade-skin .thumb{overflow:hidden;grid-template-rows:minmax(0,1fr)}.trade-skin .thumb img{min-height:0}}
 /* S06-J: touch and mouse. iOS zooms the page into any field whose text is under 16px. */
 .touch-only{display:none}@media(hover:none){.touch-only{display:inline}.mouse-only{display:none}}
 @media(pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea,.input,.select{font-size:16px!important}}

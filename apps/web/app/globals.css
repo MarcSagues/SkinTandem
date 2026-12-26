@@ -517,7 +517,7 @@ small,.small{font-size:13px}
 .notification-list{display:grid;gap:1px}.notification-row{display:flex;gap:12px;align-items:center;text-align:left;padding:12px;border-bottom:1px solid var(--rule)}.notification-row.unread{background:var(--surface-2)}.notification-row>div{flex:1}.notification-row p{font-size:12px;color:var(--muted);margin-top:4px}
 @media(max-width:700px){
  .main{padding-top:13px}.market-pagehead{flex-direction:row;align-items:center;gap:8px;margin-bottom:9px}.market-pagehead .market-actions{display:none}.mobile-market-menu{display:inline-grid}
- .market-toolbar{position:sticky;top:60px;z-index:25;background:var(--bg);padding:5px 0 7px;display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.market-toolbar .search,.inventory-toolbar .search{flex:1 1 100%;width:100%;min-width:0;max-width:none;order:-3}.market-toolbar .mobile-filter{flex:0 0 auto;min-height:36px;padding:7px 10px}.market-toolbar .segment{flex:1 1 auto}.market-toolbar .sort{min-height:36px;flex:0 0 99px;min-width:99px;max-width:105px}
+ .market-toolbar{background:var(--bg);padding:5px 0 7px;display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.market-toolbar .search,.inventory-toolbar .search{flex:1 1 100%;width:100%;min-width:0;max-width:none;order:-3}.market-toolbar .mobile-filter{flex:0 0 auto;min-height:36px;padding:7px 10px}.market-toolbar .segment{flex:1 1 auto}.market-toolbar .sort{min-height:36px;flex:0 0 99px;min-width:99px;max-width:105px}
  .resultbar{gap:4px;margin-bottom:8px}.resultbar .right{gap:6px}.marketgrid{gap:8px}.itemvisual{height:126px}.itembody{padding:9px}.itemfoot .offer{min-height:35px}.item.listitem .itemvisual{min-height:0}
  .trade-tabs{width:100%;margin-bottom:10px}.trade-tabs button{padding:8px 5px;font-size:11px;white-space:nowrap}
 

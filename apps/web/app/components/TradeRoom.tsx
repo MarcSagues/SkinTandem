@@ -1,7 +1,7 @@
 'use client';
 import {tr,intl} from '../i18n';
 import Avatar from './Avatar';
-import {Pic} from './Swap';
+import {Pic,Seam} from './Swap';
 import './trade-room.css';
 import {useEffect,useState,useMemo,useCallback,useRef} from 'react';
 import {type Api,type Item,type Prefill,type TradeDetail,type HistoryItem,type Message, money,nameOf,statusLabel,estimateTooltip,itemDetailText,metadataTooltip,type ItemDetails} from '../api-types';
@@ -101,7 +101,7 @@ export default function TradeRoom({room,actor,inventory,api,onBack,onSent,onRefr
   if(!editing&&!draft){const snap=snapshots.find(s=>s.id===id);if(snap){const live=pool(side).find(x=>x.id===id);return {...live,...snap}}}
   return pool(side).find(x=>x.id===id)||{id,title:tr('Item unavailable'),price_minor:0,tradable:false};
  });
- const mineItems=display('mine'),theirItems=display('theirs'),totalMine=sum(mineItems),totalTheirs=sum(theirItems),b=balance(totalMine,totalTheirs),sumBoth=totalMine===null||totalTheirs===null?null:totalMine+totalTheirs;
+ const mineItems=display('mine'),theirItems=display('theirs'),totalMine=sum(mineItems),totalTheirs=sum(theirItems),b=balance(totalMine,totalTheirs);
  const actions=detail?{...tradeActions(detail,actor),reopen:tradeActions(detail,actor).reopen&&canReopen(detail)}:null,stale=editing&&!draft&&detail?.version!==editVersion;
  const same=(a:string[],b:string[])=>a.length===b.length&&a.every(x=>b.includes(x)),agreedNow=editing&&!draft&&detail?viewerSides(detail.initiatorId,actor,detail.revision.offeredAssetIds,detail.revision.requestedAssetIds):null;
  /** Sending the same skins again would only pass the turn and confuse the other person. */
@@ -130,7 +130,7 @@ export default function TradeRoom({room,actor,inventory,api,onBack,onSent,onRefr
  {stale&&<div role="alert" className="safety-notice">{tr('The offer changed while you were editing. Discard this draft and review the latest revision.')}</div>}
  {!handed&&<div className="tradecols">{(['mine','theirs'] as const).map(side=><section className="panel tradecol" key={side}><div className="panelhead"><div><h2>{side==='mine'?tr('You offer'):tr('You receive')}</h2><small>{visibleIds[side].length} {visibleIds[side].length===1?tr('skin'):tr('skins')}</small></div><strong className="side-total">{estimateText(side==='mine'?totalMine:totalTheirs)}</strong></div><div className="trade-items">{draft&&side==='mine'?<Picker items={pool('mine')} chosen={mine} onChange={setMine} otherTotal={totalTheirs}/>:(side==='mine'?mineItems:theirItems).length?(side==='mine'?mineItems:theirItems).map(item=><SnapshotRow key={item.id} item={item} onRemove={editing?()=>side==='mine'?setMine(p=>p.filter(x=>x!==item.id)):setTheirs(p=>p.filter(x=>x!==item.id)):undefined}/>):<div className="empty compact">{tr('No items selected')}</div>}{editing&&!(draft&&side==='mine')&&<button className="trade-adder" onClick={()=>setSelector(side)}>{side==='mine'?tr('+ Edit offered items'):tr('+ Edit requested items')}</button>}</div></section>)}</div>}
  {(draft||editing||detail?.status==='SENT'||detail?.status==='COUNTERED')&&[offerWarning(offerCheck(theirItems,mineItems),'buyer',otherName),offerWarning(offerCheck(mineItems,theirItems),'seller',otherName)].filter(Boolean).map(text=><div key={text} className="safety-notice offer-floor" role="note">{text}</div>)}
- {!handed&&<div className="balance-summary"><div className="balance-main"><div><small>{tr('Estimated trade balance')}</small><strong className={b.tone}>{!mine.length&&editing?tr('Choose what you offer'):!theirs.length&&editing?tr('Choose what you receive'):b.label}</strong></div><small>{b.percentage===null||Math.abs(b.percentage)>=1000||!totalTheirs||(editing&&(!mine.length||!theirs.length))?'':(b.percentage>0?'+':'')+b.percentage.toLocaleString(intl,{maximumFractionDigits:1})+' %'}</small></div>{sumBoth!==null&&totalMine!==null&&totalTheirs!==null&&<div className="balance-bars" aria-hidden="true"><span style={{width:sumBoth?100*totalMine/sumBoth+'%':'50%'}}/><span style={{width:sumBoth?100*totalTheirs/sumBoth+'%':'50%'}}/></div>}<div className="balance-labels"><span>{tr('You offer')}{' '}{estimateText(totalMine)}</span><span>{tr('You receive')}{' '}{estimateText(totalTheirs)}</span></div></div>}
+ {!handed&&<div className="balance-summary"><div className="balance-main"><div><small>{tr('Estimated trade balance')}</small><strong className={b.tone}>{!mine.length&&editing?tr('Choose what you offer'):!theirs.length&&editing?tr('Choose what you receive'):b.label}</strong></div><small>{b.percentage===null||Math.abs(b.percentage)>=1000||!totalTheirs||(editing&&(!mine.length||!theirs.length))?'':(b.percentage>0?'+':'')+b.percentage.toLocaleString(intl,{maximumFractionDigits:1})+' %'}</small></div><Seam give={totalMine} get={totalTheirs} giveText={estimateText(totalMine)} getText={estimateText(totalTheirs)}/></div>}
  {handed&&detail&&['send','wait-send','their-turn','your-turn','mobile'].includes(handedPhase(detail,actor))&&<ExtensionPrompt tradeId={detail.id} give={mineItems} get={theirItems} onLearn={onExtension}/>}
  {handed&&detail&&['send','wait-send','their-turn'].includes(handedPhase(detail,actor))&&<PushPrompt api={api}/>}
  {handed&&detail&&<HandedPanel trade={detail} actor={actor} name={otherName} nameOf={nameOf} busy={busy} onConfirm={()=>void run(()=>mutate('received',{}))}

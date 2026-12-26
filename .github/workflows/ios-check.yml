@@ -54,8 +54,8 @@ jobs:
             SIMCTL_CHILD_SKINTANDEM_URL="$1" xcrun simctl launch "$device" $app -AppleLanguages "(es)" -AppleLocale es
             local shot=$2; shift 2
             for try in $(seq 1 20); do
-              sleep 4; xcrun simctl io "$device" screenshot "shots/$shot.png" 2>/dev/null
-              ./read-text "shots/$shot.png" > "shots/$shot.txt" 2>/dev/null
+              sleep 4; xcrun simctl io "$device" screenshot "shots/$shot.png" 2>/dev/null || true
+              ./read-text "shots/$shot.png" > "shots/$shot.txt" 2>/dev/null || true
               local missing=; for text in "$@"; do grep -qi "$text" "shots/$shot.txt" || missing=$text; done
               if [ -z "$missing" ]; then echo "== $shot"; cat "shots/$shot.txt"; return 0; fi
             done
@@ -63,7 +63,7 @@ jobs:
           }
           lacks() { if grep -qi "$2" "shots/$1.txt"; then echo "::error::$1 shows: $2"; return 1; fi; }
           # The page really renders inside the app, with live skins from the API, and the offline page is native and in Spanish.
-          open_app http://localhost:3000 home "skin por skin" "Butterfly"
+          open_app http://localhost:3000 home "skin por skin" "ahora en el Mercado"
           lacks home "Entrar con mi enlace"
           open_app http://localhost:3999 offline "Sin conexi" "Reintentar"
           # S26-AE: the site before the launch. No link, a wrong one, the right one, and the app opened again.

@@ -127,12 +127,12 @@ test('terms guard: reading and leaving work, writing does not until accepted', a
   accepted = true; assert.equal(await run('POST', 'a'), true); const before = asked; await run('PATCH', 'a'); assert.equal(asked, before, 'asked once');
 });
 
-test('remember me: thirty days only when chosen', async () => {
+test('remember me: 180 days only when chosen', async () => {
   const { db } = await setup(), now = new Date('2027-01-12T10:00:00Z'), sessions = new SessionService(db, 'STEAM', () => now), steamId64 = '76561198000000009';
   try {
     await db.query("INSERT INTO users(id,steam_id,display_name,identity_verified) VALUES('real',$1,'Real',true)", [steamId64]);
     const days = async (remember?: boolean) => { const s = await sessions.issueSteam({ verification: 'VERIFIED', actor: 'real', steamId64, ...(remember === undefined ? {} : { remember }) }); return [s.remember, (Date.parse(s.expiresAt) - now.getTime()) / 86_400_000]; };
-    assert.deepEqual([await days(), await days(false), await days(true)], [[false, 7], [false, 7], [true, 30]]);
+    assert.deepEqual([await days(), await days(false), await days(true)], [[false, 7], [false, 7], [true, 180]]);
   } finally { await db.close(); }
 });
 

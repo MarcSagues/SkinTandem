@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct SkinTandemApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     var body: some Scene {
         WindowGroup { WebScreen(home: Site.home).ignoresSafeArea() }
     }

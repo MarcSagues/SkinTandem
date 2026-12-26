@@ -19,7 +19,7 @@ export default async function Page(props:LegalProps){
   <tr><td>Your entry on the Traders page, with the estimated total value of your inventory</td><td>So that other traders can find you</td><td>Consent</td><td>Until you turn it off</td></tr>
   <tr><td>If you ask to be a confirmed trader: the request, the answer and its date. A moderator looks by hand at your public reputation as a trader with your SteamID, for example on your Steam profile or csgo-rep.com, and decides. We do not copy what they see</td><td>Showing the badge on your profile, your listings and in Traders</td><td>Consent</td><td>Until you remove it or delete your account. A no, two weeks</td></tr>
   <tr><td>Notifications inside the site</td><td>To tell you about offers, messages and deadlines</td><td>Contract</td><td>90 days if you have read them, 365 at most</td></tr>
-  <tr><td>The address your browser gives to receive notifications</td><td>To notify you with the site closed</td><td>Consent</td><td>Until you turn them off, sign out or delete your account</td></tr>
+  <tr><td>The address your browser or your iPhone gives to receive notifications</td><td>To notify you with the site or the app closed</td><td>Consent</td><td>Until you turn them off, sign out or delete your account</td></tr>
   <tr><td>The extension’s key, stored as a hash, and the state of the offers in your agreements</td><td>To know how a trade is going</td><td>Contract</td><td>The key, 180 days or until you disconnect it. The states, until you delete your account</td></tr>
   <tr><td>Reports, disputes, evidence, penalties and appeals</td><td>To prevent abuse and resolve conflicts</td><td>Legitimate interest. Legal obligation when the law requires us to act</td><td>90 days from when the case is closed or the penalty ends. Longer if there is an open claim</td></tr>
   <tr><td>If you delete your account with confirmed breaches: a fingerprint made with your SteamID and a secret key, a reference and the date</td><td>So that deleting the account does not clear the breaches</td><td>Legitimate interest</td><td>90 days from the decision</td></tr>
@@ -47,7 +47,7 @@ export default async function Page(props:LegalProps){
  <p>Do not send documents, passwords or keys, or sensitive data in the chat.</p>
  <h2>Cookies and data in your browser</h2>
  <ul><li>One cookie protects the Steam sign-in. It lasts 10 minutes.</li>
-  <li>Another keeps you signed in. It lasts until you close the browser, 7 days at most, or 30 days if you tick “Remember me on this device”. It is deleted when you sign out.</li>
+  <li>Another keeps you signed in. It lasts until you close the browser, 7 days at most, or 180 days if you tick “Remember me on this device”, which starts ticked in the iPhone app. It is deleted when you sign out.</li>
   <li>Your browser remembers your language, colours, currency and which help messages you have already seen. During the visit, it also remembers the page to return to and which inventory view you had open.</li></ul>
  <p>You can delete all of this from your browser. We do not use advertising cookies{CLARITY_ID?', and analytics ones only if you say yes':' or analytics cookies'}.</p>
  {CLARITY_ID&&<p><strong>Microsoft Clarity, only if you say yes.</strong> It records clicks, scrolling and movements on the site so we can see what is confusing. It saves cookies in your browser and Microsoft receives your IP address, your browser and those recordings, which may be processed outside the European Union. The text of your account, chats and trades is hidden before it leaves your browser. The legal basis is your consent: you can withdraw it in <strong>Settings › Account</strong>, or by clearing this site&apos;s data in your browser. More in <a href="https://www.microsoft.com/privacy/privacystatement" rel="noopener noreferrer" target="_blank">Microsoft&apos;s privacy statement</a>.</p>}
@@ -61,6 +61,7 @@ export default async function Page(props:LegalProps){
   <tr><td>Cloudflare</td><td>Manages the domain and forwards contact emails on our behalf</td><td>The emails you write to us. Site traffic does not pass through its proxy</td></tr>
   <tr><td>The provider of our mailbox</td><td>Stores contact emails</td><td>The emails you write to us</td></tr>
   <tr><td>Google, Mozilla, Apple or Microsoft, depending on your browser</td><td>Deliver notifications if you turn them on</td><td>An empty signal: they do not see what it is about</td></tr>
+  <tr><td>Apple, if you turn on notifications in the iPhone app</td><td>Delivers the notifications to your iPhone</td><td>The kind of notification, for example “new offer” or “new message”, and the internal number of the trade. Never names, skins, prices or what a message says</td></tr>
   <tr><td>Skinport and the European Central Bank</td><td>Give us reference prices and exchange rates</td><td>Nothing about you</td></tr>
  </tbody></table></div>
  <p>We may also hand over data to an authority when the law requires it.</p>

@@ -8,7 +8,7 @@ Lo que añade a la web: sesión guardada, dirección real siempre a la vista al 
 
 La web tiene que estar en internet con su dominio. El workflow lo comprueba y se para si no responde.
 
-1. **App ID**: en developer.apple.com › Identifiers, crea uno explícito, por ejemplo `com.skintandem.app`. Sin capacidades extra.
+1. **App ID**: en developer.apple.com › Identifiers, crea uno explícito, por ejemplo `com.skintandem.app`, con la capacidad **Push Notifications**.
 2. **Perfil**: en Profiles, crea uno de tipo *App Store Connect* para ese App ID con tu certificado de distribución de siempre. Descárgalo.
 3. **Ficha**: en App Store Connect › Apps › +, crea «SkinTandem» con ese Bundle ID.
 4. En GitHub › SkinTandem › Settings › Secrets and variables › Actions:
@@ -38,6 +38,19 @@ GitHub › Actions › **iOS TestFlight** › Run workflow › versión. Tarda u
 - **Pruebas internas** (hasta 100 personas de tu equipo de App Store Connect): sin revisión de Apple.
 - **Pruebas externas** (enlace público, hasta 10 000): Apple revisa la primera build.
 
+## Avisos
+
+Hacen falta dos cosas, una sola vez:
+
+1. **La app**: el App ID con **Push Notifications** y un perfil creado *después* de activarlo. Al cambiar las capacidades, el perfil anterior deja de valer: hay que volver a generarlo, descargarlo y cambiar `IOS_PROVISIONING_PROFILE_BASE64`. Si no, la build falla en «Archive».
+2. **El servidor**: una clave de Apple con el servicio **APNs** (developer.apple.com › Keys). Sirve la misma para todas tus apps si es *Team Scoped (All topics)*. No es la de App Store Connect, aunque el archivo también se llame `AuthKey_….p8`. Desde PowerShell, sin pegarla en ningún sitio:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\ruta\AuthKey_XXXXXXXXXX.p8")) | ssh root@skintandem.com 'cd /opt/skintandem && sh scripts/iphone-push.sh XXXXXXXXXX EQUIPO'
+```
+
+`sh scripts/iphone-push.sh status` dice si está puesta y `off` la quita. Apple recibe el tipo de aviso y el número interno del intercambio, nada más ([ADR-020](adr/020-iphone-notifications.md)).
+
 ## Entrar antes del lanzamiento
 
 Mientras la web enseña la cuenta atrás, la app añade abajo el botón **«Entrar con mi enlace»**. Desaparece solo cuando la web abre.
@@ -53,6 +66,7 @@ Dura 60 días en ese iPhone. Con `site.sh newlink` hay que repetirlo. La app sol
 - [ ] Entrar con Steam: arriba se ve `steamcommunity.com`; al acabar, vuelve a SkinTandem.
 - [ ] Cerrar la app del todo y abrirla: la sesión sigue.
 - [ ] «Abrir oferta en Steam» abre la app de Steam o Safari, no la propia app.
+- [ ] Ajustes › Dispositivo › Avisos en este iPhone: Guardar, permitir, y llega la prueba. Al tocar un aviso se abre su intercambio, también con la app cerrada.
 - [ ] Modo avión: sale «Sin conexión» y «Reintentar» funciona.
 - [ ] Descargar mis datos abre la hoja de compartir.
 
@@ -62,7 +76,7 @@ Dura 60 días en ese iPhone. Con `site.sh newlink` hay que repetirlo. La app sol
 - **Norma 4.2 (funciones mínimas)**: Apple puede rechazar en la App Store una app que solo muestra una web. En TestFlight interno no se aplica. Lo que más ayudaría son avisos push nativos, que aún no existen.
 - **Norma 4.8 (inicio de sesión)**: usar solo Steam se defiende porque la app es un cliente de ese servicio y sin cuenta de Steam no hay skins que intercambiar.
 - **Norma 1.2 (contenido de usuarios)**: denunciar, bloquear, moderación y borrar la cuenta ya están. Falta un correo de contacto público.
-- **Privacidad**: declara «ID de usuario» y «mensajes», vinculados a la persona, para el funcionamiento de la app y sin seguimiento. Coincide con `PrivacyInfo.xcprivacy`.
+- **Privacidad**: declara «ID de usuario», «ID del dispositivo» (la dirección de los avisos) y «mensajes», vinculados a la persona, para el funcionamiento de la app y sin seguimiento. Coincide con `PrivacyInfo.xcprivacy`.
 - Las marcas de Valve no deben salir en el nombre, el icono ni las capturas como si fuera una app oficial.
 
 ## Desarrollo

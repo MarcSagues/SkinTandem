@@ -11,5 +11,5 @@ class Site(BaseHTTPRequestHandler):
         self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Cache-Control", "no-store")
         if not inside: self.send_header("X-Site", "closed")
         self.end_headers()
-        self.wfile.write(("<meta name=viewport content='width=device-width'><h1>" + ("Mercado abierto" if inside else "Cuenta atras") + "</h1>").encode())
+        self.wfile.write(("<meta name=viewport content='width=device-width'><h1>" + ("Mercado abierto" if inside else "Cuenta atras") + "</h1><p id=n></p><script>webkit.messageHandlers.notices.postMessage('state').then(s=>n.textContent='Avisos '+s,()=>n.textContent='Avisos sin permiso')</script>").encode())
 HTTPServer(("127.0.0.1", 3998), Site).serve_forever()

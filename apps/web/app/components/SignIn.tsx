@@ -3,6 +3,7 @@
 import Brandmark from './Brandmark';
 import LanguagePicker from './LanguagePicker';
 import CurrencyPicker from './CurrencyPicker';
+import {inApp} from '../push';
 import {locale,tr} from '../i18n';
 import {nameOf} from '../api-types';
 import {useEffect,useState} from 'react';
@@ -41,13 +42,15 @@ export default function SignIn({capabilities,error,busy,demoAccounts,steamHref,o
 /** S20-E: the same ways to sign in, on the landing and in the dialog a visitor gets when making an offer. */
 export function SignInOptions({capabilities,error,busy,demoAccounts,steamHref,onDemo,onRetry,onSteam}:SignInProps){
  const demo=capabilities?.demoSignIn===true,[remember,setRemember]=useState(false);
+ // S26-AJ (Marc): the phone is one person's, so the app starts with it ticked. In a browser it stays their choice.
+ useEffect(()=>{if(inApp())setRemember(true)},[]);
  return <>
     {error&&<div role="alert" className="safety-notice">{error}</div>}
     {capabilities===undefined?<p className="muted" role="status">{tr('Connecting…')}</p>
      :capabilities===null?<><p className="muted">{tr('SkinTandem is not answering right now.')}</p><button className="btn outline full" onClick={onRetry}>{tr('Try again')}</button></>
      :<>{demo&&<><p className="muted">{tr('Local demo with fictional accounts and items.')}</p><div className="auth-accounts">{demoAccounts.map(actor=><button key={actor} className="btn outline auth-account" disabled={busy} onClick={()=>onDemo(actor)}><span className="avatar" aria-hidden="true">{nameOf(actor).slice(0,2).toUpperCase()}</span><strong>{nameOf(actor)}</strong><span>›</span></button>)}</div></>}
       {steamHref&&<><a className="btn primary full" href={steamHref+(remember?(steamHref.includes('?')?'&':'?')+'remember=1':'')} onClick={onSteam}>{tr('Sign in with Steam')}</a>
-       <label className="signin-remember"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>{tr('Remember me on this device')}<small>{tr('For 30 days. Otherwise you are signed out when you close the browser.')}</small></span></label>
+       <label className="signin-remember"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>{tr('Remember me on this device')}<small>{tr('For 180 days. Otherwise you are signed out when you close the browser.')}</small></span></label>
        <ul className="landing-trust"><li>{tr('You sign in on Steam\'s own page. We never see your password or Steam Guard codes.')}</li><li>{tr('We only receive your SteamID and your public Steam name and avatar.')}</li><li>{tr('Check that the address starts with')}{' '}<span className="mono">{tr('https://steamcommunity.com')}</span>.</li></ul>
        <p className="small muted">{tr('Only for people aged 18 or over. The first time, we ask you to accept the')}{' '}<a href="/terms">{tr('Terms')}</a>. {tr('What data we use and why:')} <a href="/privacy">{tr('Privacy')}</a>.</p></>}</>}
  </>;

@@ -30,6 +30,7 @@ final class WebViewController: UIViewController {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default() // Keeps the session between launches.
         config.allowsInlineMediaPlayback = true
+        config.userContentController.addScriptMessageHandler(Notices.shared, contentWorld: .page, name: "notices")
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1"
         config.applicationNameForUserAgent = "Version/18.0 Mobile/15E148 Safari/604.1 SkinTandemApp/\(version)"
         let view = WKWebView(frame: .zero, configuration: config)
@@ -95,6 +96,8 @@ final class WebViewController: UIViewController {
             web.observe(\.themeColor) { [weak self] web, _ in self?.paint(web.themeColor) },
         ]
         goHome()
+        // Last, so a tapped notice that started the app wins over the first page.
+        Notices.shared.open = { [weak self] path in self?.web.load(URLRequest(url: Site.home.appendingPathComponent(path))) }
     }
 
     private func goHome() { web.load(URLRequest(url: home)) }

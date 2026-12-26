@@ -72,6 +72,8 @@ services:
     environment:
       CSFLOAT_API_KEY: ${CSFLOAT_API_KEY:-}
       PRICE_SOURCE: ${PRICE_SOURCE:-disabled}
+      # 1: median of real Skinport sales. Read docs/adr/020-skinport-sales.md before turning it on.
+      PRICE_SALES: ${PRICE_SALES:-}
       DATABASE_URL: postgresql://skintandem:${POSTGRES_PASSWORD}@postgres:5432/skintandem
     command: ['node', '--import', 'tsx', 'apps/api/src/pricing/worker.ts']
   web:

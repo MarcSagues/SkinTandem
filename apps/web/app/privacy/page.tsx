@@ -1,12 +1,12 @@
 import type {Metadata} from 'next';
 import LegalPage,{Mail,Operator,legalLocale,type LegalProps} from '../components/LegalPage';
 import {languages} from '../sitemap';
-import {CLARITY_ID} from '../site';
+import {CLARITY_ID,PRIVACY_DATE} from '../site';
 import Spanish from './es';
 export async function generateMetadata(props:LegalProps):Promise<Metadata>{return {title:await legalLocale(props)==='es'?'Privacidad':'Privacy',alternates:{canonical:'/privacy',languages:languages('/privacy')}}}
 export default async function Page(props:LegalProps){
- if(await legalLocale(props)==='es')return <LegalPage title="Privacidad" lang="es" path="/privacy"><Spanish/></LegalPage>;
- return <LegalPage title="Privacy" lang="en" path="/privacy">
+ if(await legalLocale(props)==='es')return <LegalPage title="Privacidad" lang="es" path="/privacy" date={PRIVACY_DATE}><Spanish/></LegalPage>;
+ return <LegalPage title="Privacy" lang="en" path="/privacy" date={PRIVACY_DATE}>
  <Operator lang="en" controller/>
  <p>We do not sell your data or use it for advertising. We never see your Steam password, API key or Steam Guard codes.</p>
  <h2>What data we use and why</h2>
@@ -16,9 +16,10 @@ export default async function Page(props:LegalProps){
   <tr><td>Trade URL. Its private token is stored encrypted</td><td>So that a trader who has an agreement with you can send you the offer</td><td>Contract</td><td>Until you remove it or delete your account</td></tr>
   <tr><td>Public CS2 inventory</td><td>To show, value and check skins</td><td>Contract</td><td>Until you delete your account. Items in past trades stay in the history without your name</td></tr>
   <tr><td>Listings, requests, offers and chat</td><td>To negotiate trades</td><td>Contract</td><td>Until you delete your account. The other trader keeps the history without your name or the text of your messages</td></tr>
+  <tr><td>The skins you save. Only you see them</td><td>To show you the list and tell you if they get cheaper or go away</td><td>Contract</td><td>Until you remove them, their listing is deleted or you delete your account</td></tr>
   <tr><td>Your entry on the Traders page, with the estimated total value of your inventory</td><td>So that other traders can find you</td><td>Consent</td><td>Until you turn it off</td></tr>
   <tr><td>If you ask to be a confirmed trader: the request, the answer and its date. A moderator looks by hand at your public reputation as a trader with your SteamID, for example on your Steam profile or csgo-rep.com, and decides. We do not copy what they see</td><td>Showing the badge on your profile, your listings and in Traders</td><td>Consent</td><td>Until you remove it or delete your account. A no, two weeks</td></tr>
-  <tr><td>Notifications inside the site</td><td>To tell you about offers, messages and deadlines</td><td>Contract</td><td>90 days if you have read them, 365 at most</td></tr>
+  <tr><td>Notifications inside the site</td><td>To tell you about offers, messages, deadlines and the skins you look for or save</td><td>Contract</td><td>90 days if you have read them, 365 at most</td></tr>
   <tr><td>The address your browser gives to receive notifications</td><td>To notify you with the site closed</td><td>Consent</td><td>Until you turn them off, sign out or delete your account</td></tr>
   <tr><td>The extension’s key, stored as a hash, and the state of the offers in your agreements</td><td>To know how a trade is going</td><td>Contract</td><td>The key, 180 days or until you disconnect it. The states, until you delete your account</td></tr>
   <tr><td>Reports, disputes, evidence, penalties and appeals</td><td>To prevent abuse and resolve conflicts</td><td>Legitimate interest. Legal obligation when the law requires us to act</td><td>90 days from when the case is closed or the penalty ends. Longer if there is an open claim</td></tr>

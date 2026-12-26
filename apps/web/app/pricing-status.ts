@@ -1,5 +1,5 @@
 import {tr,intl} from './i18n';
-export type PricingStatus={failureStage?:'ecb'|'csfloat'|null;httpStatus?:number|null;keyMissing?:boolean|null;retryAt?:string|null;provider?:'skinport'|'csfloat';result:'ACCESS_DENIED'|'OK'|'UNAVAILABLE'|'RATE_LIMITED'|null;lastSuccessAt:string|null;fresh:boolean;refreshing:boolean;quoteCount:number|null;quota?:{limit:number;remaining:number;resetAt:string}|null;fallback?:{provider:'skinport';lastSuccessAt:string|null;quoteCount:number|null;fresh:boolean}|null};
+export type PricingStatus={/** S26-R: some prices are medians of real sales. */sales?:boolean;failureStage?:'ecb'|'csfloat'|null;httpStatus?:number|null;keyMissing?:boolean|null;retryAt?:string|null;provider?:'skinport'|'csfloat';result:'ACCESS_DENIED'|'OK'|'UNAVAILABLE'|'RATE_LIMITED'|null;lastSuccessAt:string|null;fresh:boolean;refreshing:boolean;quoteCount:number|null;quota?:{limit:number;remaining:number;resetAt:string}|null;fallback?:{provider:'skinport';lastSuccessAt:string|null;quoteCount:number|null;fresh:boolean}|null};
 
 /**
  * S10-B: what a player reads about price estimates. `text` says what is happening, `action` what they can do
@@ -50,7 +50,7 @@ export function priceNotice(feed:PricingStatus|null|undefined,when:Fmt=iso=>iso)
  if(feed.result==='UNAVAILABLE')return {tone:'warn',text:tr('The price service is unavailable right now.'),action:KEEP_TRADING+next,operator};
  if(!feed.quoteCount)return {tone:'info',text:tr('No current price quotes.'),action:tr('Estimates appear after the next price update. ')+KEEP_TRADING,operator:null};
  if(!feed.fresh)return {tone:'warn',text:tr('Price estimates are out of date.'),action:tr('They refresh automatically; check again later.'),operator:null};
- return {tone:'ok',text:(feed.provider==='csfloat'?tr('CSFloat · median of the 3 lowest buy-now prices · refreshed at least daily, every 13 min for listed items')+(feed.fallback?.fresh?tr(' · Skinport listing median when CSFloat has too few listings'):''):tr('Skinport · listing medians'))+tr(' · EUR. ')+PREMIUMS,action:null,operator:[quotaText(feed,when),fallbackText(feed,when)].filter(Boolean).join(' · ')||null};
+ return {tone:'ok',text:(feed.provider==='csfloat'?tr('CSFloat · median of the 3 lowest buy-now prices · refreshed at least daily, every 13 min for listed items')+(feed.fallback?.fresh?tr(feed.sales?' · Skinport sales when CSFloat has too few listings':' · Skinport listing median when CSFloat has too few listings'):''):tr(feed.sales?'Skinport · median of recent sales':'Skinport · listing medians'))+tr(' · EUR. ')+PREMIUMS,action:null,operator:[quotaText(feed,when),fallbackText(feed,when)].filter(Boolean).join(' · ')||null};
 }
 
 /** Back-compatible one-line summary (player text + operator detail). */

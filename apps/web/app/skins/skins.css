@@ -1,0 +1,17 @@
+/* S26-S: public pages of skins. Drawn by the server, no script needed. */
+.skins-page{max-width:1080px;margin-inline:auto}
+.skins-page h1{font-size:30px;margin:0 0 8px}.skins-page h2{font-size:18px;margin:30px 0 12px}
+.skins-page p{line-height:1.6;max-width:72ch;margin:0 0 12px}
+.skins-crumb{font-size:13.5px;margin:0 0 14px}.skins-crumb a,.skins-page p a:not(.btn){color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.skins-hero{clear:both;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;align-items:center}
+.skins-hero figure{margin:0;border-radius:10px;display:grid;place-items:center;aspect-ratio:4/3;background:linear-gradient(180deg,var(--surface) 30%,color-mix(in srgb,var(--rarity,#5a5952) 42%,var(--surface)) 100%);border-bottom:3px solid var(--rarity,#5a5952)}
+.skins-hero img{max-width:88%;max-height:88%}
+.skins-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.skins-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
+.skins-grid a{display:grid;grid-template-rows:auto 1fr;height:100%;border:1px solid var(--hairline);border-radius:10px;background:var(--surface);color:var(--text);text-decoration:none;overflow:hidden}
+.skins-grid a:hover{border-color:var(--hairline-strong)}
+.skins-pic{display:grid;place-items:center;height:116px;background:linear-gradient(180deg,transparent 30%,color-mix(in srgb,var(--rarity,#5a5952) 38%,transparent) 100%);border-bottom:3px solid var(--rarity,#5a5952)}
+.skins-pic img{max-width:86%;max-height:96px}
+.skins-text{display:grid;gap:3px;align-content:start;padding:10px 12px 12px}.skins-text strong{font-size:14px;line-height:1.3;overflow-wrap:anywhere}.skins-text small{font-size:12.5px;color:var(--muted)}.skins-text b{font-size:15px;font-variant-numeric:tabular-nums}
+.skins-wears{border-collapse:collapse;font-size:14px}.skins-wears th,.skins-wears td{text-align:left;padding:8px 24px 8px 0;border-bottom:1px solid var(--hairline)}.skins-wears td{font-variant-numeric:tabular-nums}
+@media(max-width:700px){.skins-hero{grid-template-columns:minmax(0,1fr);gap:18px}.skins-hero figure{order:-1;aspect-ratio:16/9}.skins-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

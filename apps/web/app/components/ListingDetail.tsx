@@ -3,6 +3,7 @@
 // Left: facts and what the seller accepts. Centre: large image on the rarity colour, price, float bar, actions.
 // Right: other listings of the same skin. "Inspect" opens a full-screen viewer with zoom.
 import {tr} from '../i18n';
+import {SaveButton,type Saved} from './SavedSkins';
 import Avatar from './Avatar';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
@@ -26,7 +27,7 @@ function CopyLink({id,title}:{id:string;title:string}){
   try{if(navigator.share&&matchMedia('(pointer:coarse)').matches)await navigator.share({title,url});else{await navigator.clipboard.writeText(url);setDone(true);setTimeout(()=>setDone(false),2000)}}catch{/* Closing the share sheet is not an error. */}}
  return <button type="button" className="btn outline" onClick={()=>void share()} aria-live="polite">{done?tr('Link copied'):tr('Share')}</button>;
 }
-export default function ListingDetail({onSignIn,listing,api,onClose,onOffer,onEdit,onProfile,onSelect}:{onSignIn?:()=>void;listing:Listing;api:Api;onClose:()=>void;onOffer:(l:Listing)=>void;onEdit?:(l:Listing)=>void;onProfile:(ownerId:string)=>void;onSelect:(l:Listing)=>void}){
+export default function ListingDetail({saved,onSignIn,listing,api,onClose,onOffer,onEdit,onProfile,onSelect}:{saved?:Saved;onSignIn?:()=>void;listing:Listing;api:Api;onClose:()=>void;onOffer:(l:Listing)=>void;onEdit?:(l:Listing)=>void;onProfile:(ownerId:string)=>void;onSelect:(l:Listing)=>void}){
  const [viewer,setViewer]=useState(false),[similar,setSimilar]=useState<Listing[]|null>(null),[similarTotal,setSimilarTotal]=useState(0),[fromTrader,setFromTrader]=useState(false);
  const box=useRef<HTMLDivElement>(null);
  const closeViewer=useCallback(()=>setViewer(false),[]);
@@ -86,7 +87,7 @@ export default function ListingDetail({onSignIn,listing,api,onClose,onOffer,onEd
     <div className="ld-buy">
      <div className="ld-price"><strong title={estimateTooltip(listing)}><PriceTag item={listing}/></strong>{ask!==null&&<span className="ld-ask">{tr('Asking')}{' '}{money(ask)}<Deal item={listing}/>{min!==null&&<> {' '}{tr('· min')}{' '}{money(min)}</>}</span>}<Availability item={listing}/></div>
      {fpos!==null&&<div className="ld-float" title={tr('Float ')+formatItemFloat(listing.float)}><div className="ld-floatbar"><i style={{left:fpos+'%'}}/></div><div className="ld-floatnums"><span>{formatItemFloat(listing.float)}</span>{listing.paint_seed!=null&&<span>{tr('Pattern')}{' '}{listing.paint_seed}</span>}</div></div>}
-     <div className="ld-actions">{listing.mine&&onEdit?<button type="button" className="btn primary" onClick={()=>onEdit(listing)}>{tr('Edit listing')}</button>:listing.mine?<span className="listing-state listed">{tr('Your listing')}</span>:<button type="button" className="btn primary" onClick={()=>onOffer(listing)}>{tr('Make offer')}</button>}<button type="button" className="btn outline" onClick={()=>setViewer(true)}>{tr('Inspect')}</button><CopyLink id={listing.listing_id} title={listing.title}/></div>
+     <div className="ld-actions">{listing.mine&&onEdit?<button type="button" className="btn primary" onClick={()=>onEdit(listing)}>{tr('Edit listing')}</button>:listing.mine?<span className="listing-state listed">{tr('Your listing')}</span>:<button type="button" className="btn primary" onClick={()=>onOffer(listing)}>{tr('Make offer')}</button>}<button type="button" className="btn outline" onClick={()=>setViewer(true)}>{tr('Inspect')}</button><CopyLink id={listing.listing_id} title={listing.title}/>{saved&&!listing.mine&&<SaveButton title={listing.title} on={saved.has(listing.listing_id)} onToggle={()=>saved.toggle(listing.listing_id)}/>}</div>
     </div>
    </section>
    {!(similar&&!similar.length)&&<aside className="ld-similar" aria-label={fromTrader?tr('More from this trader'):tr('Similar listings')}>

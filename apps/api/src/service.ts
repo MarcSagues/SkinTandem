@@ -10,6 +10,7 @@ import { callReserve } from './staff.ts';
 import { TERMS_VERSION } from '../../../packages/contracts/src/index.ts';
 import type { CreateTradeDto, ReviseTradeDto, ListingDto, BulkListingDto, SettingsDto, RequestDto, MarketQueryDto } from '../../../packages/contracts/src/index.ts';
 import { searchCatalog, catalogItem } from './item-catalog.ts';
+import { groupSkins, skinList, skinPage } from './skin-pages.ts';
 import { MarketIndex, findListings, type Found, type IndexRow } from './market-index.ts';
 
 type Asset=Row & {stickers?:string[]|null;id:string;owner_id:string;title:string;category:string;wear:string;phase:string|null;price_minor:number;tradable:boolean;listed:boolean;float:string|number|null;paint_seed?:number|null;paint_index?:number|null;inspect_link?:string|null;float_source?:string|null;seed_source?:string|null;finish_source?:string|null};
@@ -194,6 +195,14 @@ export class MarketplaceService {
   this.visitorPages.set(key,{at:now,data});data.catch(()=>this.visitorPages.delete(key));
   return data;
  }
+ private skinGroups:{at:number;data:Promise<ReturnType<typeof groupSkins>>}|null=null;
+ /** S26-S: every listed skin, grouped. Once a minute for everybody. */
+ private groups(){
+  if(!this.skinGroups||Date.now()-this.skinGroups.at>(this.seenFor?60_000:0)){const data=this.index.ready().then(()=>groupSkins(this.index.by('value-low')));this.skinGroups={at:Date.now(),data};data.catch(()=>{this.skinGroups=null})}
+  return this.skinGroups.data;
+ }
+ async publicSkins(){return {items:skinList(await this.groups())}}
+ async publicSkin(slug:string){const page=skinPage(await this.groups(),slug);if(!page)fail(404,'NOT_FOUND','Unknown skin');return page!}
  async publicListing(id:string){
   const [row]=await this.db.query<Listing>(MARKET_SELECT+' AND l.id=$1',[id]);
   if(!row)fail(404,'NOT_FOUND','This listing is no longer available');
@@ -324,8 +333,8 @@ export class MarketplaceService {
     return {...r,offeredAssets:offered,canFulfill:have===wanted.length&&offered.length===Number(r.offered_count),openRequest:Number(r.offered_count)===0,offerUnavailable:offered.length!==Number(r.offered_count),fulfillAssetIds:have===wanted.length?pick.map(x=>x!.id):[],fulfillAll:true,fulfilledCount:have,wantedCount:wanted.length}}
    const fulfill=mine.filter(x=>(!r.target_category||x.category===r.target_category)&&(!r.target_title||x.title.toLowerCase()===String(r.target_title).toLowerCase())&&(!r.wear||x.wear===r.wear)&&(!r.phase||x.phase===r.phase)&&(x.float===null?Number(r.max_float)===1:Number(x.float)<=Number(r.max_float)));return {...r,offeredAssets:offered,canFulfill:fulfill.length>0&&offered.length===Number(r.offered_count),openRequest:Number(r.offered_count)===0,offerUnavailable:offered.length!==Number(r.offered_count),fulfillAssetIds:fulfill.map(x=>x.id)}});
  }
- async editRequest(actor:string,id:string,dto:RequestIn){return this.db.transaction(async q=>{await assertCanTrade(q,actor);await assertTradeReady(q,actor);const locked=await q.query('SELECT id FROM requests WHERE id=$1 AND owner_id=$2 FOR UPDATE',[id,actor]);if(!locked.length)fail(404,'NOT_FOUND','Request not found');await this.validateRequestAssets(q,actor,dto.offeredAssetIds);const t=dto.target;const [request]=await q.query('UPDATE requests SET target_kind=$1,target_category=$2,target_title=$3,wear=$4,phase=$5,max_float=$6,tolerance=$7 WHERE id=$8 AND owner_id=$9 RETURNING *',[t.kind,t.kind==='category'?t.category:null,t.kind==='skin'?t.title:null,dto.wear,dto.phase,dto.maxFloat,dto.tolerance,id,actor]);await q.query('DELETE FROM request_assets WHERE request_id=$1',[id]);for(const a of dto.offeredAssetIds)await q.query('INSERT INTO request_assets(request_id,asset_id) VALUES($1,$2)',[id,a]);await saveAlsoWant(q,id,dto.alsoWant??[]);return {...request,offeredAssetIds:dto.offeredAssetIds,also_want:dto.alsoWant??[]}})}
- async setRequestActive(actor:string,id:string,active:boolean){if(active){await assertCanTrade(this.db,actor);await assertTradeReady(this.db,actor);}const [row]=await this.db.query('UPDATE requests SET active=$1 WHERE id=$2 AND owner_id=$3 RETURNING *',[active,id,actor]);if(!row)fail(404,'NOT_FOUND','Request not found');return row}
+ async editRequest(actor:string,id:string,dto:RequestIn){return this.db.transaction(async q=>{await assertCanTrade(q,actor);await assertTradeReady(q,actor);const locked=await q.query('SELECT id FROM requests WHERE id=$1 AND owner_id=$2 FOR UPDATE',[id,actor]);if(!locked.length)fail(404,'NOT_FOUND','Request not found');await this.validateRequestAssets(q,actor,dto.offeredAssetIds);const t=dto.target;const [request]=await q.query('UPDATE requests SET target_kind=$1,target_category=$2,target_title=$3,wear=$4,phase=$5,max_float=$6,tolerance=$7,alerts_from=now() WHERE id=$8 AND owner_id=$9 RETURNING *',[t.kind,t.kind==='category'?t.category:null,t.kind==='skin'?t.title:null,dto.wear,dto.phase,dto.maxFloat,dto.tolerance,id,actor]);await q.query('DELETE FROM request_assets WHERE request_id=$1',[id]);for(const a of dto.offeredAssetIds)await q.query('INSERT INTO request_assets(request_id,asset_id) VALUES($1,$2)',[id,a]);await saveAlsoWant(q,id,dto.alsoWant??[]);return {...request,offeredAssetIds:dto.offeredAssetIds,also_want:dto.alsoWant??[]}})}
+ async setRequestActive(actor:string,id:string,active:boolean){if(active){await assertCanTrade(this.db,actor);await assertTradeReady(this.db,actor);}const [row]=await this.db.query('UPDATE requests SET active=$1,alerts_from=now() WHERE id=$2 AND owner_id=$3 RETURNING *',[active,id,actor]);if(!row)fail(404,'NOT_FOUND','Request not found');return row}
  /**
   * S24-G: a request that wants several skins is matched against traders, not single listings. For each trader the
   * best set of distinct listings covering every wanted skin is chosen (closest total to the offered value, or the

@@ -87,6 +87,9 @@ with sync_playwright() as p:
     expect(page.get_by_role("button",name="Send offer",exact=True).first).to_be_enabled()
     page.get_by_role("button",name="Send offer",exact=True).first.click()
     expect(page.get_by_text("Waiting for Bob to accept, counter or decline",exact=True).first).to_be_visible()
+    # S26-AS: on a computer Chat and History are only beside the offer, not also on top.
+    expect(page.get_by_role("tablist",name="Negotiation sections")).to_have_count(0)
+    expect(page.get_by_role("button",name="History",exact=True)).to_have_count(1)
     # User's own sent revision cannot be accepted by them.
     expect(page.get_by_role("button",name="Accept revision")).to_have_count(0)
     # Draft a second offer using the same skin, this time to Charlie.

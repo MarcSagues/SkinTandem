@@ -10,6 +10,7 @@ import {useMore} from '../use-more';
 import {type Api,type Profile as ProfileInfo,type Prefill} from '../api-types';
 import {estimateText} from '../trade-view';
 import {CardSkeleton,RowSkeleton} from './Skeleton';
+import {RepBadge,RepBadgeRequest,repBadgeText} from './RepBadge';
 import './profile.css';
 
 /** The facts worth showing: never a row of dashes for data SkinTandem does not have. */
@@ -61,6 +62,7 @@ export default function Profile({id,actor,api,onOwnInventory,onMakeOffer,onSetti
     <div className="profile-id">
      <h1>{name}</h1>
      <span className={'profile-badge'+(profile.identity_verified?' verified':'')}>{profile.identity_verified?tr('✓ Steam verified'):tr('Demo account')}</span>
+     <RepBadge at={profile.rep_badge_at}/>
     </div>
     <div className="profile-actions">
      {steamUrl&&<a className="btn outline" href={steamUrl} target="_blank" rel="noopener noreferrer">{tr('Steam profile ↗')}</a>}
@@ -68,7 +70,9 @@ export default function Profile({id,actor,api,onOwnInventory,onMakeOffer,onSetti
       :<>{profile.blocked_by_me?<button className="btn" disabled={busy} onClick={()=>void setBlocked(false)}>{tr('Unblock')}</button>:<button className="btn primary" onClick={()=>offer()}>{tr('Make offer')}</button>}{!profile.blocked_by_me&&<button className="textbtn profile-report" onClick={()=>setBlocking(true)}>{tr('Block')}</button>}<button className="textbtn profile-report" aria-label={tr('Report trader')} onClick={()=>setReporting(true)}>{tr('Report')}</button></>}
     </div>
     <dl className="profile-facts">{profileFacts(profile).map(f=><div key={f.label}><dt>{f.label}</dt><dd className={f.tone}>{f.value}</dd></div>)}</dl>
+    {profile.rep_badge_at&&<small className="rep-note">{repBadgeText(profile.rep_badge_at)}</small>}
    </header>
+   {own&&<RepBadgeRequest api={api} onChanged={()=>{api<ProfileInfo>('/traders/'+encodeURIComponent(id)).then(setProfile,()=>{})}}/>}
    <h2 className="profile-listed">{own?tr('Your skins on the Market'):tr('Skins on offer')}{page?.total?<span>{page.total}</span>:null}</h2>
    {listed.length?<div className="marketgrid profile-grid">{grid(listed)}</div>
     :!page&&loading?<CardSkeleton count={5} label={tr('Loading skins…')}/>

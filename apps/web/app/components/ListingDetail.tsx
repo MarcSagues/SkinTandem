@@ -15,6 +15,7 @@ import {inspectURL} from '../preview';
 import {fadeBadge} from '../fade';
 import {largeImage,floatPercent,similarQuery} from '../listing-detail';
 import {useFocusTrap} from '../focus-trap';
+import {RepBadge} from './RepBadge';
 import './listing-detail.css';
 
 function useEscape(handler:()=>void){useEffect(()=>{const k=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();handler()}};window.addEventListener('keydown',k,true);return()=>window.removeEventListener('keydown',k,true)},[handler])}
@@ -67,7 +68,7 @@ export default function ListingDetail({saved,onSignIn,listing,api,onClose,onOffe
     </section>
     {onSignIn?<section className="ld-card ld-guest"><h3>{tr('Trader')}</h3><p>{tr('Sign in to see who has it and make an offer.')}</p><button type="button" className="btn sm" onClick={onSignIn}>{tr('Sign in')}</button></section>:<section className="ld-card ld-owner">
      <Avatar name={listing.owner_name} hash={listing.owner_avatar}/>
-     <div><strong>{listing.owner_name}</strong><small>{listing.mine?tr('Your listing'):tr('Trader')}</small></div>
+     <div><strong>{listing.owner_name}</strong><small>{listing.mine?tr('Your listing'):tr('Trader')}</small><RepBadge at={listing.owner_rep_at}/></div>
      <button type="button" className="btn sm" onClick={()=>onProfile(listing.owner_id)}>{tr('View profile')}</button>
     </section>}
    </aside>

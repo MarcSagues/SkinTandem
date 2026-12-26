@@ -34,7 +34,7 @@ export type Item = ItemDetails & {
  price_known?:boolean; icon_path?:string|null; sync_required?:boolean;
  wanted_title?:string|null; wanted_min_minor?:number|null; wanted_max_minor?:number|null;
 };
-export type Listing=Item & {listing_id:string;owner_name:string;owner_avatar?:string|null;accepts_items_i_own:boolean;mine?:boolean};
+export type Listing=Item & {listing_id:string;owner_name:string;owner_avatar?:string|null;owner_rep_at?:string|null;accepts_items_i_own:boolean;mine?:boolean};
 export type OfferPrefill={recipientId:string;recipientName:string;offeredAssetIds:string[];requestedAssetIds:string[]};
 
 export {money};
@@ -283,7 +283,9 @@ export default function Market({openSaved=0,onSignIn,api,reloadKey=0,onMakeOffer
   const follow=()=>{const id=window.location.pathname==='/market'?new URLSearchParams(window.location.search).get('listing'):null;
    if(!id){showDetail(null);return}
    const known=pageItems.current.find(x=>x.listing_id===id);if(known){showDetail(known);return}
-   api<Listing>('/listings/'+encodeURIComponent(id)).then(x=>{if(live)showDetail(x)},()=>{if(!live)return;setGone(tr('This listing is no longer available. The skin was traded or taken off the Market.'));window.history.replaceState({...window.history.state,listing:false},'','/market')})};
+   // S26-AC: a late answer never reopens a listing that was closed meanwhile.
+   const still=()=>live&&window.location.pathname==='/market'&&new URLSearchParams(window.location.search).get('listing')===id;
+   api<Listing>('/listings/'+encodeURIComponent(id)).then(x=>{if(still())showDetail(x)},()=>{if(!still())return;setGone(tr('This listing is no longer available. The skin was traded or taken off the Market.'));window.history.replaceState({...window.history.state,listing:false},'','/market')})};
   follow();window.addEventListener('popstate',follow);return()=>{live=false;window.removeEventListener('popstate',follow)}},[api]);
  const generation=useRef(0),keep=useRef(!!was?.page&&Date.now()-was.at<180_000);
  useEffect(()=>{

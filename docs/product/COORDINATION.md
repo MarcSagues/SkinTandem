@@ -124,8 +124,8 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-N | P0 | VERIFY | Claude | - | logo, color, iconos y tarjetas en web, cuenta atrás y extensión | Marc (2026-12-25): marca nueva con sus archivos, `#FF9D0A` como color principal, sin tocar la lógica. |
 | S26-O | P1 | VERIFY | Claude | - | icono y color de la app de iPhone | Marca nueva de S26-N en iOS. Se fusiona cuando pase la prueba en el simulador. |
 | S26-P | P0 | VERIFY | Claude | - | scripts/auto-deploy.sh, scripts/deploy.sh, docs/qa/production.md | Marc (2026-12-25): que la web se actualice sola con cada cambio en main. El servidor pregunta a GitHub cada 5 minutos y publica solo si las pruebas están en verde. |
-| S26-Q | P1 | VERIFY | Claude | - | apps/api/src/skin-alerts.ts, migración 036, SavedSkins.tsx, privacidad | Marc (2026-12-25): avisos de coincidencias y favoritos. No fusionar hasta después del 29. |
-| S26-R | P1 | VERIFY | Claude | - | packages/pricing/src/skinport.ts, migración 037, ADR-020 | Marc (2026-12-25): precios de ventas reales de Skinport. Apagado hasta tener su permiso por escrito. |
+| S26-Q | P1 | VERIFY | Claude | - | apps/api/src/skin-alerts.ts, migración 037, SavedSkins.tsx, privacidad | Marc (2026-12-25): avisos de coincidencias y favoritos. No fusionar hasta después del 29. |
+| S26-R | P1 | VERIFY | Claude | - | packages/pricing/src/skinport.ts, migración 038, ADR-020 | Marc (2026-12-25): precios de ventas reales de Skinport. Apagado hasta tener su permiso por escrito. |
 | S26-S | P1 | VERIFY | Claude | - | apps/web/app/skins/, apps/api/src/skin-pages.ts, sitemap | Marc (2026-12-25): una página pública por skin para buscadores. No fusionar hasta después del 29. |
 | S26-T | P1 | VERIFY | Claude | - | apps/web/app/page.tsx, Workspace.tsx, SignIn.tsx, Market.tsx | Marc (2026-12-25): velocidad en móvil. No fusionar hasta después del 29. |
 | S26-U | P1 | VERIFY | Claude | - | S26-Q, R, S y T juntas | Las cuatro mejoras de después del lanzamiento en un solo PR. Es el que se fusiona, después del 29. |
@@ -135,6 +135,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-Y | P0 | VERIFY | Claude | - | 035_own_price.sql, service.ts, contracts, EditListing.tsx, listing-terms.ts | Marc (2026-12-25): poner un precio propio a una skin con patrón o float especial. |
 | S26-Z | P0 | VERIFY | Claude | - | trade-completion.ts, service.ts, handed-phase.ts, HandedPanel.tsx, privacidad | Marc (2026-12-25): que la web mire si el intercambio ya está hecho y pregunte. |
 | S26-AA | P0 | VERIFY | Claude | - | trade-completion.ts, service.ts, handed-phase.ts, HandedPanel.tsx, ADR-016 | Marc (2026-12-25): si el intercambio se aprueba en Steam, que la web lo marque sola como completado. |
+| S26-AC | P1 | VERIFY | Claude | - | 036_rep_badge.sql, rep-badge.ts, RepBadge.tsx, Moderation.tsx, privacidad | Marc (2026-12-26): marca «Trader confirmado», que pide el trader y decide Marc a mano, y filtro en Traders. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

@@ -23,5 +23,5 @@ export function PushSetting({push:{state,busy,error,tested,test},checked,onChang
  if(!state)return null;
  return <div className="set-row"><div><label htmlFor="set-push"><strong>{tr('Notifications in this browser')}</strong></label><small role={error?'alert':undefined}>{error||(state==='blocked'?tr('You blocked them for this site. Allow them in the browser, next to the address.'):state==='unsupported'?tr('This browser cannot show them. On iPhone, add SkinTandem to the home screen first.'):tr('Offers, messages and deadlines, even with SkinTandem closed.'))}</small>
    {state==='on'&&<small className="push-test"><button type="button" className="textbtn" disabled={busy} onClick={()=>void test()}>{tr('Send me a test')}</button>{tested&&<span role="status"> {noticeHelp(navigator.userAgent)}</span>}</small>}</div>
-  <input id="set-push" type="checkbox" checked={checked} disabled={busy||state==='blocked'||state==='unsupported'} onChange={e=>onChange(e.target.checked)}/></div>;
+  <input id="set-push" type="checkbox" role="switch" checked={checked} disabled={busy||state==='blocked'||state==='unsupported'} onChange={e=>onChange(e.target.checked)}/></div>;
 }

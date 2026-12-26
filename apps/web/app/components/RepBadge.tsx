@@ -10,14 +10,15 @@ export function RepBadge({at}:{at?:string|null}){return at?<span className="prof
 
 type Mine={status:'NONE'|'PENDING'|'GRANTED'|'DECLINED';checkedAt:string|null;askAgainAt:string|null};
 /** On your own profile and in Settings (`row`): ask for it, take the request back, or take the badge off. */
-export function RepBadgeRequest({api,moderator,row=false,onChanged}:{api:Api;/** Whoever decides cannot ask: the button would only give an error. */moderator:boolean;row?:boolean;onChanged?:()=>void}){
+export function RepBadgeRequest({api,moderator,row=false,onChanged,onGranted}:{api:Api;/** Since when this account has it, for the preview in Settings. */onGranted?:(at:string|null)=>void;/** Whoever decides cannot ask: the button would only give an error. */moderator:boolean;row?:boolean;onChanged?:()=>void}){
  const [mine,setMine]=useState<Mine|null>(null),[busy,setBusy]=useState(false),[err,setErr]=useState('');
  useEffect(()=>{let live=true;api<Mine>('/me/rep-badge').then(m=>{if(live)setMine(m)}).catch(()=>{});return()=>{live=false}},[api]);
+ useEffect(()=>{if(mine)onGranted?.(mine.status==='GRANTED'?mine.checkedAt:null)},[mine,onGranted]);
  if(!mine)return null;
  async function send(method:'POST'|'DELETE'){setBusy(true);setErr('');try{setMine(await api<Mine>('/me/rep-badge',method));onChanged?.()}catch(e){setErr(e instanceof Error?e.message:tr('Could not save'))}finally{setBusy(false)}}
  const wait=mine.status==='DECLINED'&&mine.askAgainAt&&new Date(mine.askAgainAt).getTime()>Date.now()?mine.askAgainAt:null;
  const can=!moderator&&(mine.status==='NONE'||(mine.status==='DECLINED'&&!wait));
- const body=<><div>{!row&&<strong>{tr('Confirmed trader')}</strong>}
+ const body=<><div><strong>{tr('Confirmed trader')}</strong>
    <p>{moderator&&mine.status==='NONE'?tr('You decide who gets this badge, so your own account cannot ask for it. The requests are in Moderation.')
     :mine.status==='PENDING'?tr('Requested. We will look at it and let you know.')
     :mine.status==='GRANTED'?tr('You are one since {0}. It shows on your profile and your listings, and in Traders if you turned that on.',day(mine.checkedAt!))

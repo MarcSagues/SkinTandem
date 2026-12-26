@@ -16,5 +16,5 @@ export default function HeatmapsPrompt(){
 export function HeatmapsSetting({checked,onChange}:{checked:boolean;onChange:(on:boolean)=>void}){
  if(!heatmapsAvailable())return null;
  return <div className="set-row"><div><label htmlFor="set-heatmaps"><strong>{tr('Usage recordings')}</strong></label><small>{tr('Microsoft Clarity records clicks and movements to improve the site, with your text hidden. In this browser only.')}</small></div>
-  <input id="set-heatmaps" type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)}/></div>;
+  <input id="set-heatmaps" type="checkbox" role="switch" checked={checked} onChange={e=>onChange(e.target.checked)}/></div>;
 }

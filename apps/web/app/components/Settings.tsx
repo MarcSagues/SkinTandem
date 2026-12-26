@@ -16,18 +16,21 @@ import {discountOf,pending,wrong,type Edits,type Field,type Saved} from '../sett
 import {parsePercent} from '../percent';
 import AutoListSetting from './AutoListSetting';
 import Avatar from './Avatar';
-import {RepBadgeRequest} from './RepBadge';
+import {RepBadge,RepBadgeRequest} from './RepBadge';
 import {LocalModal,money} from './Market';
 import './settings.css';
+import './profile.css';
 import type {Api,Me} from '../api-types';
 import {ACCENTS,applyAppearance,loadAppearance,saveAppearance,themeTokens,resolveMode,type Appearance} from '../themes';
 
 export type ListingDefaults={defaultMarginPct:number;defaultMaxDiscountPct:number|null};
+type Section='profile'|'steam'|'listings'|'device'|'account';
 type Auto={available:boolean;on:boolean;minMinor:number};
 const nothing={visible:null,steamProfile:null,auto:null,autoMin:0,margin:null,discount:null};
 /** S26-AF: every control writes in `edits`; the bar at the bottom saves them together or throws them away. */
 export default function Settings({api,me,unsaved,onSetupChanged,onExtension}:{api:Api;me:Me|null;/** Tells the page to ask before leaving. */unsaved:React.RefObject<boolean>;onSetupChanged?:()=>void;onExtension?:()=>void}){
  const ext=useExtension(),push=usePush(api);
+ const [section,setSection]=useState<Section>('profile'),[badgeAt,setBadgeAt]=useState<string|null>(null);
  const [look,setLook]=useState<Appearance>(()=>loadAppearance()),[heat,setHeat]=useState(()=>answer()==='yes');
  const [server,setServer]=useState<Pick<Saved,'visible'|'steamProfile'|'auto'|'autoMin'|'margin'|'discount'>>(nothing);
  const [edits,setEdits]=useState<Edits>({}),[rates,setRates]=useState<RateTable|null>(null),[busy,setBusy]=useState(false),[note,setNote]=useState<{tone:'green'|'red';text:string}|null>(null);
@@ -51,7 +54,7 @@ export default function Settings({api,me,unsaved,onSetupChanged,onExtension}:{ap
  async function save(){
   if(busy||!dirty)return;
   const bad=wrong(changed,edits);
-  if(bad){setNote({tone:'red',text:bad==='autoMin'?tr('Enter an amount, for example 1.50.'):tr('Margin must be between −90 % and 500 %; discount between 0 % and 95 %, or empty for no minimum.')});document.getElementById('set-'+bad)?.focus();return}
+  if(bad){setSection('listings');setNote({tone:'red',text:bad==='autoMin'?tr('Enter an amount, for example 1.50.'):tr('Margin must be between −90 % and 500 %; discount between 0 % and 95 %, or empty for no minimum.')});setTimeout(()=>document.getElementById('set-'+bad)?.focus());return}
   setBusy(true);setNote(null);
   const has=(...k:Field[])=>k.some(x=>changed.includes(x)),errors:string[]=[];
   // What fails stays as a pending change; the rest is saved.
@@ -72,39 +75,52 @@ export default function Settings({api,me,unsaved,onSetupChanged,onExtension}:{ap
  }
  const onEnter=(e:React.KeyboardEvent)=>{if(e.key==='Enter'){e.preventDefault();void save()}};
  const m=parsePercent(margin),d=discount.trim()===''?null:parsePercent(discount),known=margin.trim()!==''&&Number.isFinite(m)&&(d===null||Number.isFinite(d));
- const ask=100_00*(1+m/100),sections=[['account',tr('Account')],['badge',tr('Confirmed trader')],['steam',tr('Steam trading')],['listings',tr('Listing defaults')],['appearance',tr('Appearance')],...(canHaveExtension()?[['extension',tr('Browser extension')]]:[]),['data',tr('Your data')]];
+ const ask=100_00*(1+m/100),floor=d===null?null:ask*(1-d/100);
+ // Five short places instead of one long page. All of them stay mounted: what was typed in one is there on the way back.
+ const SECTIONS:{id:Section;label:string;fields:Field[]}[]=[{id:'profile',label:tr('Profile'),fields:['visible','steamProfile']},{id:'steam',label:'Steam',fields:[]},{id:'listings',label:tr('Listings'),fields:['auto','autoMin','margin','discount']},{id:'device',label:tr('Device'),fields:['mode','accent','locale','currency','push','heatmaps']},{id:'account',label:tr('Account'),fields:[]}];
+ const seen=edits.visible??server.visible??false,steamLink=edits.steamProfile??server.steamProfile??true;
  const tile=(mode:'dark'|'light')=>{const t=themeTokens(mode,accent);return <b key={mode} style={{background:t.bg,'--line':t['border-light'],'--accent':t.accent} as React.CSSProperties}/>};
  return <section className="set-page">
   <div className="pagehead"><h1>{tr('Settings')}</h1></div>
-  <nav className="set-nav" aria-label={tr('Settings sections')}>{sections.map(([id,label])=><a key={id} href={'#'+id} onClick={e=>{e.preventDefault();document.getElementById(id!)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}}>{label}</a>)}</nav>
+  <nav className="set-nav" aria-label={tr('Settings sections')}>{SECTIONS.map(s=><button type="button" key={s.id} aria-current={section===s.id?'true':undefined} onClick={()=>{setSection(s.id);window.scrollTo(0,0)}}>{s.label}{s.fields.some(f=>changed.includes(f))&&<i className="set-dot" role="img" aria-label={tr('Unsaved changes')}/>}</button>)}</nav>
   <div className="set-body">
-   <section id="account" aria-label={tr('Account')}><div className="set-account"><Avatar name={me?.display_name??'?'} hash={me?.avatar_hash}/><div><strong>{me?.display_name}</strong><small>{me?.identity_verified?tr('Signed in with your verified Steam account'):tr('Demo account')}</small></div></div>
-    <div className="set-rows set-directory"><div className="set-row"><div><label htmlFor="set-directory"><strong>{tr('Show me in Traders')}</strong></label><small>{tr('Your name and the estimated total value of your public inventory, for anyone signed in. Off unless you turn it on. It does not change your listings.')}</small></div><input id="set-directory" type="checkbox" checked={edits.visible??server.visible??false} disabled={server.visible===null} onChange={e=>edit({visible:e.target.checked})}/></div>
-     <div className="set-row"><div><label htmlFor="set-steam-profile"><strong>{tr('Show my Steam profile')}</strong></label><small>{tr('A link to it on your SkinTandem profile. Whoever trades with you still sees it on Steam.')}</small></div><input id="set-steam-profile" type="checkbox" checked={edits.steamProfile??server.steamProfile??true} disabled={server.steamProfile===null} onChange={e=>edit({steamProfile:e.target.checked})}/></div>
-     <PushSetting push={push} checked={edits.push??saved.push??false} onChange={on=>edit({push:on})}/>{!me?.is_moderator&&<HeatmapsSetting checked={edits.heatmaps??heat} onChange={on=>edit({heatmaps:on})}/>}</div></section>
-   <section id="badge" aria-labelledby="badge-title"><h2 id="badge-title">{tr('Confirmed trader')}</h2><div className="set-rows"><RepBadgeRequest api={api} moderator={!!me?.is_moderator} row/></div></section>
-   <section id="steam" aria-labelledby="steam-title"><h2 id="steam-title">{tr('Steam trading')}</h2><div className="set-rows"><TradingSetupPanel api={api} onChanged={onSetupChanged}/></div></section>
-   <section id="listings" aria-labelledby="defaults-title"><h2 id="defaults-title">{tr('Listing defaults')}</h2>{server.auto!==null&&<AutoListSetting on={edits.auto??server.auto} min={autoMin} onChange={on=>edit({auto:on})} onMin={x=>edit({autoMin:x})} onEnter={onEnter}/>}
+   <section hidden={section!=='profile'} aria-labelledby="set-t-profile"><h2 id="set-t-profile">{tr('How others see you')}</h2>
+    <div className="set-card"><Avatar name={me?.display_name??'?'} hash={me?.avatar_hash}/><div className="set-card-who"><strong>{me?.display_name}</strong><span>{me?.identity_verified?<b className="profile-badge verified">{tr('✓ Steam verified')}</b>:<b className="profile-badge">{tr('Demo account')}</b>}<RepBadge at={badgeAt}/></span></div>
+     <ul><li className={steamLink?'on':''}>{steamLink?tr('With a link to your Steam profile'):tr('Without a link to your Steam profile')}</li><li className={seen?'on':''}>{seen?tr('In Traders, with the total value of your inventory'):tr('You are not in Traders')}</li></ul></div>
+    <div className="set-rows"><div className="set-row"><div><label htmlFor="set-directory"><strong>{tr('Show me in Traders')}</strong></label><small>{tr('Anyone signed in sees your name and the estimated total value of your public inventory.')}</small></div><input id="set-directory" type="checkbox" role="switch" checked={seen} disabled={server.visible===null} onChange={e=>edit({visible:e.target.checked})}/></div>
+     <div className="set-row"><div><label htmlFor="set-steam-profile"><strong>{tr('Show my Steam profile')}</strong></label><small>{tr('A link to it on your SkinTandem profile. Whoever trades with you still sees it on Steam.')}</small></div><input id="set-steam-profile" type="checkbox" role="switch" checked={steamLink} disabled={server.steamProfile===null} onChange={e=>edit({steamProfile:e.target.checked})}/></div>
+     <RepBadgeRequest api={api} moderator={!!me?.is_moderator} row onGranted={setBadgeAt}/></div></section>
+   <section hidden={section!=='steam'} aria-labelledby="steam-title"><h2 id="steam-title">{tr('Steam trading')}</h2><div className="set-rows"><TradingSetupPanel api={api} onChanged={onSetupChanged}/>
+    {canHaveExtension()&&<div className="set-row"><div><strong>{tr('Browser extension')}</strong><small>{ext?installedText(ext):tr('Not installed')}. {tr('Optional. It adds the agreed items in Steam\'s trade window when you press its button.')}</small></div><div className="set-row-actions"><button type="button" className="btn outline sm" onClick={onExtension}>{ext?tr('How it works'):tr('Set up the extension')}</button></div></div>}</div></section>
+   <section hidden={section!=='listings'} aria-labelledby="defaults-title"><h2 id="defaults-title">{tr('Your new listings')}</h2><p className="set-lead">{tr('What each one starts with. You can change it in any of them.')}</p>
+    {known&&<PriceLine estimate={100_00} ask={ask} floor={floor}/>}
     <div className="set-rows">
      <div className="set-row"><div><label htmlFor="set-margin"><strong>{tr('Asking margin')}</strong></label><small>{tr('Added to the market estimate to get your asking value.')}</small></div><span className="set-num"><input id="set-margin" inputMode="text" className="input" value={margin} onChange={e=>edit({margin:e.target.value})} onKeyDown={onEnter} disabled={server.margin===null}/>%</span></div>
      <div className="set-row"><div><label htmlFor="set-discount"><strong>{tr('Maximum discount')}</strong></label><small>{tr('How far below your asking value. Other traders get a warning under it; offers are never blocked.')}</small></div><span className="set-num"><input id="set-discount" inputMode="decimal" className="input" placeholder={tr('None')} value={discount} onChange={e=>edit({discount:e.target.value})} onKeyDown={onEnter} disabled={server.margin===null}/>%</span></div>
-     {known&&<p className="set-example" aria-live="polite">{tr('Example: a skin estimated at {0} is listed for',money(100_00))} <strong>{money(Math.round(ask))}</strong>{d!==null&&<> {tr('and warns below')} <strong>{money(Math.round(ask*(1-d/100)))}</strong></>}.</p>}
-     <p className="set-foot">{tr('Only for new listings. Each one can be changed.')}</p>
+     {server.auto!==null&&<AutoListSetting on={edits.auto??server.auto} min={autoMin} onChange={on=>edit({auto:on})} onMin={x=>edit({autoMin:x})} onEnter={onEnter}/>}
     </div></section>
-   <section id="appearance" aria-labelledby="appearance-title"><h2 id="appearance-title">{tr('Appearance')}</h2><div className="set-rows">
-    <div className="set-row"><div><strong>{tr('Mode')}</strong><small>{tr('Saved on this device.')}</small></div><div className="set-modes" role="group" aria-label={tr('Mode')}>{(['dark','light','system'] as const).map(x=><button type="button" className="set-mode" key={x} aria-pressed={mode===x} onClick={()=>edit({mode:x})}><i aria-hidden="true">{x==='system'?[tile('dark'),tile('light')]:tile(x)}</i>{x==='system'?tr('System'):x==='dark'?tr('Dark'):tr('Light')}</button>)}</div></div>
-    <div className="set-row"><div><strong>{tr('Accent colour')}</strong><small>{ACCENTS.find(a=>a.id===accent)?.name}</small></div><div className="set-accents" role="group" aria-label={tr('Accent colour')}>{ACCENTS.map(a=><button type="button" className="set-accent" key={a.id} aria-pressed={accent===a.id} aria-label={a.name} title={a.name} onClick={()=>edit({accent:a.id})}><i style={{background:themeTokens(preview,a.id).accent}} aria-hidden="true"/></button>)}</div></div>
+   <section hidden={section!=='device'} aria-labelledby="device-title"><h2 id="device-title">{tr('This device')}</h2><p className="set-lead">{tr('Only here. Your other devices keep their own.')}</p><div className="set-rows">
+    <div className="set-row"><strong>{tr('Mode')}</strong><div className="set-modes" role="group" aria-label={tr('Mode')}>{(['dark','light','system'] as const).map(x=><button type="button" className="set-mode" key={x} aria-pressed={mode===x} onClick={()=>edit({mode:x})}><i aria-hidden="true">{x==='system'?[tile('dark'),tile('light')]:tile(x)}</i>{x==='system'?tr('System'):x==='dark'?tr('Dark'):tr('Light')}</button>)}</div></div>
+    <div className="set-row"><strong>{tr('Accent colour')}</strong><div className="set-accents" role="group" aria-label={tr('Accent colour')}>{ACCENTS.map(a=><button type="button" className="set-accent" key={a.id} aria-pressed={accent===a.id} aria-label={a.name} title={a.name} onClick={()=>edit({accent:a.id})}><i style={{background:themeTokens(preview,a.id).accent}} aria-hidden="true"/></button>)}</div></div>
     <div className="set-row"><div><strong>{tr('Language')}</strong><small>{tr('Saving it reloads the page.')}</small></div><LanguagePicker bare value={edits.locale??locale} onPick={l=>edit({locale:l})}/></div>
     <div className="set-row"><div><strong>{tr('Currency')}</strong><small>{rateNote()}</small></div><CurrencyPicker label={false} value={edits.currency??currency} onPick={(c,table)=>{setRates(table);edit({currency:c})}}/></div>
+    <PushSetting push={push} checked={edits.push??saved.push??false} onChange={on=>edit({push:on})}/>{!me?.is_moderator&&<HeatmapsSetting checked={edits.heatmaps??heat} onChange={on=>edit({heatmaps:on})}/>}
    </div></section>
-   {canHaveExtension()&&<section id="extension" aria-labelledby="ext-title"><h2 id="ext-title">{tr('Browser extension')}</h2><div className="set-rows"><div className="set-row"><div><strong>{ext?installedText(ext):tr('Not installed')}</strong><small>{tr('Optional. It adds the agreed items in Steam\'s trade window when you press its button.')}</small></div><div className="set-row-actions"><button type="button" className="btn outline sm" onClick={onExtension}>{ext?tr('How it works'):tr('Set up the extension')}</button></div></div></div></section>}
-   <AccountData api={api}/>
+   <div className="set-group" hidden={section!=='account'}><AccountData api={api}/></div>
    <div className={'set-bar'+(dirty||note?' on':'')} role="region" aria-label={tr('Unsaved changes')}>{(dirty||note)&&<div className="set-bar-in">
      <div className="set-bar-text">{dirty&&<strong role="status">{changed.length===1?tr('1 unsaved change'):tr('{0} unsaved changes',changed.length)}</strong>}{note&&<span className={note.tone} role={note.tone==='red'?'alert':'status'}>{note.text}</span>}</div>
      {dirty&&<><button type="button" className="btn outline" disabled={busy} onClick={()=>{setEdits({});setNote(null)}}>{tr('Discard')}</button><button type="button" className="btn primary" disabled={busy} onClick={()=>void save()}>{busy?tr('Saving…'):tr('Save changes')}</button></>}
     </div>}</div>
   </div>
  </section>;
+}
+
+/** The two percentages, drawn on a skin of 100: where it is listed and from where the other trader is warned. */
+function PriceLine({estimate,ask,floor}:{estimate:number;ask:number;floor:number|null}){
+ const all=[estimate,ask,...(floor===null?[]:[floor])],low=Math.min(...all),high=Math.max(...all),span=Math.max(high-low,estimate*.1),at=(v:number)=>(12+76*(v-low+(span-(high-low))/2)/span).toFixed(2)+'%';
+ return <figure className="set-price" style={{['--est' as string]:at(estimate),['--ask' as string]:at(ask),['--floor' as string]:at(floor??low)}}>
+  <div className="set-price-line" aria-hidden="true">{floor!==null&&<i className="floor"/>}<i className="est"/><i className="ask"/></div>
+  <figcaption aria-live="polite"><span className="est"><small>{tr('A skin estimated at')}</small><b>{money(estimate)}</b></span><span className="ask"><small>{tr('is listed for')}</small><b>{money(Math.round(ask))}</b></span><span className="floor"><small>{floor===null?tr('and never warns'):tr('and warns below')}</small><b>{floor===null?'—':money(Math.round(floor))}</b></span></figcaption></figure>;
 }
 
 /** Asked when a press or Back would lose what was not saved. */

@@ -1,11 +1,22 @@
-.traders-search{max-width:460px;margin-bottom:14px}
-.trader-list{list-style:none;margin:0;padding:0;overflow:hidden}.trader-list li+li{border-top:1px solid var(--hairline)}
-.trader-row{display:grid;grid-template-columns:34px 40px minmax(0,1fr) auto 130px;gap:14px;align-items:center;width:100%;padding:10px 18px 10px 14px;text-align:left;color:var(--text);background:none;border:0;cursor:pointer}
-.trader-row:hover{background:var(--surface-2)}.trader-row:focus-visible{outline-offset:-2px}
-.trader-rank{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
-.trader-who{min-width:0;display:grid;gap:2px}.trader-who strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}.trader-who em{margin-left:8px;font-style:normal;font-weight:500;font-size:13px;color:var(--accent)}.trader-who small{color:var(--muted);font-size:13px}
-.trader-value{text-align:right;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
-.trader-note{margin-top:12px}
-@media(max-width:700px){.trader-row{grid-template-columns:22px 36px minmax(0,1fr) auto;gap:10px;padding:10px 12px 10px 8px}.trader-pics{display:none}.trader-value{font-size:15px}.traders-search{max-width:none}}
-/* S26-AF: the way to ask for the badge, beside its filter. */
-.traders-filter{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;margin:0 0 14px}.traders-filter .traders-confirmed{margin:0}
+/* S26-AF (Marc): each trader is shown by their best skins, not by a line in a table. */
+.traders-filter{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;margin:0 0 20px}.traders-filter .traders-confirmed{margin:0}
+.traders-search{flex:1 1 300px;max-width:460px;margin:0}
+.traders-join{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;margin-bottom:18px;padding-left:18px;position:relative}
+.traders-join::before{content:"";position:absolute;left:3px;top:3px;bottom:3px;width:5px;transform:skewX(-8deg);background:var(--accent)}
+.traders-join>div{flex:1 1 320px;max-width:76ch}.traders-join p{margin:2px 0 0;color:var(--muted);font-size:14px;line-height:1.45}
+.trader-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:16px}
+.trader-list li{display:grid}
+.trader-row{display:grid;grid-template-rows:auto auto 1fr;gap:14px;width:100%;padding:16px;text-align:left;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:10px;cursor:pointer;transition:border-color .15s}
+.trader-row:hover{border-color:var(--border-light)}.trader-row.mine{border-color:var(--accent)}
+.trader-head{display:flex;align-items:center;gap:12px;min-width:0}.trader-head .avatar{width:44px;height:44px;border-radius:8px;flex:none}
+.trader-who{flex:1;min-width:0;display:grid;gap:2px}.trader-who strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}.trader-who em{margin-left:8px;font-style:normal;font-weight:500;font-size:13px;color:var(--accent)}.trader-who small{color:var(--muted);font-size:13px}
+.trader-rank{align-self:start;color:var(--muted);font-size:15px;font-variant-numeric:tabular-nums}
+/* The most valuable one large, the others beside it. */
+.trader-pics{display:grid;gap:6px;height:132px;grid-template-columns:1.7fr 1fr;grid-template-rows:repeat(3,minmax(0,1fr))}
+.trader-pics .swap-pic{width:100%;height:100%;min-height:0;aspect-ratio:auto;border-radius:6px}.trader-pics .swap-pic:first-child{grid-row:1/-1}
+.trader-pics.n3{grid-template-rows:repeat(2,minmax(0,1fr))}.trader-pics.n2{grid-template-rows:minmax(0,1fr)}.trader-pics.n1,.trader-pics.n0{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.trader-pics>small{display:grid;place-items:center;border-radius:6px;background:var(--surface-2);color:var(--muted);font-size:13px}
+.trader-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
+.trader-value{font-size:22px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.trader-note{margin-top:16px}
+@media(max-width:700px){.trader-list{gap:12px}.trader-row{padding:14px}.traders-search{max-width:none;flex-basis:100%}}

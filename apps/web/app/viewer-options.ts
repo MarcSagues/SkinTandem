@@ -2,6 +2,9 @@
 // Names, ranges and defaults are theirs. They were checked against the live viewer on 2026-12-26.
 export const VIEWER_PROTOCOL=2;
 export type ViewName='gun'|'hands'|'agent';
+/** S26-AN (Marc): the photo first; after that, whatever this person had open last. */
+export type Mode='photo'|ViewName;
+export const readMode=(text:string|null):Mode=>text==='gun'||text==='hands'||text==='agent'?text:'photo';
 /** [name for SkinHub, its two colours in our picker] */
 export const MAPS:readonly (readonly [string,string,string])[]=[
  ['Mirage','#d9b98a','#6fa6d6'],['Dust II','#d8b377','#8fb7d8'],['Inferno','#c9825a','#e8c79a'],['Nuke','#7fa3b8','#d6d9d4'],
@@ -9,30 +12,37 @@ export const MAPS:readonly (readonly [string,string,string])[]=[
  ['Vertigo','#8fa9bd','#e0b45c'],['Train (Night)','#2b3446','#b9683f'],['Cache','#7c8a6a','#a9b6b9'],['Cobblestone','#8a7f8f','#e0a27c'],
  ['Italy','#c98f5f','#7d9a68'],['Office','#a9bccb','#c9a27a'],['Baggage','#6d7a86','#c7b06a'],['Warehouse','#6b5a4a','#c08a4e'],['Poseidon','#2f7fb0','#f0ede4']];
 export type Glove=readonly [model:string,paint:number];
-export type ViewerOptions={map:string|null;backdrop:boolean;agent:number;glove:Glove|null;bloom:number;shadows:boolean;rain:boolean;fov:number;zoom:number;sound:boolean;volume:number;vmFov:number;vmX:number;vmY:number;vmZ:number;left:boolean};
+/** Resolution and extras. SkinHub draws at 1.5 whatever the screen: blurred on a phone, whose screen is 3. */
+export const QUALITIES=['ultra','high','balanced','saver'] as const;
+export type Quality=(typeof QUALITIES)[number];
+export type ViewerOptions={quality:Quality|'auto';motion:boolean;spin:boolean;map:string|null;backdrop:boolean;agent:number;glove:Glove|null;bloom:number;shadows:boolean;rain:boolean;fov:number;zoom:number;sound:boolean;volume:number;vmFov:number;vmX:number;vmY:number;vmZ:number;left:boolean};
 export const RANGES={bloom:[0,2,.1],fov:[10,70,1],zoom:[.4,3,.05],volume:[0,1,.05],vmFov:[60,68,1],vmX:[-2,2.5,.1],vmY:[-2,2,.1],vmZ:[-2,2,.1]} as const;
 export type RangeKey=keyof typeof RANGES;
 /** The two default agents are not items, so no catalogue has them. */
 export const DEFAULT_AGENTS={T:5036,CT:5037} as const;
-/** The background is a video of 30 to 60 MB: phones and people who save data start in the studio, and choosing a map brings its background. */
-export const defaults=(light:boolean):ViewerOptions=>({map:light?null:'Mirage',backdrop:true,agent:DEFAULT_AGENTS.T,glove:null,bloom:1,shadows:true,rain:true,fov:26,zoom:1,sound:true,volume:.2,vmFov:60,vmX:1,vmY:1,vmZ:-1,left:false});
+/** A map's background is a still picture of 80 KB or a video of 30 to 60 MB: phones and people who save data start with the picture. */
+export const defaults=(light:boolean):ViewerOptions=>({quality:'auto',motion:!light,spin:false,map:'Mirage',backdrop:true,agent:DEFAULT_AGENTS.T,glove:null,bloom:1,shadows:true,rain:true,fov:26,zoom:1,sound:true,volume:.2,vmFov:60,vmX:1,vmY:1,vmZ:-1,left:false});
 /** What this browser remembered; anything out of range goes back to its default. */
 export function readOptions(text:string|null,light:boolean):ViewerOptions{
  const base=defaults(light);let x:Record<string,unknown>;
  try{x=JSON.parse(text??'') as Record<string,unknown>}catch{return base}
- if(!x||typeof x!=='object')return base;
- const out:ViewerOptions={...base};
+ // Without a quality it was saved before S26-AN, when phones had no maps.
+ if(!x||typeof x!=='object'||!(x.quality==='auto'||QUALITIES.includes(x.quality as Quality)))return base;
+ const out:ViewerOptions={...base,quality:x.quality as ViewerOptions['quality']};
  for(const k of Object.keys(RANGES) as RangeKey[]){const v=x[k],[min,max]=RANGES[k];if(typeof v==='number'&&v>=min&&v<=max)out[k]=v}
- for(const k of ['backdrop','shadows','rain','sound','left'] as const)if(typeof x[k]==='boolean')out[k]=x[k];
+ for(const k of ['backdrop','motion','spin','shadows','rain','sound','left'] as const)if(typeof x[k]==='boolean')out[k]=x[k];
  if(x.map===null||MAPS.some(m=>m[0]===x.map))out.map=x.map as string|null;
  if(Number.isInteger(x.agent)&&Number(x.agent)>0)out.agent=Number(x.agent);
  const g=x.glove;if(Array.isArray(g)&&/^[a-z_]{5,40}$/.test(String(g[0]))&&Number.isInteger(g[1]))out.glove=[String(g[0]),Number(g[1])];
  return out;
 }
 /** Every option at once: SkinHub ignores what did not change, and merges the rest without reloading the item. */
-export const optionsPatch=(o:ViewerOptions)=>({
+export const optionsPatch=(o:ViewerOptions&{quality:Quality},scale=1.5)=>({
  agent:{id:o.agent},gloves:o.glove?{type:o.glove[0],paintIndex:o.glove[1]}:null,
- settings:{environment:{map:o.map,background:o.map&&o.backdrop?o.map:'transparent',rain:o.rain},quality:{bloom:o.bloom,shadows:o.shadows},
+ settings:{environment:{map:o.map,background:o.map&&o.backdrop?o.map:'transparent',rain:o.rain,motion:o.motion&&o.quality!=='saver'},
+  // The glow may leave the skin's outline only over a map; over our page it would be a halo.
+  quality:{renderScale:scale,bloom:o.quality==='saver'?0:o.bloom,bloomSpill:o.map&&o.backdrop?1:0,shadows:o.shadows&&o.quality!=='saver',compositeQuality:o.quality==='ultra'||o.quality==='high'?'full':'half'},
+  autoRotation:{enabled:o.spin,speed:1,direction:'Right'},
   camera:{fov:o.fov,defaultZoom:o.zoom},sound:{enabled:o.sound,volume:o.volume}},
  viewmodel:{fov:o.vmFov,x:o.vmX,y:o.vmY,z:o.vmZ,leftHanded:o.left}});
 export type Subject='gun'|'knife'|'glove';
@@ -42,3 +52,26 @@ export const sidesOf=(view:ViewName,subject:Subject):readonly string[]=>view==='
  subject==='glove'?['back','palm','top','bottom']:subject==='knife'?['right','left','top','bottom','tip','handle']:['left','right','top','bottom','muzzle','stock'];
 /** A chosen side stays pinned over there, so a change of view has to put its own first side. */
 export const viewPatch=(view:ViewName,subject:Subject,pinned:boolean)=>{const side=pinned?sidesOf(view,subject)[0]:undefined;return side?{view,settings:{camera:{side}}}:{view}};
+/**
+ * The best quality this device draws with time to spare (16 ms is 60 frames a second). `speed` comes from gpu-speed.ts.
+ * Measured together on an RTX 3060: 2.5 in our test, and the viewer took about 1.2 ms plus 0.2 per million pixels. Its
+ * test runs with the card half asleep, so slower ones are judged a little worse than they are. `down`: steps lost to
+ * real stutter.
+ */
+export function autoQuality(speed:number|null,width:number,height:number,density:number,light:boolean,down=0):Quality{
+ const takes=(q:Quality)=>(speed??0)*(.5+.09*width*height*renderScale(q,width,height,density,light)**2/1e6);
+ // A phone already shows all it can in «high»; more would only heat it.
+ const best:Quality=speed===null?'balanced':!light&&takes('ultra')<=7?'ultra':takes('high')<=14?'high':takes('balanced')<=14?'balanced':'saver';
+ return QUALITIES[Math.min(QUALITIES.length-1,QUALITIES.indexOf(best)+down)]!;
+}
+/** Real stutter: under 25 frames a second. An iPhone saving battery goes at 30 on purpose, and that is fine. */
+export const stutters=(times:readonly number[])=>{const gaps=times.slice(1).map((t,i)=>t-times[i]!).sort((a,b)=>a-b);return gaps.length>=8&&gaps[gaps.length>>1]!>40};
+/**
+ * How sharp to draw a box of this size: what the screen can show and a little more, within a budget of pixels, so a big
+ * monitor in full screen does not get slow. Measured on 2026-12-26: 7 million pixels take 2.7 ms on an RTX 3060.
+ */
+export function renderScale(quality:Quality,width:number,height:number,density:number,light:boolean):number{
+ const [want,budget]=({ultra:[3,light?5e6:16e6],high:[light?density:Math.max(density,2),light?3.5e6:9e6],balanced:[1.5,light?1.6e6:4e6],saver:[1,1.2e6]} as const satisfies Record<Quality,readonly [number,number]>)[quality];
+ const most=Math.sqrt(budget/Math.max(1,width*height));
+ return Math.round(Math.min(3,Math.max(.75,Math.min(want,most)))*20)/20;
+}

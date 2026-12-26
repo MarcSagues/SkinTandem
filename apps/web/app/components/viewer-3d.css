@@ -1,5 +1,5 @@
 /* S26-AM: our controls over SkinHub's frame. Its logo is top left: nothing of ours goes there. */
-.v3{--glass:color-mix(in srgb,var(--bg) 84%,transparent);overflow:hidden}
+.v3,.v3-photo{--glass:color-mix(in srgb,var(--bg) 84%,transparent)}.v3{overflow:hidden}
 .v3:fullscreen{width:100vw;height:100vh;background:var(--bg)}
 .v3 button{font:inherit;cursor:pointer}
 .v3-loading{position:absolute;top:14px;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:6px;background:var(--glass);color:var(--text);font-size:13px;pointer-events:none}
@@ -32,7 +32,9 @@
 .v3-group{margin:0;padding:0;border:0;display:grid;gap:8px;min-width:0}.v3-group legend{padding:0 0 6px;font-weight:700}
 .v3-range{display:grid;grid-template-columns:1fr auto;gap:2px 10px}.v3-range output{color:var(--muted);font-variant-numeric:tabular-nums}.v3-range input{grid-column:1/-1;width:100%;accent-color:var(--accent);min-height:24px}
 .v3-check{display:flex;align-items:center;gap:9px;min-height:32px;cursor:pointer}.v3-check input{accent-color:var(--accent);width:17px;height:17px;flex:none}
-.v3-photo{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;font-size:13px;color:var(--text);cursor:default}
+.v3[hidden]{display:none}
+.v3-photo{position:absolute;inset:0;pointer-events:none;color:var(--text);font-size:13px}.v3-photo>span{position:absolute;top:14px;left:14px;right:14px;text-align:center}
+.v3-quality{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.v3-quality button{min-height:40px;padding:0 4px;border:1px solid transparent;border-radius:6px;background:var(--surface-2);color:var(--text);font-size:12px}.v3-quality .v3-auto{grid-column:1/-1;font-size:13px}.v3-quality button:hover{background:var(--surface-3)}
 .ld-viewer-stage{position:relative}
 @media(max-width:760px){
  .v3-bar{left:8px;right:8px;bottom:8px;gap:6px}.v3-bar .segment.segment{width:100%}.v3-tools{width:100%}
@@ -47,4 +49,14 @@
  .ld-viewer-box header strong{font-size:15px}.ld-viewer-box header .ld-viewer-facts{font-size:12px;margin-top:2px}.ld-viewer-box header .ld-viewer-actions{display:none}
  .ld-viewer-parts{flex-wrap:nowrap;overflow-x:auto;gap:8px;padding:7px 14px;flex:none}.ld-viewer-parts li{flex:none}.ld-viewer-parts li>span:last-child{display:none}
  .ld-viewer-box footer.live{display:none}.ld-viewer-box footer.live.lacks{display:block;padding:6px 14px}.ld-viewer-box footer.lacks>span:first-child{display:none}.ld-viewer-box footer.lacks>span:last-child.ld-viewer-credit{display:inline}
+}
+/* A phone on its side: all the height is for the skin. One line above, one bar below, and the panel beside it. */
+@media(max-height:520px){
+ .ld-viewer{padding:0}.ld-viewer-box.ld-viewer-box{width:100%;height:100dvh;border-radius:0}
+ .ld-viewer-box header{display:flex;flex:none;gap:10px;padding:5px 56px 5px 14px}.ld-viewer-box header strong{font-size:14px}.ld-viewer-box header .ld-viewer-facts{font-size:12px;margin:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.ld-viewer-box header .ld-viewer-actions,.ld-viewer-box .ld-viewer-parts,.ld-viewer-box>footer.live.lacks,.ld-viewer-box>footer{display:none}
+ .ld-viewer-box header .ld-close{top:0}
+ .v3-bar.v3-bar{flex-wrap:nowrap;left:8px;right:8px;bottom:8px;gap:8px}.v3-bar .segment.segment{width:auto;min-width:0}.v3-bar .segment.segment button{min-height:40px}
+ .v3-tools.v3-tools{width:auto}.v3-tools.v3-tools button{flex:none;min-width:42px;min-height:40px;padding:0 9px}.v3-tools.v3-tools button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .v3-panel.v3-panel{left:auto;right:8px;top:8px;bottom:56px;width:min(330px,48%);max-height:none}.v3-panel.v3-panel>header{padding-block:0}.v3-keys{display:none}
+ .v3-open .v3-corner{display:none}
 }

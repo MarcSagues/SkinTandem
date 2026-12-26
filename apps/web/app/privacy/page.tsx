@@ -48,7 +48,7 @@ export default async function Page(props:LegalProps){
  <h2>Cookies and data in your browser</h2>
  <ul><li>One cookie protects the Steam sign-in. It lasts 10 minutes.</li>
   <li>Another keeps you signed in. It lasts until you close the browser, 7 days at most, or 180 days if you tick “Remember me on this device”, which starts ticked in the iPhone app. It is deleted when you sign out.</li>
-  <li>Your browser remembers your language, colours, currency, the settings of the 3D viewer and which help messages you have already seen. During the visit, it also remembers the page to return to and which inventory view you had open.</li></ul>
+  <li>Your browser remembers your language, colours, currency, how you last looked at a skin (photo or 3D), the settings of the 3D viewer and which help messages you have already seen. During the visit, it also remembers the page to return to and which inventory view you had open.</li></ul>
  <p>You can delete all of this from your browser. We do not use advertising cookies{CLARITY_ID?', and analytics ones only if you say yes':' or analytics cookies'}.</p>
  {CLARITY_ID&&<p><strong>Microsoft Clarity, only if you say yes.</strong> It records clicks, scrolling and movements on the site so we can see what is confusing. It saves cookies in your browser and Microsoft receives your IP address, your browser and those recordings, which may be processed outside the European Union. The text of your account, chats and trades is hidden before it leaves your browser. The legal basis is your consent: you can withdraw it in <strong>Settings › Account</strong>, or by clearing this site&apos;s data in your browser. More in <a href="https://www.microsoft.com/privacy/privacystatement" rel="noopener noreferrer" target="_blank">Microsoft&apos;s privacy statement</a>.</p>}
  <h2>How we count visits</h2>
@@ -62,7 +62,7 @@ export default async function Page(props:LegalProps){
   <tr><td>The provider of our mailbox</td><td>Stores contact emails</td><td>The emails you write to us</td></tr>
   <tr><td>Google, Mozilla, Apple or Microsoft, depending on your browser</td><td>Deliver notifications if you turn them on</td><td>An empty signal: they do not see what it is about</td></tr>
   <tr><td>Apple, if you turn on notifications in the iPhone app</td><td>Delivers the notifications to your iPhone</td><td>The kind of notification, for example “new offer” or “new message”, and the internal number of the trade. Never names, skins, prices or what a message says</td></tr>
-  <tr><td>SkinHub, when you inspect a weapon, knife or gloves</td><td>Shows the skin in 3D inside our page</td><td>Your IP address and browser, and that you come from SkinTandem. Also the details of the skin: if you are signed in, its inspect code, which includes the item’s number on Steam. Never your account. They process it under their own policies</td></tr>
+  <tr><td>SkinHub, when you open a skin in 3D</td><td>Shows the skin in 3D inside our page</td><td>Your IP address and browser, and that you come from SkinTandem. Also the details of the skin: if you are signed in, its inspect code, which includes the item’s number on Steam. Never your account. They process it under their own policies</td></tr>
   <tr><td>Skinport and the European Central Bank</td><td>Give us reference prices and exchange rates</td><td>Nothing about you</td></tr>
  </tbody></table></div>
  <p>We may also hand over data to an authority when the law requires it.</p>

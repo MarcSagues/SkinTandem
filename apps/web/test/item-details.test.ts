@@ -66,5 +66,5 @@ test('S10-U: the viewer shows the large image and lists every applied sticker an
  assert.match(html,/Sticker \| KOI \(Holo\)<\/strong><small>0% wear · Slot 1 · Reference price: €9\.50/);
  assert.match(html,/25% wear · Slot 2/);
  assert.match(html,/Charm \| Lil&#x27; Cat<\/strong><small>Pattern #82500/);
- assert.match(html,/3D view by SkinHub, without the stickers and charm/,'S26-AL: no inspect link, so the 3D view says what it lacks');
+ assert.match(html,/Exact sticker placement depends on the weapon model\./);
 });

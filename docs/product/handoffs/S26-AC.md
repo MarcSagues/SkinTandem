@@ -18,3 +18,7 @@ Marc quiere marcar a los traders con buena reputación y que la gente pueda verl
 Sustituye a la PR 120. Migración 036, solo añade una tabla. En la PR 113 las suyas pasan a 037 y 038.
 
 **Sin probar:** una cuenta real de Steam.
+
+**Revisión completa de la web (2026-12-26):** todas las pantallas en español e inglés, de 320 px a escritorio, en claro y oscuro; la petición, la decisión y el filtro de principio a fin; 17.464 peticiones a la API con datos corruptos o desde otras cuentas; 12.000 acciones al azar a la vez; cuentas con 1.000 skins y nombres largos.
+
+**Sin explicar:** en una de nueve pasadas del recorrido automático, la ficha de un anuncio se quedó abierta en modo de desarrollo. No se ha vuelto a repetir. Por si acaso, una respuesta tardía ya no puede reabrir una ficha cerrada (`Market.tsx`).

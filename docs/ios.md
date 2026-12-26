@@ -38,6 +38,16 @@ GitHub › Actions › **iOS TestFlight** › Run workflow › versión. Tarda u
 - **Pruebas internas** (hasta 100 personas de tu equipo de App Store Connect): sin revisión de Apple.
 - **Pruebas externas** (enlace público, hasta 10 000): Apple revisa la primera build.
 
+## Entrar antes del lanzamiento
+
+Mientras la web enseña la cuenta atrás, la app añade abajo el botón **«Entrar con mi enlace»**. Desaparece solo cuando la web abre.
+
+1. Saca el enlace en el servidor: `sh scripts/site.sh link`.
+2. Pásalo a tu iPhone (Notas, Mensajes…) y cópialo.
+3. Abre la app, pulsa «Entrar con mi enlace» y permite pegar.
+
+Dura 60 días en ese iPhone. Con `site.sh newlink` hay que repetirlo. La app solo usa el código del enlace y siempre contra tu dominio.
+
 ## Probar en el primer iPhone
 
 - [ ] Entrar con Steam: arriba se ve `steamcommunity.com`; al acabar, vuelve a SkinTandem.

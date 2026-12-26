@@ -22,6 +22,16 @@ enum Site {
         url.scheme == home.scheme && url.host == home.host && url.port == home.port
     }
 
+    /// S26-AE: before the launch the site shows a countdown. The private link (scripts/site.sh link), or just its code, lets a tester in.
+    /// Only the code is taken: the app never opens an address that somebody pasted.
+    static func entry(_ text: String?) -> URL? {
+        guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        let code = text.components(separatedBy: "/entrar/").last ?? ""
+        guard text.contains("/entrar/") || !text.contains("/"),
+              code.range(of: "^[A-Za-z0-9_-]{8,128}$", options: .regularExpression) != nil else { return nil }
+        return home.appendingPathComponent("entrar").appendingPathComponent(code)
+    }
+
     /// The only pages of another site that may open inside the app: Steam's own sign-in, always with its address on screen.
     static func isSteamSignIn(_ url: URL) -> Bool {
         guard url.scheme == "https", let host = url.host else { return false }

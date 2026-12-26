@@ -1,46 +1,86 @@
 {
- "sourceLanguage": "en",
- "strings": {
-  "Cancel": {
-   "localizations": {
-    "es": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "Cancelar"
-     }
+  "sourceLanguage": "en",
+  "strings": {
+    "Cancel": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar"
+          }
+        }
+      }
+    },
+    "No connection": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin conexión"
+          }
+        }
+      }
+    },
+    "SkinTandem needs the internet to show skins and trades. Check your connection and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SkinTandem necesita internet para mostrar skins e intercambios. Revisa tu conexión e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Try again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reintentar"
+          }
+        }
+      }
+    },
+    "Enter with my link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrar con mi enlace"
+          }
+        }
+      }
+    },
+    "Enter": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrar"
+          }
+        }
+      }
+    },
+    "Paste the private link you were given.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega el enlace privado que te han dado."
+          }
+        }
+      }
+    },
+    "That link does not work. Copy the last one and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese enlace no funciona. Copia el último y vuelve a probar."
+          }
+        }
+      }
     }
-   }
   },
-  "No connection": {
-   "localizations": {
-    "es": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "Sin conexión"
-     }
-    }
-   }
-  },
-  "SkinTandem needs the internet to show skins and trades. Check your connection and try again.": {
-   "localizations": {
-    "es": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "SkinTandem necesita internet para mostrar skins e intercambios. Revisa tu conexión e inténtalo de nuevo."
-     }
-    }
-   }
-  },
-  "Try again": {
-   "localizations": {
-    "es": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "Reintentar"
-     }
-    }
-   }
-  }
- },
- "version": "1.0"
+  "version": "1.0"
 }

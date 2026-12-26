@@ -13,6 +13,18 @@ final class WebViewController: UIViewController {
     private var barHeight: NSLayoutConstraint!
     private var downloads: [ObjectIdentifier: URL] = [:]
     private var lightContent = true
+    private var entering = false
+    private lazy var enter: UIButton = {
+        var style = UIButton.Configuration.filled()
+        style.baseBackgroundColor = UIColor(red: 1, green: 0.616, blue: 0.039, alpha: 1)
+        style.baseForegroundColor = .black
+        style.title = String(localized: "Enter with my link")
+        style.contentInsets = NSDirectionalEdgeInsets(top: 14, leading: 22, bottom: 14, trailing: 22)
+        let button = UIButton(configuration: style, primaryAction: UIAction { [weak self] _ in self?.enterFromClipboard() })
+        button.accessibilityIdentifier = "enter"
+        button.isHidden = true
+        return button
+    }()
 
     private lazy var web: WKWebView = {
         let config = WKWebViewConfiguration()
@@ -40,7 +52,7 @@ final class WebViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = UIColor(named: "Launch")
         offline.isHidden = true
-        for child in [addressBar, web, progress, offline] {
+        for child in [addressBar, web, progress, enter, offline] {
             child.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(child)
         }
@@ -57,13 +69,15 @@ final class WebViewController: UIViewController {
             progress.topAnchor.constraint(equalTo: web.topAnchor),
             progress.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             progress.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            enter.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            enter.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -20),
             offline.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             offline.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             offline.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             offline.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
         progress.trackTintColor = .clear
-        progress.progressTintColor = UIColor(red: 1, green: 0.72, blue: 0.3, alpha: 1)
+        progress.progressTintColor = UIColor(red: 1, green: 0.616, blue: 0.039, alpha: 1)
 
         let pull = UIRefreshControl()
         pull.tintColor = .gray
@@ -84,6 +98,44 @@ final class WebViewController: UIViewController {
     }
 
     private func goHome() { web.load(URLRequest(url: home)) }
+
+    // S26-AE: the way in while the site is closed. The button only exists then (the server says so with X-Site: closed).
+    private func siteIsClosed(_ closed: Bool) {
+        enter.isHidden = !closed
+        if closed && entering { askForLink(message: String(localized: "That link does not work. Copy the last one and try again.")) }
+        entering = false
+        #if DEBUG
+        if closed, let text = ProcessInfo.processInfo.environment["SKINTANDEM_ENTRY"], !triedEntry { triedEntry = true; _ = open(text) }
+        #endif
+    }
+    #if DEBUG
+    private var triedEntry = false
+    #endif
+
+    private func open(_ text: String?) -> Bool {
+        guard let url = Site.entry(text) else { return false }
+        entering = true
+        // Next turn: this can be called while the countdown is still loading.
+        DispatchQueue.main.async { self.web.load(URLRequest(url: url)) }
+        return true
+    }
+
+    /// Copied the link? One tap is enough. Read only when the button is pressed; iOS asks for permission.
+    private func enterFromClipboard() {
+        if UIPasteboard.general.hasStrings || UIPasteboard.general.hasURLs, open(UIPasteboard.general.string ?? UIPasteboard.general.url?.absoluteString) { return }
+        askForLink(message: String(localized: "Paste the private link you were given."))
+    }
+
+    private func askForLink(message: String) {
+        let alert = UIAlertController(title: String(localized: "Enter with my link"), message: message, preferredStyle: .alert)
+        alert.addTextField { $0.placeholder = "https://…/entrar/…"; $0.autocapitalizationType = .none; $0.autocorrectionType = .no; $0.keyboardType = .URL }
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        alert.addAction(UIAlertAction(title: String(localized: "Enter"), style: .default) { [weak self, weak alert] _ in
+            guard let self, !self.open(alert?.textFields?.first?.text) else { return }
+            self.askForLink(message: String(localized: "That link does not work. Copy the last one and try again."))
+        })
+        present(alert, animated: true)
+    }
 
     private func retry() {
         offline.isHidden = true
@@ -139,6 +191,13 @@ extension WebViewController: WKNavigationDelegate {
         decisionHandler(.cancel)
     }
 
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        if response.isForMainFrame, let page = response.response as? HTTPURLResponse, let url = page.url {
+            siteIsClosed(Site.isHome(url) && page.value(forHTTPHeaderField: "X-Site") == "closed")
+        }
+        decisionHandler(response.canShowMIMEType ? .allow : .download)
+    }
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self }
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { offline.isHidden = true }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(error) }

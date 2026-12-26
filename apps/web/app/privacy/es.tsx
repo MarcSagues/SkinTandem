@@ -57,6 +57,7 @@ export default function Spanish(){return <>
   <tr><td>El proveedor de nuestro buzón de correo</td><td>Guarda los correos de contacto</td><td>Los correos que nos escribes</td></tr>
   <tr><td>Google, Mozilla, Apple o Microsoft, según tu navegador</td><td>Entregan los avisos si los activas</td><td>Una señal vacía: no ven de qué trata</td></tr>
   <tr><td>Apple, si activas los avisos en la app de iPhone</td><td>Entrega los avisos en tu iPhone</td><td>El tipo de aviso, por ejemplo «oferta nueva» o «mensaje nuevo», y el número interno del intercambio. Nunca nombres, skins, precios ni lo que dice un mensaje</td></tr>
+  <tr><td>SkinHub, cuando inspeccionas un arma, cuchillo o guantes</td><td>Enseña la skin en 3D dentro de nuestra página</td><td>Tu dirección IP, tu navegador y que vienes de SkinTandem. También los datos de la skin: si has iniciado sesión, su código de inspección, que incluye el número del objeto en Steam. Nunca tu cuenta. Los trata según sus propias políticas</td></tr>
   <tr><td>Skinport y Banco Central Europeo</td><td>Nos dan precios de referencia y tipos de cambio</td><td>Nada sobre ti</td></tr>
  </tbody></table></div>
  <p>También podemos entregar datos a una autoridad cuando la ley nos obliga.</p>

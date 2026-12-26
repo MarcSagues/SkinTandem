@@ -10,6 +10,7 @@ test('CSP: scripts need the nonce, no eval or inline scripts in production, only
  assert.equal(script,"script-src 'self' 'nonce-abc' 'strict-dynamic'");
  assert.match(csp,/connect-src 'self' https:\/\/skintandem\.example(;|$)/);
  for(const d of ["object-src 'none'","base-uri 'none'","frame-ancestors 'none'",'upgrade-insecure-requests'])assert.ok(csp.includes(d),d);
+ assert.match(csp,/frame-src https:\/\/skinhub\.gg;/,'S26-AL: only the 3D viewer may be framed');
  assert.doesNotMatch(csp,/localhost|ws:/);
  assert.equal(csp.match(/\*/g)?.length,1,'the only wildcard is Steam\'s image CDN');
  assert.match(contentSecurityPolicy('abc',true),/unsafe-eval/,'development tooling only');

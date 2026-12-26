@@ -10,3 +10,37 @@ export function renderURL(value:string|null,view:'front'|'back',key?:string){
  const params=new URLSearchParams({inspect:inspect.replace('%20',' '),view,bg:'transparent',w:'1600',h:'1000',key});
  return 'https://inspekt.gg/api/still?'+params.toString().replace(/\+/g,'%20');
 }
+/** S26-AL: SkinHub's free 3D viewer (https://skinhub.gg/docs/embed). The only site the CSP lets us frame. */
+export const VIEWER_ORIGIN='https://skinhub.gg';
+export type View3D='gun'|'hands';
+type Viewable={title:string;wear?:string|null;inspect_link?:string|null;float?:number|string|null;paint_seed?:number|null;paint_index?:number|null};
+/**
+ * The address of the 3D view of one weapon, knife or pair of gloves, or null when it could show something else.
+ * With an inspect link the certificate says it all (stickers, charm, name tag). Visitors without an account never get
+ * the link, so theirs is built from what the listing already says in public: name, finish, float and pattern.
+ */
+export function viewerURL(item:Viewable,view:View3D):string|null{
+ if(!/^(FN|MW|FT|WW|BS)$/.test(item.wear??'')&&!item.title.startsWith('★'))return null; // cases, stickers, agents…
+ const params=new URLSearchParams(),link=safeInspectLink(item.inspect_link);
+ if(link)params.set('i',link.slice(link.indexOf('%20')+3));
+ else{
+  // Every Doppler phase has the same name: without the finish number the viewer would pick one.
+  if(/Doppler/.test(item.title)&&item.paint_index==null)return null;
+  if(!item.title.includes(' | '))return null; // vanilla knives do not resolve well by name
+  params.set('hash',item.title.replace(/(StatTrak™|Souvenir)\s+/,'').replace(/\s*\((?:Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)$/,''));
+  if(item.paint_index!=null)params.set('paint',String(item.paint_index));
+  const float=item.float==null||item.float===''?NaN:Number(item.float);
+  if(float>=0&&float<=1)params.set('float',String(float));
+  if(item.paint_seed!=null)params.set('seed',String(item.paint_seed));
+ }
+ params.set('view',view);params.set('hostloading','1');
+ return VIEWER_ORIGIN+'/frame?'+params.toString().replace(/\+/g,'%20');
+}
+/** What a message from the viewer means for us. An item it could not read is a failure: it would draw its default AK-47. */
+export function viewerEvent(data:unknown):'hello'|'ready'|'failed'|null{
+ const m=data as {channel?:unknown;from?:unknown;type?:unknown;problems?:unknown}|null;
+ if(!m||typeof m!=='object'||m.channel!=='skinhub-viewer'||m.from!=='viewer')return null;
+ if(m.type==='error')return 'failed';
+ if(m.type==='hello')return Array.isArray(m.problems)&&m.problems.length?'failed':'hello';
+ return m.type==='ready'?'ready':null;
+}

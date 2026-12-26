@@ -62,6 +62,7 @@ export default async function Page(props:LegalProps){
   <tr><td>The provider of our mailbox</td><td>Stores contact emails</td><td>The emails you write to us</td></tr>
   <tr><td>Google, Mozilla, Apple or Microsoft, depending on your browser</td><td>Deliver notifications if you turn them on</td><td>An empty signal: they do not see what it is about</td></tr>
   <tr><td>Apple, if you turn on notifications in the iPhone app</td><td>Delivers the notifications to your iPhone</td><td>The kind of notification, for example “new offer” or “new message”, and the internal number of the trade. Never names, skins, prices or what a message says</td></tr>
+  <tr><td>SkinHub, when you inspect a weapon, knife or gloves</td><td>Shows the skin in 3D inside our page</td><td>Your IP address and browser, and that you come from SkinTandem. Also the details of the skin: if you are signed in, its inspect code, which includes the item’s number on Steam. Never your account. They process it under their own policies</td></tr>
   <tr><td>Skinport and the European Central Bank</td><td>Give us reference prices and exchange rates</td><td>Nothing about you</td></tr>
  </tbody></table></div>
  <p>We may also hand over data to an authority when the law requires it.</p>

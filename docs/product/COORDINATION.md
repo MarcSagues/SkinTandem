@@ -139,6 +139,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-AI | P1 | VERIFY | Claude | - | LookingFor.tsx, looking-for.css | Marc (2026-12-26): «fuera de tu tolerancia» es raro. La diferencia de valor se elige junto a los resultados. |
 | S26-AJ | P1 | VERIFY | Claude | - | apple-push.ts, web-push.ts, session.ts, push.ts, apps/ios, iphone-push.sh, privacidad, ADR-020 | Marc (2026-12-26): avisos también en iOS y recordar la sesión 180 días. |
 | S26-AK | P1 | VERIFY | Claude | - | cut.css | Marc (2026-12-26): todas las pestañas con el corte del logo, como en el Inventario. |
+| S26-AL | P1 | VERIFY | Claude | - | ItemPreview.tsx, Viewer3D.tsx, preview.ts, csp.ts, privacidad, ADR-021 | Marc (2026-12-26): al inspeccionar, ver la skin en 3D y en la mano con el visor de SkinHub, dentro de la web. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

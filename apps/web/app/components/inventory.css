@@ -2,14 +2,26 @@
 .inv-head{align-items:center;margin-bottom:14px}.inv-head .actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px}
 .sync-btn .icon{width:16px;height:16px}.sync-btn .spin{animation:inv-spin 1s linear infinite}@keyframes inv-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.sync-btn .spin{animation:none}}
 .inv-head .sync-warn{flex-basis:100%;margin:0;color:var(--red);font-size:14px;text-align:right}
-.inv-views{display:flex;gap:28px;border-bottom:1px solid var(--border-light);margin-bottom:16px}
-.inv-views button{all:unset;box-sizing:border-box;cursor:pointer;padding:6px 2px 12px;border-bottom:3px solid transparent;margin-bottom:-1px;color:var(--muted);display:grid;gap:2px}
-.inv-views strong{font-size:18px;font-weight:700}.inv-views strong span{font-weight:500;color:var(--muted);margin-left:3px}.inv-views small{font-size:14px;font-variant-numeric:tabular-nums}
-.inv-views .active{border-color:var(--accent);color:var(--text)}.inv-views button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* S26-AF: the two shelves are the two halves of the logo. The one you are in is lit. */
+.inv-views{--lean:26px;display:flex;max-width:620px;margin-bottom:18px}
+.inv-views button{all:unset;box-sizing:border-box;cursor:pointer;flex:1;min-width:0;display:grid;gap:3px;padding:14px 20px;background:var(--surface);color:var(--muted);transition:background .15s,color .15s}
+.inv-views button:first-child{border-radius:6px 0 0 6px;clip-path:polygon(0 0,100% 0,calc(100% - var(--lean)) 100%,0 100%);margin-right:calc(var(--lean)*-1 + 7px)}
+.inv-views button:last-child{border-radius:0 6px 6px 0;clip-path:polygon(var(--lean) 0,100% 0,100% 100%,0 100%);text-align:right}
+.inv-views button:hover{color:var(--text);background:var(--surface-2)}
+.inv-views .active,.inv-views .active:hover{background:var(--accent);color:var(--accent-text)}.inv-views.items .active,.inv-views.items .active:hover{background:var(--side-give);color:var(--side-give-text)}
+.inv-views strong{font-size:16px;font-weight:650}.inv-views strong span{font-weight:500;margin-left:4px}.inv-views small{color:inherit;font-size:22px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:1.2}
+.inv-views button:focus-visible strong{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}
+.inv-part{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:22px 0 2px;font-size:17px}.inv-part span{color:var(--muted);font-weight:500}.inv-part small{flex-basis:100%;color:var(--muted);font-size:13.5px;font-weight:400}
+.invitem.locked .itemvisual img{opacity:.55}.invitem .itemfoot:empty{display:none}
+/* Same foot as in the Market: what it would ask on one side, listing it on the other. */
+.invitem .itemfoot.mi-inv-card-actions.inv-cut{display:flex;align-items:stretch;justify-content:space-between;gap:0;padding:0;border:0;min-height:50px;overflow:hidden}
+.inv-for{display:grid;align-content:center;gap:1px;padding-left:12px;min-width:0}.inv-for small{font-size:12px;color:var(--muted)}.inv-for b{font-size:14.5px;font-variant-numeric:tabular-nums}
+.invitem .itemfoot.inv-cut .offer{flex:none;width:auto;min-height:50px;padding:0 12px 0 28px;border:0;border-radius:0;background:var(--surface-3);color:var(--accent);font-size:14px;font-weight:700;clip-path:polygon(22px 0,100% 0,100% 100%,0 100%);transition:background .12s,color .12s}
+.invitem:hover .inv-cut .offer,.invitem .inv-cut .offer:focus-visible{background:var(--side-get);color:var(--side-get-text)}
 .inventory-toolbar .inv-all{white-space:nowrap}
 .inv-dock{position:sticky;bottom:14px;z-index:20;display:flex;align-items:center;gap:10px;margin:18px auto 0;max-width:640px;padding:12px 14px 12px 18px;border:1px solid var(--border-light);border-radius:14px;background:var(--surface-2);box-shadow:0 14px 40px #0009}
 .inv-dock>div{margin-right:auto;display:grid}.inv-dock strong{font-size:16px}.inv-dock small{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
 .inv-confirm{display:grid;gap:14px;justify-items:start}.inv-confirm p{margin:0;color:var(--muted)}
-@media(max-width:700px){.inv-views{gap:0}.inv-views button{flex:1;text-align:center}.inv-dock{bottom:calc(74px + env(safe-area-inset-bottom));border-radius:12px;padding:10px 12px}.inv-dock .btn{padding-inline:14px}.inventory-toolbar .inv-all{flex:1 1 40%}.inventory-toolbar .sort{flex:1 1 40%}}
+@media(max-width:700px){.inv-views button{padding:11px 14px}.inv-views small{font-size:18px}.inv-views strong{font-size:14.5px}.invitem .itemfoot.inv-cut .offer{padding:0 10px 0 24px;font-size:13px;white-space:normal;max-width:56%}.inv-for{padding-left:9px}.inv-for b{font-size:13.5px}.inv-dock{bottom:calc(74px + env(safe-area-inset-bottom));border-radius:12px;padding:10px 12px}.inv-dock .btn{padding-inline:14px}.inventory-toolbar .inv-all{flex:1 1 40%}.inventory-toolbar .sort{flex:1 1 40%}}
 
 .more-mark{height:1px;padding:0!important;border:0!important;grid-column:1/-1}

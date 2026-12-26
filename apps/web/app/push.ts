@@ -47,9 +47,10 @@ export function usePush(api:Api){
   const read=async()=>{const s:PushState=!supported()?'unsupported':Notification.permission==='denied'?'blocked':await current().catch(()=>null)?'on':'off';if(live)setState(s)};
   void read();window.addEventListener(CHANGED,read);return()=>{live=false;window.removeEventListener(CHANGED,read)};
  },[]);
- const set=useCallback(async(on:boolean)=>{setBusy(true);setError('');
-  try{if(on){const now=await turnOn(api);setState(now);if(now==='on')await testNotice().then(()=>setTested(true),()=>{})}else{await turnOff(api);setState('off')}window.dispatchEvent(new Event(CHANGED))}
-  catch{setError(tr('This browser could not turn them on. Try again.'))}finally{setBusy(false)}},[api]);
+ /** True when it ended as asked. */
+ const set=useCallback(async(on:boolean):Promise<boolean>=>{setBusy(true);setError('');
+  try{let done=true;if(on){const now=await turnOn(api);done=now==='on';setState(now);if(now==='on')await testNotice().then(()=>setTested(true),()=>{})}else{await turnOff(api);setState('off')}window.dispatchEvent(new Event(CHANGED));return done}
+  catch{setError(tr('This browser could not turn them on. Try again.'));return false}finally{setBusy(false)}},[api]);
  const test=useCallback(async()=>{setError('');try{await testNotice();setTested(true)}catch{setError(tr('This browser could not turn them on. Try again.'))}},[]);
  return {state,busy,error,set,tested,test};
 }

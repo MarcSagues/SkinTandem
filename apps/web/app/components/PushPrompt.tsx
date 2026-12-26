@@ -18,11 +18,10 @@ export default function PushPrompt({api}:{api:Api}){
   <button type="button" className="btn sm primary" disabled={push.busy} onClick={()=>void push.set(true)}>{tr('Turn on')}</button>
   <button type="button" className="iconbtn" aria-label={tr('Do not ask again')} title={tr('Do not ask again')} onClick={()=>{try{localStorage.setItem(KEY,'1')}catch{/* private mode */}setGone(true)}}>×</button></div>;
 }
-/** Settings: always there, on or off. */
-export function PushSetting({api}:{api:Api}){
- const {state,busy,error,set,tested,test}=usePush(api);
+/** Settings: always there, on or off. The tick is only a wish until Save. */
+export function PushSetting({push:{state,busy,error,tested,test},checked,onChange}:{push:ReturnType<typeof usePush>;checked:boolean;onChange:(on:boolean)=>void}){
  if(!state)return null;
  return <div className="set-row"><div><label htmlFor="set-push"><strong>{tr('Notifications in this browser')}</strong></label><small role={error?'alert':undefined}>{error||(state==='blocked'?tr('You blocked them for this site. Allow them in the browser, next to the address.'):state==='unsupported'?tr('This browser cannot show them. On iPhone, add SkinTandem to the home screen first.'):tr('Offers, messages and deadlines, even with SkinTandem closed.'))}</small>
    {state==='on'&&<small className="push-test"><button type="button" className="textbtn" disabled={busy} onClick={()=>void test()}>{tr('Send me a test')}</button>{tested&&<span role="status"> {noticeHelp(navigator.userAgent)}</span>}</small>}</div>
-  <input id="set-push" type="checkbox" checked={state==='on'} disabled={busy||state==='blocked'||state==='unsupported'} onChange={e=>void set(e.target.checked)}/></div>;
+  <input id="set-push" type="checkbox" role="switch" checked={checked} disabled={busy||state==='blocked'||state==='unsupported'} onChange={e=>onChange(e.target.checked)}/></div>;
 }

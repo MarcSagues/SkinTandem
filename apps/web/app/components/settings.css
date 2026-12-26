@@ -1,13 +1,23 @@
-/* S06-I: settings are one readable column of rows; the menu at the side says where things are. */
-.set-page{display:grid;grid-template-columns:200px minmax(0,780px);gap:8px 40px;align-items:start;justify-content:center}
-.set-page>.pagehead{grid-column:1/-1;margin-bottom:6px}
-.set-nav{position:sticky;top:84px;display:grid;gap:2px}.set-nav a{padding:9px 12px;border-radius:8px;color:var(--muted);font-size:14px;font-weight:550}.set-nav a:hover{color:var(--text);background:var(--surface)}
-.set-body{display:grid;gap:34px;min-width:0}
-.set-body section{scroll-margin-top:84px}.set-body h2{font-size:17px;margin:0 0 10px}
-.set-body p{margin:0}
-.set-account{display:flex;align-items:center;gap:16px}.set-account .avatar{width:60px;height:60px;border-radius:12px;font-size:19px;flex:none}.set-account strong{font-size:19px;display:block}.set-account small{color:var(--muted);font-size:13px}
-.set-rows{border:1px solid var(--hairline);border-radius:10px;background:var(--surface);overflow:hidden}
-.set-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:center;padding:16px 18px}.set-rows>*+*{border-top:1px solid var(--hairline)}
+/* S26-AF (Marc): five short places instead of one long page of boxes. Rows sit on the page, split by a line. */
+.set-page{display:grid;grid-template-columns:190px minmax(0,720px);gap:8px 56px;align-items:start;justify-content:center}
+.set-page>.pagehead{grid-column:1/-1;margin-bottom:14px}
+.set-nav{position:sticky;top:92px;display:grid;gap:4px}
+.set-nav button{position:relative;display:flex;align-items:center;gap:8px;min-height:42px;padding:0 14px 0 18px;border-radius:4px;color:var(--muted);font-size:15px;font-weight:550;text-align:left}
+.set-nav button::before{content:"";position:absolute;left:2px;top:10px;bottom:10px;width:5px;transform:skewX(-14deg);background:transparent}
+.set-nav button:hover{color:var(--text)}.set-nav button[aria-current]{color:var(--text);font-weight:700}.set-nav button[aria-current]::before{background:var(--accent)}
+.set-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
+.set-body{display:grid;gap:26px;min-width:0}.set-body [hidden]{display:none}
+.set-group{display:grid;gap:34px}
+.set-body h2{font-size:24px;letter-spacing:-.015em;line-height:1.2;margin:0 0 14px}.set-body p{margin:0}
+.set-body .set-lead{margin:-8px 0 18px;color:var(--muted);font-size:15px}
+/* What the others get to see, changing with the switches under it. */
+.set-card{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,auto);gap:4px 18px;align-items:center;padding:20px;border-radius:8px;background:var(--surface);margin-bottom:8px}
+.set-card .avatar{width:68px;height:68px;border-radius:10px;font-size:21px}
+.set-card-who{display:grid;gap:8px;min-width:0}.set-card-who>strong{font-size:21px;line-height:1.15;overflow-wrap:anywhere}.set-card-who>span{display:flex;flex-wrap:wrap;gap:6px}
+.set-card ul{list-style:none;margin:0;padding:0;display:grid;gap:7px;max-width:250px;font-size:13.5px;line-height:1.35;color:var(--muted)}
+.set-card li{position:relative;padding-left:17px}.set-card li::before{content:"";position:absolute;left:2px;top:4px;width:5px;height:11px;transform:skewX(-14deg);background:var(--border-light)}.set-card li.on{color:var(--text)}.set-card li.on::before{background:var(--accent)}
+.set-rows>*+*{border-top:1px solid var(--hairline)}
+.set-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:center;padding:18px 0}
 .set-row>div:first-child{display:grid;gap:4px;min-width:0}.set-row strong,.set-row h3{font-size:14.5px;font-weight:650;margin:0}.set-row small,.set-row p{color:var(--muted);font-size:13px;line-height:1.5;max-width:62ch}
 .set-row .wide,.set-row>.set-wide{grid-column:1/-1}
 .set-row-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
@@ -18,16 +28,40 @@
 .set-mode i{height:44px;border-radius:5px;overflow:hidden;display:flex}.set-mode i>b{flex:1;padding:7px 6px;display:grid;gap:4px;align-content:start}.set-mode i>b::before,.set-mode i>b::after{content:"";display:block;height:5px;border-radius:3px;background:var(--line);width:80%}.set-mode i>b::after{background:var(--accent);width:45%}
 .set-accents{display:flex;gap:10px}.set-accent{width:38px;height:38px;border-radius:50%;padding:4px;border:2px solid transparent}.set-accent i{display:block;width:100%;height:100%;border-radius:50%}.set-accent[aria-pressed=true]{border-color:var(--text)}.set-accent:hover{border-color:var(--border-light)}.set-accent[aria-pressed=true]:hover{border-color:var(--text)}
 .set-num{display:flex;align-items:center;gap:8px;color:var(--muted)}.set-num .input{width:104px;text-align:right;font-variant-numeric:tabular-nums}
-.set-example{background:var(--surface-2);padding:13px 18px;font-size:14px;line-height:1.5;color:var(--muted)}.set-example strong{color:var(--text);font-variant-numeric:tabular-nums}
-.set-save{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:14px 18px}.set-save .mi-feedback{margin:0}
+/* S26-AF: comes up when something changed, and stays in view until it is saved or discarded. */
+.set-bar{display:none}.set-bar.on{display:block;position:sticky;bottom:14px;z-index:20}
+.set-bar-in{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 18px;border:1px solid var(--border-light);border-radius:10px;background:var(--surface-2);box-shadow:0 14px 40px #0009;animation:set-up .2s ease-out}
+.set-bar-text{margin-right:auto;display:grid;gap:3px;min-width:0}.set-bar-text strong{font-size:15px}.set-bar-text span{font-size:14px;line-height:1.4}.set-bar-text .red{color:var(--red)}.set-bar-text .green{color:var(--green)}
+.set-bar .btn{flex:none}
+@keyframes set-up{from{opacity:0;transform:translateY(14px)}}
+@media(prefers-reduced-motion:reduce){.set-bar-in{animation:none}}
+@media(max-width:700px){.set-bar.on{bottom:calc(74px + env(safe-area-inset-bottom))}}
+@media(max-width:480px){.set-bar-in{flex-wrap:wrap;padding:12px}.set-bar-text{flex:1 0 100%}.set-bar .btn{flex:1}}
 /* Steam setup rows: the same component is also the first-time dialog. */
 .trading-setup{gap:0}
-.setup-step{border:0;border-radius:0;padding:16px 18px;gap:9px}.setup-step+.setup-step{border-top:1px solid var(--hairline)}.setup-step-head h3{font-size:14.5px}
-.modal .setup-step{padding-inline:0}.set-rows .trading-setup>.safety-notice,.set-rows .trading-setup>.mod-flash{margin:0 18px 16px}
+.setup-step{border:0;border-radius:0;padding:18px 0;gap:9px}.setup-step+.setup-step{border-top:1px solid var(--hairline)}.setup-step-head h3{font-size:14.5px}
+.modal .setup-step{padding-inline:0}.set-rows .trading-setup>.safety-notice,.set-rows .trading-setup>.mod-flash{margin:0 0 16px}
 .setup-saved{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}.setup-saved .setup-masked{flex:1 1 220px;min-width:0}
-@media(max-width:900px){.set-page{grid-template-columns:minmax(0,1fr);gap:14px}.set-nav{position:static;display:flex;overflow-x:auto;border-bottom:1px solid var(--border-light)}.set-nav a{white-space:nowrap;padding:9px 10px}.set-body{gap:26px}}
+@media(max-width:900px){.set-page{grid-template-columns:minmax(0,1fr);gap:18px}.set-page>.pagehead{margin-bottom:0}
+ .set-nav{position:static;display:flex;gap:0;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--hairline)}.set-nav button{flex:1 0 auto;justify-content:center;gap:5px;white-space:nowrap;padding:0 9px;font-size:14px}
+ .set-nav button::before{left:9px;right:9px;top:auto;bottom:0;width:auto;height:3px;transform:none}.set-body h2{font-size:21px}}
+@media(max-width:640px){.set-card{grid-template-columns:auto minmax(0,1fr);gap:16px;padding:16px}.set-card .avatar{width:56px;height:56px}.set-card ul{grid-column:1/-1;max-width:none}}
 @media(max-width:560px){.set-row{grid-template-columns:minmax(0,1fr)}.set-row-actions{justify-content:flex-start}.set-modes{grid-template-columns:repeat(3,minmax(0,1fr))}.set-row .language-picker{max-width:none}}
 .set-person>div:first-child{display:flex;align-items:center;gap:12px}.set-person .avatar{width:34px;height:34px;border-radius:8px;font-size:12px;flex:none}
-.set-directory{margin-top:14px}.set-directory input{width:20px;height:20px;accent-color:var(--accent)}
 /* S25-C: a tick stays beside its text on phones too. */
 .set-row:has(>input[type=checkbox]){display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:16px}.set-row>input[type=checkbox]{flex:none}
+/* A switch with the slant of the logo. */
+.set-row>input[role=switch]{appearance:none;position:relative;width:48px;height:26px;margin:0;border:0;border-radius:4px;background:var(--border-light);transform:skewX(-14deg);cursor:pointer;transition:background .16s}
+.set-row>input[role=switch]::before{content:"";position:absolute;inset:4px auto 4px 4px;width:18px;border-radius:2px;background:var(--text);transition:transform .16s,background .16s}
+.set-row>input[role=switch]:checked{background:var(--accent)}.set-row>input[role=switch]:checked::before{transform:translateX(22px);background:var(--accent-text)}
+.set-row>input[role=switch]:disabled{opacity:.45;cursor:default}.set-row>input[role=switch]:focus-visible{outline:2px solid var(--text);outline-offset:3px}
+/* The price of a skin of 100 with these two percentages. */
+.set-price{margin:0 0 8px;padding:26px 20px 18px;border-radius:8px;background:var(--surface)}
+.set-price-line{position:relative;height:10px;border-radius:2px;background:var(--surface-2);margin-bottom:22px}
+.set-price-line i{position:absolute;transition:left .2s,width .2s}
+.set-price-line .floor{left:0;width:var(--floor);inset-block:0;border-radius:2px 0 0 2px;background:repeating-linear-gradient(110deg,var(--red) 0 4px,transparent 4px 9px);opacity:.75}
+.set-price-line .est,.set-price-line .ask{inset-block:-7px;width:6px;margin-left:-3px;transform:skewX(-14deg)}.set-price-line .est{left:var(--est);background:var(--text)}.set-price-line .ask{left:var(--ask);background:var(--accent)}
+.set-price figcaption{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.set-price figcaption span{display:grid;gap:2px;align-content:start;padding-left:14px;position:relative}
+.set-price figcaption span::before{content:"";position:absolute;left:2px;top:3px;width:5px;height:12px;transform:skewX(-14deg);background:var(--text)}.set-price figcaption .ask::before{background:var(--accent)}.set-price figcaption .floor::before{background:var(--red)}
+.set-price small{color:var(--muted);font-size:13px;line-height:1.35}.set-price b{font-size:18px;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.set-price-line i,.set-row>input[role=switch],.set-row>input[role=switch]::before{transition:none}}

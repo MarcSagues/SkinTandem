@@ -3,7 +3,7 @@ import {tr,trServer,intl} from '../i18n';
 import {useMode} from '../mode';
 import {compareEstimate} from '../trade-view';
 
-import {memo,useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {Fragment,memo,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {DEFAULT_MARGIN_PCT} from '../listing-terms';
 import {BulkList} from './BulkList';
 import EditListing from './EditListing';
@@ -81,14 +81,15 @@ function MissingItemCheck({title,api,refresh}:{title:string;api:Api;refresh:()=>
 }
 
 /** S25-C: drawn again only when this skin or its tick changes, not when any of the other 999 does. */
-const InventoryCard=memo(function InventoryCard({item,on,can,busy,toggle,open,hide}:{item:Item;on:boolean;can:boolean;busy:boolean;toggle:(id:string,on:boolean)=>void;open:(item:Item)=>void;hide:(item:Item)=>void}){
- return <article style={rarityStyle(item)} className={'item invitem'+(on?' bulk-selected':'')}>
+const InventoryCard=memo(function InventoryCard({item,on,can,busy,margin,toggle,open,hide}:{item:Item;/** What a new listing adds to the estimate. */margin:number;on:boolean;can:boolean;busy:boolean;toggle:(id:string,on:boolean)=>void;open:(item:Item)=>void;hide:(item:Item)=>void}){
+ const ready=!item.listed&&!item.reserved&&item.tradable&&!item.sync_required,priced=item.price_known!==false&&item.price_minor>0;
+ return <article style={rarityStyle(item)} className={'item invitem'+(on?' bulk-selected':'')+(item.listed||ready||item.reserved?'':' locked')}>
    {can&&<label className="bulk-check"><input type="checkbox" checked={on} onChange={e=>toggle(item.id,e.target.checked)} aria-label={tr('Select ')+item.title}/></label>}
    <CardHead item={item}/>
    <SkinVisual item={item}/>
    <SkinInfo item={item}/>{/* S10-H: what a listing asks for is in Edit. */}
-   <div className="itemfoot mi-inv-card-actions">
-    {item.reserved?<span className="listing-state reserved">{tr('Reserved in agreement')}</span>:item.listed?<div className="mi-listing-actions"><button className="btn sm" disabled={busy||!item.tradable} onClick={()=>open(item)} aria-label={tr('Edit listing for {0}',item.title)}>{tr('Edit')}</button><button className="btn sm" disabled={busy||!item.listing_id} onClick={()=>hide(item)} aria-label={tr('Hide {0}',item.title)}>{tr('Remove')}</button></div>:<button className="offer" disabled={busy||!item.tradable} onClick={()=>open(item)}>{item.sync_required?tr('Sync required'):item.tradable?tr('List skin'):tr('Trade locked')}</button>}
+   <div className={'itemfoot mi-inv-card-actions'+(ready?' inv-cut':'')}>
+    {item.reserved?<span className="listing-state reserved">{tr('Reserved in agreement')}</span>:item.listed?<div className="mi-listing-actions"><button className="btn sm" disabled={busy||!item.tradable} onClick={()=>open(item)} aria-label={tr('Edit listing for {0}',item.title)}>{tr('Edit')}</button><button className="btn sm" disabled={busy||!item.listing_id} onClick={()=>hide(item)} aria-label={tr('Hide {0}',item.title)}>{tr('Remove')}</button></div>:ready?<><span className="inv-for">{priced&&<><small>{tr('It would ask')}</small><b>{money(Math.round(item.price_minor*(1+margin/100)))}</b></>}</span><button className="offer" disabled={busy} aria-label={tr('List skin')+': '+item.title} onClick={()=>open(item)}>{tr('List')}</button></>:null}
    </div>
   </article>;
 });
@@ -107,6 +108,8 @@ export default function Inventory({inventory,api,refresh,onOpenSetup,toList}:Inv
  // S25-A (Marc, like CSFloat): what is on the Market is only in the stall, never in both places.
  const stall=useMemo(()=>inventory.filter(x=>x.listed),[inventory]),items=useMemo(()=>inventory.filter(x=>!x.listed),[inventory]),shown=view==='stall'?stall:items;
  const filtered=useMemo(()=>shown.filter(i=>fuzzyMatches(`${i.title} ${i.category} ${i.wear} ${i.phase??''} ${(i.stickers??[]).concat(i.attachments?.charms.map(c=>c.name)??[]).join(' ')}`,query)).sort((a,b)=>order==='name'?a.title.localeCompare(b.title):order==='value-low'?compareEstimate(a,b):compareEstimate(a,b,true)),[shown,query,order]);
+ // S26-AF: what cannot be listed yet goes last, apart.
+ const lockedOnes=useMemo(()=>view==='items'?filtered.filter(x=>!x.tradable||x.sync_required||x.reserved):[],[filtered,view]),ordered=useMemo(()=>{const last=new Set(lockedOnes.map(x=>x.id));return last.size?[...filtered.filter(x=>!last.has(x.id)),...lockedOnes]:filtered},[filtered,lockedOnes]),firstLocked=lockedOnes[0]?.id;
  const setView=(v:'items'|'stall')=>{setViewState(v);setSelected([]);setFeedback('');try{sessionStorage.setItem('skintandem.inventory',v)}catch{/* private mode */}};
  const selectable=useMemo(()=>view==='stall'?filtered.filter(x=>!x.reserved):bulkEligible(filtered),[filtered,view]),chosen=useMemo(()=>{const ids=new Set(selected);return shown.filter(x=>ids.has(x.id))},[shown,selected]),value=(list:Item[])=>money(priceCoverage(list).subtotal);
  async function unlist(){setBusy(true);setError('');
@@ -125,7 +128,7 @@ export default function Inventory({inventory,api,refresh,onOpenSetup,toList}:Inv
  return <section className="inventory-page">
   <div className="pagehead inv-head"><h1>{tr('Inventory')}</h1><div className="actions">{mode==='steam'&&<SteamSync api={api} refresh={refresh} onOpenSetup={onOpenSetup} onAvailability={setSyncAvailable}/>}{inventoryAction(mode,syncAvailable)==='refresh'&&<button className="btn" onClick={()=>{setBusy(true);setFeedback('');setError('');void refresh().then(()=>setFeedback(tr('Inventory refreshed.'))).catch(err=>setError(err instanceof Error?err.message:tr('Unable to refresh.'))).finally(()=>setBusy(false))}} disabled={busy}>{tr('Refresh inventory')}</button>}</div></div>
   {!inventory.length?<EmptySwap title={tr('Your skins will be here')}><p>{mode==='steam'&&syncAvailable===false?tr('Add your Steam Trade URL first. Then your tradable skins come from Steam by themselves.'):tr('Only tradable CS2 items from your public Steam inventory are shown. Items in trade hold appear when Steam releases them.')}</p></EmptySwap>:<>
-  <div className="inv-views" role="tablist" aria-label={tr('Inventory visibility')}>{([['items',tr('My skins'),items],['stall',tr('My stall'),stall]] as const).map(([id,label,list])=><button key={id} type="button" role="tab" aria-selected={view===id} className={view===id?'active':''} onClick={()=>setView(id)}><strong>{label} <span>{list.length}</span></strong><small>{value(list)}</small></button>)}</div>
+  <div className={'inv-views '+view} role="tablist" aria-label={tr('Inventory visibility')}>{([['items',tr('My skins'),items],['stall',tr('My stall'),stall]] as const).map(([id,label,list])=><button key={id} type="button" role="tab" aria-selected={view===id} className={view===id?'active':''} onClick={()=>setView(id)}><strong>{label} <span>{list.length}</span></strong><small>{value(list)}</small></button>)}</div>
   {feedback&&<div className="mi-feedback green" role="status">{feedback}</div>}{error&&!editing&&<div className="mi-feedback red" role="alert">{error}</div>}
   <div className="toolbar inventory-toolbar">
    <label className="search"><svg className="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input aria-label={tr('Search my inventory')} type="search" placeholder={tr('Search skins or stickers')} value={query} onChange={e=>setQuery(e.target.value)}/></label>
@@ -135,7 +138,7 @@ export default function Inventory({inventory,api,refresh,onOpenSetup,toList}:Inv
   {bulk&&<BulkList defaults={defaults} items={chosen.slice(0,1000)} api={api} onClose={()=>setBulk(false)} onDone={async message=>{setBulk(false);setSelected([]);await refresh();setFeedback(message)}}/>}
   {bulkEdit&&<BulkList edit defaults={defaults} items={chosen.slice(0,1000)} api={api} onClose={()=>setBulkEdit(false)} onDone={async message=>{await refresh();setBulkEdit(false);setSelected([]);setFeedback(message)}}/>}
   {unlisting&&<LocalModal title={chosen.length===1?tr('Take 1 skin off the Market?'):tr('Take {0} skins off the Market?',chosen.length)} onClose={()=>{if(!busy)setUnlisting(false)}} footer={<><button className="btn" onClick={()=>setUnlisting(false)} disabled={busy}>{tr('Cancel')}</button><button className="btn primary" onClick={()=>void unlist()} disabled={busy}>{busy?tr('Saving…'):tr('Take off the Market')}</button></>}><div className="inv-confirm"><Pics items={chosen.slice(0,5)} size="md"/><p>{tr('They go back to My skins. Offers you already received stay open.')}</p></div></LocalModal>}
-  {filtered.length?<div className="invgrid">{filtered.slice(0,more.shown).map(item=><InventoryCard key={item.id} item={item} on={ticked.has(item.id)} can={pickable.has(item.id)} busy={busy} toggle={toggle} open={onOpen} hide={onHide}/>)}{more.shown<filtered.length&&<div ref={more.ref} className="more-mark" aria-hidden="true"/>}</div>:query.trim()?<div className="empty"><h3>{tr('No skins found')}</h3>
+  {filtered.length?<div className="invgrid">{ordered.slice(0,more.shown).map(item=><Fragment key={item.id}>{item.id===firstLocked&&<h2 className="inv-part">{tr('Not available yet')} <span>{lockedOnes.length}</span><small>{tr('Locked by Steam, in an agreement or still to sync.')}</small></h2>}<InventoryCard item={item} margin={defaults.defaultMarginPct} on={ticked.has(item.id)} can={pickable.has(item.id)} busy={busy} toggle={toggle} open={onOpen} hide={onHide}/></Fragment>)}{more.shown<filtered.length&&<div ref={more.ref} className="more-mark" aria-hidden="true"/>}</div>:query.trim()?<div className="empty"><h3>{tr('No skins found')}</h3>
    {mode==='steam'&&view==='items'&&query.trim().length>=3&&query.trim().length<=100&&
     <MissingItemCheck key={query.trim()} title={query.trim()} api={api} refresh={refresh}/>}
    <button className="btn" onClick={()=>setQuery('')}>{tr('Clear filters')}</button></div>

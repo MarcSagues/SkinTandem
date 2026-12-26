@@ -9,7 +9,7 @@
 
 Avisa a los dos minutos seguidos de fallo, lo recuerda cada 6 horas y dice cuándo se resuelve. `GET /api/v1/public/status` da lo mismo sin cifras.
 
-**Activar Discord:** en tu servidor, Ajustes del canal › Integraciones › Webhooks › Nuevo. Copia la dirección en `ALERT_WEBHOOK_URL` de `infra/deploy/.env.production` (es un secreto: quien la tenga puede escribir en ese canal) y recrea `api`.
+**Activar Discord:** en tu servidor, Ajustes del canal › Integraciones › Webhooks › Nuevo. En el servidor, `sh scripts/launch.sh alerts` la pide, la guarda y manda una prueba. Es un secreto: quien la tenga puede escribir en ese canal.
 
 ## Gravedad
 

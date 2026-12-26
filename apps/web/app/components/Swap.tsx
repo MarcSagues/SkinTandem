@@ -3,6 +3,8 @@ import type {ReactNode} from 'react';
 import {phasesOf,skinLabel} from '../request-target';
 import {ITEM_CATEGORIES} from '../categories';
 import {steamImage,imageFor,rarityStyle,type Item} from './Market';
+import {LOGO_PATH} from './Brandmark';
+import {tr} from '../i18n';
 import './swap.css';
 
 // S06-I (Marc): a request is a swap with two sides, "you give ⇄ you want", drawn with the skins' own pictures.
@@ -19,5 +21,14 @@ export function Pic({item,size='md',broad=false}:{item:Picture;size?:'sm'|'md'|'
 export function Pics({items,size='md',max=4}:{items:Picture[];size?:'sm'|'md'|'lg';max?:number}){return <span className="swap-pics">{items.slice(0,max).map((x,i)=><Pic key={i} item={x} size={size}/>)}{items.length>max&&<span className={'swap-pic swap-more swap-pic-'+size}>+{items.length-max}</span>}</span>}
 /** The same swap mark as in Trades. */
 export const SwapMark=()=><svg className="swap-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg>;
-/** An empty swap: used where there is nothing yet. */
-export function EmptySwap({title,children}:{title:string;children:ReactNode}){return <div className="panel swap-empty"><div className="swap-empty-art" aria-hidden="true"><i/><SwapMark/><i/></div><h2>{title}</h2>{children}</div>}
+/**
+ * S26-AD (Marc): the cut of the logo, where two sides meet. Grey is what you give and orange what you get, everywhere.
+ * The cut moves with the value of each side; it stops early enough for both figures to stay readable.
+ */
+export function Seam({give,get,giveText,getText}:{give:number|null;get:number|null;giveText:ReactNode;getText:ReactNode}){
+ const sum=(give??0)+(get??0),share=give===null||get===null||!sum?50:100*give/sum;
+ return <div className="seam" style={{['--at' as string]:Math.min(68,Math.max(32,share)).toFixed(1)+'%'}}><span className="seam-give"><small>{tr('You offer')}</small><b>{giveText}</b></span><span className="seam-get"><small>{tr('You receive')}</small><b>{getText}</b></span></div>;
+}
+const [LOGO_TOP,LOGO_BOTTOM]=LOGO_PATH.split(' Z M ');
+/** Nothing yet: the two pieces of the logo, still apart. */
+export function EmptySwap({title,children}:{title:string;children:ReactNode}){return <div className="panel swap-empty"><svg className="swap-apart" viewBox="-14 2 160 132" aria-hidden="true" focusable="false"><path className="apart-give" d={LOGO_TOP+' Z'}/><path className="apart-get" d={'M '+LOGO_BOTTOM}/></svg><h2>{title}</h2>{children}</div>}

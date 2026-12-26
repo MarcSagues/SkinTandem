@@ -124,11 +124,11 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-N | P0 | VERIFY | Claude | - | logo, color, iconos y tarjetas en web, cuenta atrás y extensión | Marc (2026-12-25): marca nueva con sus archivos, `#FF9D0A` como color principal, sin tocar la lógica. |
 | S26-O | P1 | VERIFY | Claude | - | icono y color de la app de iPhone | Marca nueva de S26-N en iOS. Se fusiona cuando pase la prueba en el simulador. |
 | S26-P | P0 | VERIFY | Claude | - | scripts/auto-deploy.sh, scripts/deploy.sh, docs/qa/production.md | Marc (2026-12-25): que la web se actualice sola con cada cambio en main. El servidor pregunta a GitHub cada 5 minutos y publica solo si las pruebas están en verde. |
-| S26-Q | P1 | VERIFY | Claude | - | apps/api/src/skin-alerts.ts, migración 037, SavedSkins.tsx, privacidad | Marc (2026-12-25): avisos de coincidencias y favoritos. No fusionar hasta después del 29. |
+| S26-Q | P1 | VERIFY | Claude | - | apps/api/src/skin-alerts.ts, migración 037, SavedSkins.tsx, privacidad | Marc (2026-12-25): avisos de coincidencias y favoritos. Va dentro de S26-U. |
 | S26-R | P1 | VERIFY | Claude | - | packages/pricing/src/skinport.ts, migración 038, ADR-020 | Marc (2026-12-25): precios de ventas reales de Skinport. Apagado hasta tener su permiso por escrito. |
-| S26-S | P1 | VERIFY | Claude | - | apps/web/app/skins/, apps/api/src/skin-pages.ts, sitemap | Marc (2026-12-25): una página pública por skin para buscadores. No fusionar hasta después del 29. |
-| S26-T | P1 | VERIFY | Claude | - | apps/web/app/page.tsx, Workspace.tsx, SignIn.tsx, Market.tsx | Marc (2026-12-25): velocidad en móvil. No fusionar hasta después del 29. |
-| S26-U | P1 | VERIFY | Claude | - | S26-Q, R, S y T juntas | Las cuatro mejoras de después del lanzamiento en un solo PR. Es el que se fusiona, después del 29. |
+| S26-S | P1 | VERIFY | Claude | - | apps/web/app/skins/, apps/api/src/skin-pages.ts, sitemap | Marc (2026-12-25): una página pública por skin para buscadores. Va dentro de S26-U. |
+| S26-T | P1 | VERIFY | Claude | - | apps/web/app/page.tsx, Workspace.tsx, SignIn.tsx, Market.tsx | Marc (2026-12-25): velocidad en móvil. Va dentro de S26-U. |
+| S26-U | P1 | VERIFY | Claude | - | S26-Q, R, S y T juntas | Marc (2026-12-26): probar las cuatro mejoras para fusionarlas antes de salir. Es el PR que se fusiona, cuando Marc dé el visto bueno. |
 | S26-V | P0 | VERIFY | Claude | - | infra/deploy/compose.prod.yaml, scripts/check-upgrade.sh | El ensayo de despliegue fallaba a veces por el puerto 443 de las máquinas de GitHub y habría frenado la publicación automática. |
 | S26-W | P0 | VERIFY | Claude | - | HandedPanel.tsx, EditListing.tsx, Settings.tsx, currency.ts, not-found.tsx | Marc (2026-12-25): probar bien la web en busca de errores antes del 29. |
 | S26-X | P0 | VERIFY | Claude | - | app.ts, controller.ts, site.css, trades-list.css, looking-for.css, browser-smoke.yml | Marc (2026-12-25): revisión exhaustiva antes del 29. |
@@ -136,6 +136,19 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-Z | P0 | VERIFY | Claude | - | trade-completion.ts, service.ts, handed-phase.ts, HandedPanel.tsx, privacidad | Marc (2026-12-25): que la web mire si el intercambio ya está hecho y pregunte. |
 | S26-AA | P0 | VERIFY | Claude | - | trade-completion.ts, service.ts, handed-phase.ts, HandedPanel.tsx, ADR-016 | Marc (2026-12-25): si el intercambio se aprueba en Steam, que la web lo marque sola como completado. |
 | S26-AC | P1 | VERIFY | Claude | - | 036_rep_badge.sql, rep-badge.ts, RepBadge.tsx, Moderation.tsx, privacidad | Marc (2026-12-26): marca «Trader confirmado», que pide el trader y decide Marc a mano, y filtro en Traders. |
+| S26-AE | P0 | VERIFY | Claude | - | apps/ios/, ios-check.yml, scripts/ios/, docs/ios.md | Marc (2026-12-26): build de TestFlight y poder entrar en la app antes del lanzamiento. |
+| S26-AD | P1 | REVIEW | Claude | - | cut.css, SignIn.tsx, Swap.tsx, Market.tsx, TradeRoom.tsx | Marc (2026-12-26): que la web no parezca de plantilla, con capturas de antes y después. |
+| S26-AF | P1 | VERIFY | Claude | - | Settings.tsx, settings-draft.ts, Trades.tsx, Inventory.tsx, Traders.tsx, RepBadge.tsx y sus css | Marc (2026-12-26): ajustes que se guardan con un botón; diseño nuevo de Ajustes, Intercambios, Inventario y Traders; y que se encuentre cómo pedir la marca de trader. |
+| S26-AG | P1 | VERIFY | Claude | - | globals.css, site.css, browser-smoke.py | Marc (2026-12-26): en el móvil, la barra de buscar del Mercado no se queda fija al bajar; el logo y la cuenta sí. |
+| S26-AH | P1 | VERIFY | Claude | - | cut.css | Marc (2026-12-26): el pie de las tarjetas sin float no llegaba abajo. |
+| S26-AI | P1 | VERIFY | Claude | - | LookingFor.tsx, looking-for.css | Marc (2026-12-26): «fuera de tu tolerancia» es raro. La diferencia de valor se elige junto a los resultados. |
+| S26-AJ | P1 | VERIFY | Claude | - | apple-push.ts, web-push.ts, session.ts, push.ts, apps/ios, iphone-push.sh, privacidad, ADR-020 | Marc (2026-12-26): avisos también en iOS y recordar la sesión 180 días. |
+| S26-AK | P1 | VERIFY | Claude | - | cut.css | Marc (2026-12-26): todas las pestañas con el corte del logo, como en el Inventario. |
+| S26-AL | P1 | VERIFY | Claude | - | ItemPreview.tsx, Viewer3D.tsx, preview.ts, csp.ts, privacidad, ADR-021 | Marc (2026-12-26): al inspeccionar, ver la skin en 3D y en la mano con el visor de SkinHub, dentro de la web. |
+| S26-AM | P1 | VERIFY | Claude | - | Viewer3D.tsx, viewer-options.ts, viewer-3d.css, viewer-catalog.json, update-catalog.mjs, ADR-021 | Marc (2026-12-26): todas las opciones de SkinHub dentro del visor: mapas de fondo, en la mano, agentes, guantes, ángulos y ajustes. |
+| S26-AN | P1 | VERIFY | Claude | - | ItemPreview.tsx, Viewer3D.tsx, viewer-options.ts, preview.ts, viewer-3d.css, privacidad, ADR-021 | Marc (2026-12-26): abrir la foto, o lo último que se tuvo abierto; mejores gráficos y rendimiento del visor 3D. |
+| S26-AO | P1 | VERIFY | Claude | - | Inventory.tsx, inventory.css, card-facts.ts, scripts/launch.sh, check-upgrade.sh, docs/launch/ | Marc (2026-12-26): Editar y Quitar con el estilo nuevo, y dejar preparado lo que falta para el 29. |
+| S26-AP | P1 | VERIFY | Claude | - | LookingFor.tsx, looking-for.css, Inventory.tsx, sync-wait.ts, ItemPreview.tsx, Viewer3D.tsx, own-items.ts, ADR-021 | Marc (2026-12-26): Busco más claro en el móvil, la espera dentro del botón de sincronizar, y en el visor: arma por defecto, sin foto, y guantes y agentes propios. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

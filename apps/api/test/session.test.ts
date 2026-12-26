@@ -32,7 +32,7 @@ test('demo sessions store hashes only, use random tokens and recover only the in
  assert.deepEqual(await svc.resolve(issued.sessionToken),{actor:'alice',csrfToken:issued.csrfToken,expiresAt:issued.expiresAt});
  assert.equal((await svc.resolve(other.sessionToken))?.actor,'bob');
  for(const invalid of [undefined,'','alice','x'.repeat(43),issued.sessionToken+'=',issued.csrfToken])assert.equal(await svc.resolve(invalid),null);
- assert.equal(issued.expiresAt,'2027-01-18T12:00:00.000Z');
+ assert.equal(issued.expiresAt,'2027-06-17T12:00:00.000Z');
 }));
 
 test('CSRF token must belong to a live session; cross-session and missing tokens rejected',async()=>fixture(async(_db,svc)=>{

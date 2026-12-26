@@ -86,6 +86,15 @@ is 'the reserve' "$(sh scripts/staff.sh list | tr '\n' ',')" 'moderator · Owner
 if sh scripts/staff.sh reserve Owner 2>/dev/null; then echo 'FAIL nobody is left to moderate' >&2; exit 1; fi
 if sh scripts/staff.sh reserve "x' OR 1=1 --" 2>/dev/null; then echo 'FAIL' >&2; exit 1; fi
 is 'there is always a moderator' "$(sh scripts/staff.sh list | grep -c '^moderator')" 1
-sh scripts/site.sh open
+# S26-AO: the launch script. A list that changes nothing, then the eve and the day.
+cp "$env" /tmp/env.launch
+list=$(sh scripts/launch.sh check)
+is 'the list finds what is missing' "$(echo "$list" | grep -c 'FALTA.*REAL_TRADE_TEST') $(echo "$list" | grep -c 'FALTA.*launch.sh alerts') $(echo "$list" | grep -c 'bien.*un solo moderador') $(echo "$list" | grep -c 'bien.*se puede restaurar')" '1 1 1 1'
+is 'the list changes nothing' "$(cmp "$env" /tmp/env.launch && echo same) $(front /)" 'same 200 closed'
+is 'the list shows no secrets' "$(echo "$list" | grep -cF -e "$(sed -n 's/^SITE_PASS=//p' "$env")" -e "$(sed -n 's/^TRADE_LINK_KEY=//p' "$env")")" 0
+if echo 'https://example.com/hook' | sh scripts/launch.sh alerts 2>/dev/null; then echo 'FAIL not a webhook' >&2; exit 1; fi
+is 'a wrong webhook changes nothing' "$(cmp "$env" /tmp/env.launch && echo same)" same
+sh scripts/launch.sh eve >/dev/null; is 'the eve pauses publishing' "$(sh scripts/auto-deploy.sh status | head -n 1)" 'Automatic publishing: PAUSED'
+sh scripts/launch.sh open
 is 'open again' "$(front /)" '200 '
 echo "PASS upgrade from $LIVE ($HOW)"

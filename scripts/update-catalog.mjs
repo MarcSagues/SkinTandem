@@ -1,4 +1,5 @@
 // S24-H: rebuilds apps/api/data/cs2-catalog.json, every tradable CS2 item, from the public ByMykel/CSGO-API (MIT).
+// S26-AM: and apps/web/public/assets/viewer-catalog.json, the agents and gloves of the 3D viewer, by the numbers SkinHub uses.
 //   node scripts/update-catalog.mjs [folder with the downloaded json files]
 // Run it after Valve ships a case or collection, review the diff and commit it. The app never calls GitHub itself.
 import {readFile,writeFile} from 'node:fs/promises';
@@ -32,3 +33,11 @@ const rows=[...items.values()].sort((a,b)=>a[0]<b[0]?-1:1);
 if(rows.length<10_000)throw new Error('Only '+rows.length+' items: refusing to shrink the catalogue');
 await writeFile(new URL('../apps/api/data/cs2-catalog.json',import.meta.url),'{"prefix":'+JSON.stringify(PREFIX)+',"items":[\n'+rows.map(r=>JSON.stringify(r)).join(',\n')+'\n]}\n');
 console.log(rows.length+' items');
+
+// S26-AM: [def index, name, T or CT, icon] and [model, finish, name, icon].
+const short=(await read('agents')).map(x=>[Number(x.def_index),x.name,x.team?.id==='terrorists'?'T':'CT',icon(x.image)]).filter(x=>x[0]&&x[3]);
+const gloves=(await read('skins')).filter(x=>x.category?.name==='Gloves').map(x=>[x.weapon.id,Number(x.paint_index),x.name.replace(/^★ /,''),icon(x.image)]).filter(x=>x[1]&&x[3]);
+if(short.length<50||gloves.length<80)throw new Error('Too few agents or gloves');
+const by=(a,b)=>a<b?-1:a>b?1:0,lines=list=>'[\n'+list.map(x=>JSON.stringify(x)).join(',\n')+'\n]';
+await writeFile(new URL('../apps/web/public/assets/viewer-catalog.json',import.meta.url),'{"prefix":'+JSON.stringify(PREFIX)+',"agents":'+lines(short.sort((a,b)=>by(a[2]+a[1],b[2]+b[1])))+',"gloves":'+lines(gloves.sort((a,b)=>by(a[2],b[2])))+'}\n');
+console.log(short.length+' agents, '+gloves.length+' gloves');

@@ -27,8 +27,8 @@ export function profileFacts(p:ProfileInfo):{label:string;value:string;tone?:'re
  return facts;
 }
 
-type Props={id:string;actor:string;api:Api;onOwnInventory:()=>void;onMakeOffer:(prefill:Prefill)=>void;onSettings?:()=>void};
-export default function Profile({id,actor,api,onOwnInventory,onMakeOffer,onSettings}:Props){
+type Props={id:string;actor:string;api:Api;onOwnInventory:()=>void;onMakeOffer:(prefill:Prefill)=>void;/** This account decides on the badges. */moderator:boolean;onSettings?:()=>void};
+export default function Profile({id,actor,api,onOwnInventory,onMakeOffer,onSettings,moderator}:Props){
  const own=actor===id;
  const [profile,setProfile]=useState<ProfileInfo|null>(null),[err,setErr]=useState(''),[reporting,setReporting]=useState(false),[blocking,setBlocking]=useState(false),[busy,setBusy]=useState(false);
  const [page,setPage]=useState<MarketPage|null>(null),[all,setAll]=useState<Item[]|null>(null),[loading,setLoading]=useState(false);
@@ -72,7 +72,7 @@ export default function Profile({id,actor,api,onOwnInventory,onMakeOffer,onSetti
     <dl className="profile-facts">{profileFacts(profile).map(f=><div key={f.label}><dt>{f.label}</dt><dd className={f.tone}>{f.value}</dd></div>)}</dl>
     {profile.rep_badge_at&&<small className="rep-note">{repBadgeText(profile.rep_badge_at)}</small>}
    </header>
-   {own&&<RepBadgeRequest api={api} onChanged={()=>{api<ProfileInfo>('/traders/'+encodeURIComponent(id)).then(setProfile,()=>{})}}/>}
+   {own&&<RepBadgeRequest api={api} moderator={moderator} onChanged={()=>{api<ProfileInfo>('/traders/'+encodeURIComponent(id)).then(setProfile,()=>{})}}/>}
    <h2 className="profile-listed">{own?tr('Your skins on the Market'):tr('Skins on offer')}{page?.total?<span>{page.total}</span>:null}</h2>
    {listed.length?<div className="marketgrid profile-grid">{grid(listed)}</div>
     :!page&&loading?<CardSkeleton count={5} label={tr('Loading skins…')}/>

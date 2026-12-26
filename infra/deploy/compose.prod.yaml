@@ -49,6 +49,10 @@ services:
       METRICS_TOKEN: ${METRICS_TOKEN:-}
       # Optional: a Discord or Slack webhook that hears when something fails (docs/launch/INCIDENT_RESPONSE.md).
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      # Notices of the iPhone app (scripts/iphone-push.sh). Empty: the app says they are not available.
+      APNS_KEY_BASE64: ${APNS_KEY_BASE64:-}
+      APNS_KEY_ID: ${APNS_KEY_ID:-}
+      APNS_TEAM_ID: ${APNS_TEAM_ID:-}
       LOG_FORMAT: ${LOG_FORMAT:-json}
       INSPECTION_SOURCE: ${INSPECTION_SOURCE:-disabled}
       CS2_SPACE_API_KEY: ${CS2_SPACE_API_KEY:-}

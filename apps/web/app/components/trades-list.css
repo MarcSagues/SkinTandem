@@ -1,22 +1,15 @@
-/* S06-F: the trades list shows the skins of both sides. */
-.trade-list-row{grid-template-columns:minmax(130px,.8fr) minmax(340px,2.1fr) minmax(120px,.8fr) minmax(170px,1.1fr) 14px}
-.trade-list-row .trade-list-items{display:grid;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);gap:14px;align-items:center}
-.trade-list-row .tl-side{display:grid;gap:6px;min-width:0}
-.tl-side small{color:var(--muted);font-size:12px}
-.tl-thumbs{display:flex;gap:5px;min-width:0}
-.tl-thumbs>span{--rarity:var(--border-light);flex:0 1 58px;min-width:0;height:44px;display:grid;place-items:center;overflow:hidden;border-radius:6px;background:linear-gradient(180deg,var(--surface-2) 30%,color-mix(in srgb,var(--rarity) 36%,var(--surface-2)));border-bottom:2px solid var(--rarity)}
-.tl-thumbs img{width:100%;height:100%;object-fit:contain;padding:3px}
-.tl-thumbs b{font-size:10px;font-weight:600;color:var(--muted);padding:2px 4px;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.tl-thumbs .tl-more{flex:0 0 34px;font-size:12px;font-weight:700;color:var(--muted);border-bottom-color:transparent}
-.tl-swap{width:20px;height:20px;fill:none;stroke:var(--muted);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.tl-go{color:var(--muted);font-size:20px}
-@media(max-width:1150px){
- .trade-list-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
- .trade-list-row .trade-list-status{grid-column:2;grid-row:1;text-align:right;justify-self:end}
- .trade-list-row .trade-list-items{grid-column:1/-1;grid-row:2}
- .trade-list-row .trade-list-balance{grid-column:1/-1;grid-row:3;display:flex;justify-content:space-between;align-items:baseline}
- .trade-list-row .trade-list-balance small{margin:0}
- .trade-list-row .tl-go{display:none}
- .trade-list-status .tp-line{margin-left:auto}
-}
-@media(max-width:700px){.trade-list-row{padding:14px}.trade-list-row .trade-list-items{gap:8px;grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr)}.tl-swap{width:16px}.tl-thumbs{gap:4px}.tl-thumbs>span{height:38px}.tl-thumbs .tl-more{flex-basis:26px}}
+/* S26-AF (Marc): each trade is a card: the skins of both sides large, the cut with what each side is worth, and what happens now. */
+.trades-list:not(.panel){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,390px),1fr));gap:16px;align-items:stretch}
+.trade-list-row{display:flex;flex-direction:column;gap:0;width:100%;padding:16px;text-align:left;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);transition:border-color .15s}
+.trade-list-row:hover{background:var(--surface);border-color:var(--border-light)}.trade-list-row.yours{border-color:var(--accent)}
+.tc-head{display:flex;align-items:center;gap:10px;min-width:0}.tc-head .avatar{flex:none}
+.tc-who{display:grid;gap:1px;min-width:0;flex:1}.tc-who strong{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tc-who small{font-size:12.5px;color:var(--muted)}
+.tc-head .status{flex:0 1 auto;max-width:52%;white-space:normal;font-size:13px;line-height:1.3}
+.tc-swap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px;flex:1}
+.tc-side{display:grid;grid-template-rows:auto 1fr;gap:8px;min-width:0}.tc-side+.tc-side{text-align:right}
+.tc-pics{position:relative;display:grid;gap:5px;height:118px;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}.n1 .tc-pics{grid-template-columns:minmax(0,1fr)}
+.tc-pics .swap-pic{width:100%;height:100%;aspect-ratio:auto;min-height:0;border-radius:6px}.n3 .tc-pics .swap-pic:first-child{grid-column:1/-1}
+.tc-more{position:absolute;right:6px;bottom:8px;padding:2px 7px;border-radius:5px;background:var(--bg);font-size:12.5px}
+.tc-name{display:grid;align-content:start;font-size:13.5px;line-height:1.35;font-weight:600;min-width:0}.tc-name>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tc-name>span:first-child:not(:only-child){font-weight:450;color:var(--muted)}.tc-name small{font-size:12.5px;font-weight:450;color:var(--muted)}
+.tc-foot{display:grid;gap:4px;margin-top:12px;font-size:14px;line-height:1.4}.tc-foot>span{color:var(--muted)}.tc-foot strong{font-size:14px}
+@media(max-width:700px){.trades-list:not(.panel){gap:12px}.trade-list-row{padding:14px}.tc-pics{height:100px}}

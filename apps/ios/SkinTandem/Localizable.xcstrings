@@ -1,46 +1,443 @@
 {
- "sourceLanguage": "en",
- "strings": {
-  "Cancel": {
-   "localizations": {
-    "es": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "Cancelar"
-     }
+  "sourceLanguage": "en",
+  "strings": {
+    "Cancel": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar"
+          }
+        }
+      }
+    },
+    "No connection": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin conexión"
+          }
+        }
+      }
+    },
+    "SkinTandem needs the internet to show skins and trades. Check your connection and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SkinTandem necesita internet para mostrar skins e intercambios. Revisa tu conexión e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Try again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reintentar"
+          }
+        }
+      }
+    },
+    "Enter with my link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrar con mi enlace"
+          }
+        }
+      }
+    },
+    "Enter": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrar"
+          }
+        }
+      }
+    },
+    "Paste the private link you were given.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega el enlace privado que te han dado."
+          }
+        }
+      }
+    },
+    "That link does not work. Copy the last one and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese enlace no funciona. Copia el último y vuelve a probar."
+          }
+        }
+      }
+    },
+    "PUSH_OFFER": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have a new offer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tienes una oferta nueva"
+          }
+        }
+      }
+    },
+    "PUSH_REVISION_SENT": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The offer changed. Review it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Han cambiado la oferta. Revísala."
+          }
+        }
+      }
+    },
+    "PUSH_AGREEMENT_REACHED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trade accepted! See the next step."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¡Trato aceptado! Mira el siguiente paso."
+          }
+        }
+      }
+    },
+    "PUSH_SENDER_CHANGED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They are sending you the offer on Steam: just accept it"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te mandan la oferta en Steam: solo tienes que aceptarla"
+          }
+        }
+      }
+    },
+    "PUSH_SEND_REMINDER_12": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Less than 12 hours left to send the offer on Steam"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te quedan menos de 12 horas para enviar la oferta en Steam"
+          }
+        }
+      }
+    },
+    "PUSH_SEND_REMINDER_3": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Less than 3 hours left to send the offer on Steam"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te quedan menos de 3 horas para enviar la oferta en Steam"
+          }
+        }
+      }
+    },
+    "PUSH_SEND_OVERDUE": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The time to send the offer on Steam has passed"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ha pasado el plazo para enviar la oferta en Steam"
+          }
+        }
+      }
+    },
+    "PUSH_EXCHANGE_CONFIRMED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do you have your skins? Confirm it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Ya tienes tus skins? Confírmalo."
+          }
+        }
+      }
+    },
+    "PUSH_EXCHANGE_COMPLETED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trade completed"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intercambio completado"
+          }
+        }
+      }
+    },
+    "PUSH_STEAM_ACCEPTED_BY_BOTH": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trade completed"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intercambio completado"
+          }
+        }
+      }
+    },
+    "PUSH_AGREEMENT_CANCELED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The trade was canceled"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Han cancelado el intercambio"
+          }
+        }
+      }
+    },
+    "PUSH_AGREEMENT_NOT_SENT": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The trade was canceled"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Han cancelado el intercambio"
+          }
+        }
+      }
+    },
+    "PUSH_MESSAGE_RECEIVED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have a new message"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tienes un mensaje nuevo"
+          }
+        }
+      }
+    },
+    "PUSH_AUTO_LISTED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your new skins are on the Market"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hemos publicado tus skins nuevas"
+          }
+        }
+      }
+    },
+    "PUSH_MODERATION_CASE": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is a case only you can review"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay un caso que solo puedes revisar tú"
+          }
+        }
+      }
+    },
+    "PUSH_SANCTION_ISSUED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notice about your account"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aviso sobre tu cuenta"
+          }
+        }
+      }
+    },
+    "PUSH_NEWS": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have news"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tienes novedades"
+          }
+        }
+      }
+    },
+    "PUSH_TEST": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is how we will let you know."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Así te avisaremos."
+          }
+        }
+      }
+    },
+    "PUSH_REQUEST_MATCH": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone listed a skin you are looking for"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Han publicado una skin que buscas"
+          }
+        }
+      }
+    },
+    "PUSH_SAVED_CHEAPER": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A skin you saved is cheaper now"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ha bajado una skin que guardaste"
+          }
+        }
+      }
+    },
+    "PUSH_SAVED_GONE": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A skin you saved is no longer available"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no está una skin que guardaste"
+          }
+        }
+      }
     }
-   }
   },
-  "No connection": {
-   "localizations": {
-    "es": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "Sin conexión"
-     }
-    }
-   }
-  },
-  "SkinTandem needs the internet to show skins and trades. Check your connection and try again.": {
-   "localizations": {
-    "es": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "SkinTandem necesita internet para mostrar skins e intercambios. Revisa tu conexión e inténtalo de nuevo."
-     }
-    }
-   }
-  },
-  "Try again": {
-   "localizations": {
-    "es": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "Reintentar"
-     }
-    }
-   }
-  }
- },
- "version": "1.0"
+  "version": "1.0"
 }

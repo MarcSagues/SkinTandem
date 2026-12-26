@@ -80,6 +80,19 @@ test('the value and every wanted skin count, as on the Looking for page', async 
   } finally { await db.close(); }
 });
 
+test('a price set by the owner is the one that counts, also without an estimate', async () => {
+  const { db, alerts, add, list, news } = await setup();
+  try {
+    await add('own', 'bob', REDLINE, 10_000); const id = await list('own', 'bob', 10);
+    await db.query('UPDATE listings SET ask_minor=30000 WHERE id=$1', [id]); await alerts.save('alice', id);
+    assert.equal((await alerts.favourites('alice'))[0]!.ask_minor, 30_000);
+    await db.query("UPDATE inventory_items SET price_minor=5000 WHERE id='own'"); assert.equal((await alerts.run()).saved, 0, 'the estimate went down, the price did not');
+    await db.query('UPDATE listings SET ask_minor=20000 WHERE id=$1', [id]); assert.equal((await alerts.run()).saved, 1);
+    await db.query("UPDATE inventory_items SET price_known=false,price_minor=0 WHERE id='own'"); assert.equal((await alerts.favourites('alice'))[0]!.ask_minor, 20_000);
+    assert.deepEqual(await news('alice'), [`SAVED_CHEAPER: A skin you saved is cheaper now: ${REDLINE}`]);
+  } finally { await db.close(); }
+});
+
 test('saved skins: cheaper and gone are told once, private to whoever saved them', async () => {
   const { db, m, alerts, add, list, news } = await setup();
   try {

@@ -8,7 +8,7 @@ import Avatar from './Avatar';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {type Listing,type MarketPage,PriceTag,Availability,AppliedStickers,SkinImage,steamImage,imageFor,wantsText,wearNames,rarityStyle,cardSubtitle,money,Deal} from './Market';
-import {Artwork,InspectViewer} from './ItemPreview';
+import {Artwork,InspectIcon,InspectViewer} from './ItemPreview';
 import {askingPrice,minimumOffer} from '../listing-terms';
 import {formatItemFloat,metadataTooltip,safeInspectLink,estimateTooltip,type Api} from '../api-types';
 import {inspectURL} from '../preview';
@@ -17,6 +17,7 @@ import {largeImage,floatPercent,similarQuery} from '../listing-detail';
 import {useFocusTrap} from '../focus-trap';
 import {RepBadge} from './RepBadge';
 import './listing-detail.css';
+import './viewer-3d.css';
 
 function useEscape(handler:()=>void){useEffect(()=>{const k=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();handler()}};window.addEventListener('keydown',k,true);return()=>window.removeEventListener('keydown',k,true)},[handler])}
 
@@ -80,7 +81,7 @@ export default function ListingDetail({saved,onSignIn,listing,api,onClose,onOffe
      </button>
      <Artwork item={listing}/>
      <div className="ld-tools">
-      <button type="button" className="ld-tool" onClick={()=>setViewer(true)} title={tr('Inspect')} aria-label={tr('Inspect full screen')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5M11 8v6M8 11h6"/></svg></button>
+      <button type="button" className="ld-tool" onClick={()=>setViewer(true)} title={tr('Inspect')} aria-label={tr('Inspect full screen')}><InspectIcon/></button>
       {link&&<a className="ld-tool" href={link} title={tr('Inspect in game (CS2)')} aria-label={tr('Inspect in game')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.6"/></svg></a>}
      </div>
     </div>

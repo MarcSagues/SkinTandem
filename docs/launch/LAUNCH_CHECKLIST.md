@@ -2,18 +2,27 @@
 
 **[M]** solo puede hacerlo Marc. **[C]** lo puede hacer Claude con su permiso.
 
+**En el servidor, desde `/opt/skintandem`:**
+
+| Cuándo | Orden | Qué hace |
+| --- | --- | --- |
+| Ahora | `sh scripts/launch.sh check` | Dice qué está bien y qué falta. No cambia nada |
+| Ahora | `sh scripts/launch.sh alerts` | Pide el webhook de Discord, lo guarda y manda una prueba |
+| El 28 | `sh scripts/launch.sh eve` | Copia comprobada, publicación automática en pausa y la lista otra vez |
+| El 29, 18:00 | `sh scripts/launch.sh open` | Copia, abre la web y la mira desde fuera |
+
 ## Imprescindible antes de la campaña
 
 - [x] **[C]** Desplegado `4d9e789` el 24-12 (migraciones 031 y 032), con copia previa.
 - [ ] **[M]** Cerrar la web hasta el lanzamiento: lo hace el mismo comando de despliegue con `--close`.
-- [ ] **[M]** 29 de diciembre, 18:00: `sh scripts/site.sh open`. No se abre sola.
+- [ ] **[M]** 29 de diciembre, 18:00: `sh scripts/launch.sh open`. No se abre sola.
 - [ ] **[M]** Copias fuera del servidor: Hetzner › servidor › Backups › Enable Backups. 20 % del plan (1,45 € al mes con el actual). Copia el disco entero, así que incluye la base, sus volcados y `.env.production`.
 - [ ] **[M]** Recomendable, por si se pierde la cuenta de Hetzner: `scp root@skintandem.com:/opt/skintandem/infra/deploy/.env.production .` desde tu ordenador y guardarlo en un gestor de contraseñas.
 - [ ] **[M]** Marc es el único moderador y Forsa queda de reserva, solo para los casos en los que participa Marc (25-12). Justo después de desplegar S26-K: `sh scripts/staff.sh reserve "Forsa"`. Hasta entonces ve toda la moderación.
 - [x] Segundo factor en Hetzner y cortafuegos (24-12).
 - [ ] **[M]** Segundo factor en GitHub, Cloudflare y el correo; SSH solo con clave.
 - [ ] **[M]** Avisos de GitHub por correo activados (Settings › Notifications › Actions) y, mejor, un webhook de Discord.
-- [ ] **[M]** Un intercambio real completo entre dos personas con la versión que se va a lanzar, y uno rechazado en Steam.
+- [ ] **[M]** Un intercambio real completo entre dos personas con la versión que se va a lanzar, y uno rechazado en Steam: [guion paso a paso](REAL_TRADE_TEST.md).
 
 ## Muy recomendable
 
@@ -31,9 +40,9 @@
 ## El día antes
 
 - [ ] Moderación › Launch: todo en verde y con números.
-- [ ] `backup.sh verify` en el servidor.
+- [ ] `sh scripts/launch.sh eve` en el servidor: comprueba la copia y deja en pausa la publicación automática.
 - [ ] Pegar `https://skintandem.com` en X, Discord y Reddit y ver la tarjeta.
-- [ ] No desplegar nada más salvo una urgencia: `sh scripts/auto-deploy.sh pause`.
+- [ ] No desplegar nada más salvo una urgencia. Después del lanzamiento: `sh scripts/auto-deploy.sh resume`.
 
 ## Enlaces de campaña
 

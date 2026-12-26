@@ -8,7 +8,7 @@ export interface SQL {query<T extends Row=Row>(text:string,params?:unknown[]):Pr
 export interface Database extends SQL {transaction<T>(fn:(q:SQL)=>Promise<T>):Promise<T>;close():Promise<void>;exec(sql:string):Promise<void>}
 export type Config={demo:boolean;databaseUrl?:string;dataDir?:string;seed?:boolean;rateLimits?:Partial<import('./rate-limit.ts').Policy>;
  // Observability (0.7). `log` receives redacted JSON entries; `/metrics` stays off without a 24+ character token.
- log?:import('./observability.ts').LogFn;metricsToken?:string;alertWebhook?:string;onPoolError?:(code:string)=>void;
+ log?:import('./observability.ts').LogFn;metricsToken?:string;alertWebhook?:string;apple?:import('./apple-push.ts').AppleConfig;onPoolError?:(code:string)=>void;
  // Base64 32-byte key for Trade URL tokens. Optional only in the local demo (fixed, published demo key).
  tradeLinkKey?:string;
  // Real Steam sign-in (ADR-001 approved 2026-12-19). Only with demo:false. All three are fixed HTTPS URLs.

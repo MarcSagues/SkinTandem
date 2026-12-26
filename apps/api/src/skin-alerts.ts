@@ -15,8 +15,8 @@ export const MAX_FAVOURITES = 200;
 const REQUESTS_PER_PASS = 100, FAVOURITES_PER_PASS = 500, QUIET_MINUTES = 60;
 /** A saved skin is "cheaper" from 5 % and 0.50 € down. */
 const CHEAPER = 0.95, CHEAPER_MINOR = 50;
-/** What the Market shows as "Asking": the estimate plus the seller's margin. */
-const ASK = 'CASE WHEN i.price_known AND i.price_minor>0 THEN GREATEST(1,round(i.price_minor*(1+l.ask_margin_pct/100.0)))::int END';
+/** What the Market shows as "Asking": the seller's own price (S26-Y) or the estimate plus their margin. */
+const ASK = 'CASE WHEN l.ask_minor IS NOT NULL THEN l.ask_minor WHEN i.price_known AND i.price_minor>0 THEN GREATEST(1,round(i.price_minor*(1+l.ask_margin_pct/100.0)))::int END';
 const GONE = "(l.status<>'active' OR i.removed_at IS NOT NULL)";
 const WANTS_ALERTS = (user: string) => `NOT EXISTS(SELECT 1 FROM user_settings us WHERE us.user_id=${user} AND NOT us.skin_alerts)`;
 

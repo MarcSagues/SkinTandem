@@ -43,3 +43,10 @@
 - **What happened:** in first person, SkinHub loads the new agent or gloves, waits for their textures and does not always draw them until something else changes, like a shot. Marc saw it on his phone. Lost gloves (S26-AS) were the same fault.
 - **What we do:** after a change of agent or gloves in first person we move the hands a thousandth of a unit and back, several times in 30 s. SkinHub draws what was ready, without loading the view again. It replaces the way out and back of S26-AS.
 - **Maps** do not have this fault: they were drawn without a nudge.
+
+## Visitors see the stickers too (S26-AV, 2026-12-27)
+
+- **Replaces «theirs is built from the public name…»:** Marc wants everybody to see the weapon as it is. The inspect link still never leaves for visitors, because it carries the item's number on Steam.
+- Instead the API sends `view_code`: the same certificate rebuilt from an allowlist (weapon, finish, rarity, quality, float, pattern, StatTrak, stickers and charm). It leaves out the account, the item's number, the StatTrak count, the name tag, the origin and any field Valve adds later. Everything it says was already public in the listing, except the exact place of each sticker and charm.
+- Without a readable certificate, the 3D view is built from the name as before and says what is missing.
+- Checked in the real viewer with an invented AK-47 | Neon Rider, four stickers and a charm.

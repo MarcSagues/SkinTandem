@@ -24,7 +24,7 @@ Base `http://127.0.0.1:4000/api/v1`. For authenticated calls use the HttpOnly ap
 | GET /requests/community | Requests others can fulfill |
 | PATCH /requests/:id, /requests/:id/active | Edit and pause/reactivate |
 | GET /public/listings | No sign-in: the 12 most valuable listed skins, at most 4 per category, without traders. Cached for 60 s |
-| GET /public/market | No sign-in: same filters, order and pages as `/market`, without traders (allowlisted fields; no asset id, SteamID or inspect link). `owner` and `acceptsOwn` answer 401; `q` does not search trader names. 120/min per address, cached 30 s |
+| GET /public/market | No sign-in: same filters, order and pages as `/market`, without traders (allowlisted fields; no asset id, SteamID or inspect link; `view_code` is the certificate rebuilt without the item's number, for the 3D view). `owner` and `acceptsOwn` answer 401; `q` does not search trader names. 120/min per address, cached 30 s |
 | GET /public/listings/:id | No sign-in: one listing with the same fields, or 404 |
 | GET /me/blocks; PUT, DELETE /me/blocks/:id | Blocked traders. A block hides both from each other, stops offers and messages and closes open offers; agreements stay |
 | POST /auth/logout-all | Close every session of the account |

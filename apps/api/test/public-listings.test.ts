@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeApp } from '../src/app.ts';
 import { testConfig } from './db-target.ts';
+import { MarketplaceService } from '../src/service.ts';
 const origin = 'http://127.0.0.1:3000';
 
 test('visitors see listed skins and never who has them; sign out everywhere closes every session', async () => {
@@ -57,6 +58,12 @@ test('S20-E: visitors browse the whole Market and never learn who has a skin', a
     assert.ok(await byName(headers) > 0);
     assert.equal(await byName(), 0, 'a visitor cannot search by trader');
     for (const q of ['owner=' + String(one.owner_id), 'acceptsOwn=true']) assert.equal((await fetch(url + '/public/market?' + q)).status, 401);
+    // S26-AV: with a certificate, visitors get a copy that says what the weapon wears and not which item it is.
+    const hex = '0008C0C40710' + '81F6BBAEAB01' + '180720C3052806300438D58CFBF10340B7036204080010256204080310251234ABCD';
+    await app.get(MarketplaceService).db.query('UPDATE inventory_items SET inspect_link=$2 WHERE id=(SELECT asset_id FROM listings WHERE id=$1)', [one.listing_id, 'steam://run/730//+csgo_econ_action_preview%20' + hex]);
+    const dressed = await (await fetch(url + '/public/listings/' + String(one.listing_id))).json() as { view_code: string };
+    assert.match(dressed.view_code, /^00180720C3052806300438D58CFBF10340B703620408001025620408031025[0-9A-F]{8}$/);
+    assert.equal(JSON.stringify(dressed).includes('81F6BBAEAB01'), false);
     // One listing by its link, with the same fields, and a clean 404.
     const single = await fetch(url + '/public/listings/' + String(one.listing_id));
     assert.equal(single.status, 200);

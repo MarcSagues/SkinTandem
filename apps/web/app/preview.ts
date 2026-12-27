@@ -12,17 +12,23 @@ export function renderURL(value:string|null,view:'front'|'back',key?:string){
 }
 /** S26-AL: SkinHub's free 3D viewer (https://skinhub.gg/docs/embed). The only site the CSP lets us frame. */
 export const VIEWER_ORIGIN='https://skinhub.gg';
-type Viewable={title:string;wear?:string|null;inspect_link?:string|null;float?:number|string|null;paint_seed?:number|null;paint_index?:number|null};
+type Viewable={title:string;wear?:string|null;inspect_link?:string|null;view_code?:string|null;float?:number|string|null;paint_seed?:number|null;paint_index?:number|null};
+/** What tells the viewer everything that is on the weapon, stickers and charm included. */
+export function viewCode(item:Pick<Viewable,'inspect_link'|'view_code'>):string|null{
+ const link=safeInspectLink(item.inspect_link);
+ return link?link.slice(link.indexOf('%20')+3):/^(?:[0-9A-F]{2}){8,2048}$/.test(item.view_code??'')?item.view_code!:null;
+}
 /**
  * The address of the 3D view of one weapon, knife or pair of gloves, or null when it could show something else.
  * With an inspect link the certificate says it all (stickers, charm, name tag). Visitors without an account never get
- * the link, so theirs is built from what the listing already says in public: name, finish, float and pattern.
+ * the link: they get a copy without the item's number (S26-AV). With neither, name, finish, float and pattern.
  * Only the item and the first view go here: the rest is sent once the viewer answers, so a setting it rejects never hides the skin.
  */
 export function viewerURL(item:Viewable,view:'gun'|'hands'|'agent'='gun'):string|null{
  if(!/^(FN|MW|FT|WW|BS)$/.test(item.wear??'')&&!item.title.startsWith('★'))return null; // cases, stickers, agents…
- const params=new URLSearchParams(),link=safeInspectLink(item.inspect_link);
- if(link)params.set('i',link.slice(link.indexOf('%20')+3));
+ const params=new URLSearchParams();
+ const code=viewCode(item);
+ if(code)params.set('i',code);
  else{
   // Every Doppler phase has the same name: without the finish number the viewer would pick one.
   if(/Doppler/.test(item.title)&&item.paint_index==null)return null;

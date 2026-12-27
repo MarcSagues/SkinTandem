@@ -70,4 +70,6 @@ test('S10-U: the photo view shows the large image and lists every applied sticke
  const live=renderToStaticMarkup(React.createElement(Inspector,{item:{...item,title:'AK-47 | Neon Rider',wear:'FT'},image:'/assets/x.png',close:()=>{}}));
  assert.doesNotMatch(live,/Reference price|ld-viewer-parts/);assert.match(live,/<span>AK-47<\/span><strong>Neon Rider<\/strong>/);
  assert.match(live,/3D view by SkinHub, without the stickers and charm/,'no inspect link: the 3D view says what it lacks');
+ const visitor=renderToStaticMarkup(React.createElement(Inspector,{item:{...item,title:'AK-47 | Neon Rider',wear:'FT',view_code:'00180720C30528063004'},image:'/assets/x.png',close:()=>{}}));
+ assert.doesNotMatch(visitor,/without the stickers|Inspect in game/,'S26-AV: a visitor sees them on the weapon, and still no link');
 });

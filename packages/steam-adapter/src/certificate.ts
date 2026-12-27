@@ -88,6 +88,38 @@ export function decodeCertificate(hex:unknown):Certificate|null{
  if(!stickers||!keychains)return null;
  return {defIndex,paintIndex,paintSeed,paintWear,stickers,keychains};
 }
+/** S26-AV: what a copy for visitors keeps. Weapon, finish, rarity, quality, float, pattern, that it is StatTrak, stickers and
+ * charm. Never the account (1), the item's number on Steam (2), the StatTrak count (10), the name tag (11) nor where it comes
+ * from; a field that Valve adds later stays out until someone adds it here. */
+const PUBLIC_VARINTS=[3,4,5,6,7,8,9],PUBLIC_LISTS=[12,20];
+/** Slot, id, wear, scale, rotation, tint, offsets, pattern, highlight and the sticker inside a slab. */
+const DECORATION_FIELDS=[1,2,3,4,5,6,7,8,9,10,11,12];
+const encodeVarint=(n:number)=>{const out:number[]=[];do{const b=n%128;n=Math.floor(n/128);out.push(n?b|128:b)}while(n);return out};
+function copyFields(map:Map<number,Field[]>,keep:readonly number[]):number[]|null{
+ const out:number[]=[];
+ for(const field of keep)for(const {wire,value} of map.get(field)??[]){
+  if(wire===0&&typeof value==='number'&&Number.isSafeInteger(value))out.push(...encodeVarint(field*8),...encodeVarint(value));
+  else if(wire===5&&typeof value!=='number')out.push(...encodeVarint(field*8+5),...value);
+  else return null;
+ }
+ return out;
+}
+const crc32=(bytes:readonly number[])=>{let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=c&1?(c>>>1)^0xedb88320:c>>>1}return (c^0xffffffff)>>>0};
+/** The same skin in a certificate that does not say which item it is, so a visitor sees its stickers in 3D. Null when unsure. */
+export function anonymousCertificate(hex:unknown):string|null{
+ if(!decodeCertificate(hex))return null;
+ const raw=Uint8Array.from((hex as string).match(/../g)!,h=>parseInt(h,16)),data=raw.map(b=>b^raw[0]!);
+ const map=fields(data.subarray(1,data.length-4))!,proto=copyFields(map,PUBLIC_VARINTS);
+ if(!proto)return null;
+ for(const field of PUBLIC_LISTS)for(const row of map.get(field)??[]){
+  const inner=fields(row.value as Uint8Array),body=inner&&copyFields(inner,DECORATION_FIELDS);
+  if(!body)return null;
+  proto.push(...encodeVarint(field*8+2),...encodeVarint(body.length),...body);
+ }
+ // The public checksum of the community libraries; the key is 0, so nothing is masked.
+ const bytes=[0,...proto],crc=crc32(bytes),check=(((crc&0xffff)^Math.imul(proto.length,crc))>>>0);
+ return [...bytes,check>>>24,(check>>>16)&255,(check>>>8)&255,check&255].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
+}
 /** The certificate of this asset, only when it agrees with Steam's separate seed and float (ADR-011). */
 export function trustedCertificate(properties:unknown,observed:{float:number|null;paintSeed:number|null}):Certificate|null{
  if(!Array.isArray(properties)||properties.length>128)return null;

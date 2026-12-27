@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {decodeCertificate,certificateFinish} from '../src/certificate.ts';
+import {anonymousCertificate,decodeCertificate,certificateFinish} from '../src/certificate.ts';
 import {parseInventoryPage} from '../src/inventory.ts';
 
 // Synthetic certificates only (fictional item ids). Real ones stay out of Git (S07-C handoff).
@@ -89,4 +89,21 @@ test('numeric bounds apply before conversion to a JS number, including uint64 fi
  // A valid 64-bit item identifier is ignored without losing the paint metadata.
  assert.equal(decodeCertificate(cert([...vfield(4,419),16,...Array(9).fill(255),1]))?.paintIndex,419);
  assert.equal(decodeCertificate(cert([...m9(),...bfield(12,deco(1,1,ffield(3,1.5)))])),null);
+});
+
+test('S26-AV: the copy for visitors keeps the skin, its stickers and charm, and nothing that says which item it is',()=>{
+ const skin=[...vfield(3,7),...vfield(4,707),...vfield(5,6),...vfield(6,9),...vfield(7,bits(0.18630345)),...vfield(8,439),...vfield(9,0)];
+ const worn=[...bfield(12,deco(0,7340,[...ffield(3,0.5),...ffield(4,1),...ffield(5,-12),...ffield(7,0.01),...ffield(8,-0.02)])),...bfield(12,deco(3,37)),...bfield(20,deco(0,37,[...ffield(7,9),...vfield(10,82500),...vfield(12,7340)]))];
+ const name=[...Buffer.from('Marc')],secret=[...vfield(10,1337),...bfield(11,name),...vfield(13,119),...vfield(14,8),...vfield(16,4),...vfield(18,99)];
+ const original=cert([...vfield(1,123456),...vfield(2,46000000001),...skin,...secret,...worn,...vfield(30,7)]),copy=anonymousCertificate(original)!;
+ assert.match(copy,/^00[0-9A-F]+$/,'no mask, so what is inside is plain to see');
+ // Exactly the skin and what it wears: nothing else fits in these bytes.
+ assert.equal(copy.slice(0,-8),[0,...skin,...worn].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase());
+ assert.deepEqual(decodeCertificate(copy),decodeCertificate(original));
+ // Two items that only differ in who and which are the same to a visitor.
+ assert.equal(anonymousCertificate(cert([...vfield(1,5),...vfield(2,777),...skin,...worn],0xc3)),copy);
+ assert.equal(anonymousCertificate(copy),copy);
+ // A worn sticker keeps only known fields.
+ assert.equal(anonymousCertificate(cert([...skin,...bfield(12,deco(1,37,vfield(20,46000000)))])),anonymousCertificate(cert([...skin,...bfield(12,deco(1,37))])));
+ for(const bad of [null,'','zz',original.slice(0,20)+'FF'])assert.equal(anonymousCertificate(bad),null);
 });

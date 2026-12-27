@@ -6,7 +6,7 @@ import {type AgreementReason,type Api,type Dispute,type MyAgreementCase,type MyS
 export const REPORT_REASONS:Record<string,string>={SCAM_ATTEMPT:tr('Scam attempt'),PHISHING_LINK:tr('Phishing or suspicious link'),IMPERSONATION:tr('Impersonation'),HARASSMENT:tr('Harassment'),SPAM:tr('Spam'),MISLEADING_LISTING:tr('Misleading listing'),OTHER:tr('Other')};
 export const DISPUTE_REASONS:Record<string,string>={ITEMS_NOT_RECEIVED:tr('Items not received'),WRONG_ITEMS:tr('Wrong items in Steam'),TRADE_REVERSED:tr('Trade reversed'),COUNTERPARTY_UNRESPONSIVE:tr('Other trader not responding'),OTHER:tr('Other')};
 
-function useEscape(close:()=>void){useEffect(()=>{const h=(e:KeyboardEvent)=>{if(e.key==='Escape')close()};window.addEventListener('keydown',h);return()=>window.removeEventListener('keydown',h)},[close])}
+function useEscape(close:()=>void){useEffect(()=>{const h=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!document.querySelector('.info-pop[data-placed]'))close()};window.addEventListener('keydown',h);return()=>window.removeEventListener('keydown',h)},[close])}
 
 function Dialog({label,title,onClose,children,footer}:{label:string;title:string;onClose:()=>void;children:React.ReactNode;footer:React.ReactNode}){
  useEscape(onClose);
@@ -20,7 +20,7 @@ export function ReportDialog({api,targetKind,targetId,subject,onClose}:{api:Api;
  const needsNote=reason==='OTHER'&&!note.trim();
  async function submit(){setBusy(true);setErr('');try{await api('/reports','POST',{targetKind,targetId,reason,...(note.trim()?{note:note.trim()}:{})});setDone(true)}catch(e){setErr(e instanceof Error?e.message:tr('Report failed'))}finally{setBusy(false)}}
  const what=targetKind==='MESSAGE'?'message':targetKind==='LISTING'?'listing':'trader';
- if(done)return <Dialog label={tr('Report {0}',what)} title={tr('Report sent')} onClose={onClose} footer={<button className="btn primary" onClick={onClose}>{tr('Close')}</button>}><p>{tr('A moderator will review it.')}{' '}{subject} {' '}{tr('is not told who reported them.')}</p><p className="small muted">{tr('Reports do not change any trade or Steam status.')}</p></Dialog>;
+ if(done)return <Dialog label={tr('Report {0}',what)} title={tr('Report sent')} onClose={onClose} footer={<button className="btn primary" onClick={onClose}>{tr('Close')}</button>}><p>{tr('A moderator will review it.')}{' '}{subject} {' '}{tr('is not told who reported them.')}</p></Dialog>;
  return <Dialog label={tr('Report {0}',what)} title={tr('Report {0}',what)} onClose={onClose} footer={<><button className="btn outline" onClick={onClose}>{tr('Cancel')}</button><button className="btn primary" disabled={busy||needsNote} onClick={()=>void submit()}>{tr('Send report')}</button></>}>
   <p className="small">{tr('About')}{' '}<strong>{subject}</strong>{tr('. If you are being asked for a password, API key or a link outside Steam, stop and report it.')}</p>
   <label className="field">{tr('Reason')}<select className="select" value={reason} onChange={e=>setReason(e.target.value)}>{reasons.map(r=><option key={r} value={r}>{REPORT_REASONS[r]}</option>)}</select></label>
@@ -33,7 +33,7 @@ export function DisputeDialog({api,tradeId,onClose,onDone}:{api:Api;tradeId:stri
  const [reason,setReason]=useState('ITEMS_NOT_RECEIVED'),[note,setNote]=useState(''),[busy,setBusy]=useState(false),[err,setErr]=useState('');
  async function submit(){setBusy(true);setErr('');try{await api(`/trades/${tradeId}/disputes`,'POST',{reason,note:note.trim()});onDone()}catch(e){setErr(e instanceof Error?e.message:tr('Dispute failed'))}finally{setBusy(false)}}
  return <Dialog label={tr('Open dispute')} title={tr('Open a dispute')} onClose={onClose} footer={<><button className="btn outline" onClick={onClose}>{tr('Cancel')}</button><button className="btn primary" disabled={busy||!note.trim()} onClick={()=>void submit()}>{tr('Open dispute')}</button></>}>
-  <p className="small">{tr('A moderator reviews the agreement, the chat and what both of you report. The other trader is notified. The trade status and Steam verification do not change.')}</p>
+  <p className="small">{tr('A moderator will read the agreement and the chat. The other trader is notified.')}</p>
   <label className="field">{tr('Reason')}<select className="select" value={reason} onChange={e=>setReason(e.target.value)}>{Object.entries(DISPUTE_REASONS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
   <label className="field">{tr('What happened? (required)')}<textarea rows={4} maxLength={1000} value={note} onChange={e=>setNote(e.target.value)}/></label>
   {err&&<div className="safety-notice" role="alert">{err}</div>}

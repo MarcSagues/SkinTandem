@@ -17,6 +17,6 @@ export default function SwapStage({items}:{items:StageItem[]}){
   <span className="slab-side">{tr(side===0?'You offer':'You receive')}</span><Pic key={x.title+x.price_minor} size="lg" item={x}/><span className="slab-name">{x.title.replace('★ ','')}</span><span className="sr-only">{tr('Change this skin')}</span></button>;
  return <section className="stage" aria-label={tr('Try a swap')}><div className="stage-slabs">{slab(0,give)}{slab(1,get)}</div>
   {give.price_minor!=null&&get.price_minor!=null&&<Seam give={give.price_minor} get={get.price_minor} giveText={money(give.price_minor)} getText={money(get.price_minor)}/>}
-  <p>{real?tr('Skins on the Market now, with their estimated value. Press one to change it.'):tr('An example. Press a skin to change it.')}</p></section>;
+  <p>{real?tr('On the Market now. Press a skin to change it.'):tr('An example. Press a skin to change it.')}</p></section>;
 }
 

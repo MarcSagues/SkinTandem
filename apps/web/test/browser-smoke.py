@@ -257,7 +257,7 @@ with sync_playwright() as p:
     page.get_by_role("button",name="Discard",exact=True).click()
     expect(page.get_by_role("switch",name="Show me in Traders")).to_be_checked()
     places.get_by_role("button",name="Listings").click()
-    page.get_by_label("Asking margin").fill("8,5")
+    page.get_by_role("textbox",name="Asking margin").fill("8,5")
     page.get_by_role("button",name="Save changes",exact=True).click()
     expect(page.get_by_text("Changes saved",exact=True)).to_be_visible()
     places.get_by_role("button",name="Steam").click()

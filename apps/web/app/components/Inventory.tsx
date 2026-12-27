@@ -1,5 +1,6 @@
 'use client';
 import {tr,trServer,intl} from '../i18n';
+import Info from './Info';
 import {useMode} from '../mode';
 import {compareEstimate} from '../trade-view';
 
@@ -145,11 +146,10 @@ export default function Inventory({inventory,api,refresh,onOpenSetup,toList}:Inv
    <select className="select sort" aria-label={tr('Sort inventory')} value={order} onChange={e=>setOrder(e.target.value as typeof order)}><option value="value-high">{tr('Highest value')}</option><option value="value-low">{tr('Lowest value')}</option><option value="name">{tr('Name')}</option></select>
    <button type="button" className="btn outline inv-all" disabled={!selectable.length} onClick={()=>setSelected(chosen.length>=selectable.length?[]:selectable.map(x=>x.id))}>{chosen.length&&chosen.length>=selectable.length?tr('Clear selection'):tr('Select all ({0})',selectable.length)}</button>
   </div>
-  {selectable.length>1&&!chosen.length&&<p className="inv-hint">{tr('Tap the skins you want to change together.')}</p>}
   {bulk&&<BulkList defaults={defaults} items={chosen.slice(0,1000)} api={api} onClose={()=>setBulk(false)} onDone={async message=>{setBulk(false);setSelected([]);await refresh();setFeedback(message)}}/>}
   {bulkEdit&&<BulkList edit defaults={defaults} items={chosen.slice(0,1000)} api={api} onClose={()=>setBulkEdit(false)} onDone={async message=>{await refresh();setBulkEdit(false);setSelected([]);setFeedback(message)}}/>}
   {unlisting&&<LocalModal title={chosen.length===1?tr('Take 1 skin off the Market?'):tr('Take {0} skins off the Market?',chosen.length)} onClose={()=>{if(!busy)setUnlisting(false)}} footer={<><button className="btn" onClick={()=>setUnlisting(false)} disabled={busy}>{tr('Cancel')}</button><button className="btn primary" onClick={()=>void unlist()} disabled={busy}>{busy?tr('Saving…'):tr('Take off the Market')}</button></>}><div className="inv-confirm"><Pics items={chosen.slice(0,5)} size="md"/><p>{tr('They go back to My skins. Offers you already received stay open.')}</p></div></LocalModal>}
-  {filtered.length?<div className={'invgrid'+(chosen.length?' selecting':'')}>{ordered.slice(0,more.shown).map(item=><Fragment key={item.id}>{item.id===firstLocked&&<h2 className="inv-part">{tr('Not available yet')} <span>{lockedOnes.length}</span><small>{tr('Locked by Steam, in an agreement or still to sync.')}</small></h2>}<InventoryCard item={item} margin={defaults.defaultMarginPct} on={ticked.has(item.id)} can={pickable.has(item.id)} busy={busy} toggle={toggle} open={onOpen} hide={onHide}/></Fragment>)}{more.shown<filtered.length&&<div ref={more.ref} className="more-mark" aria-hidden="true"/>}</div>:query.trim()?<div className="empty"><h3>{tr('No skins found')}</h3>
+  {filtered.length?<div className={'invgrid'+(chosen.length?' selecting':'')}>{ordered.slice(0,more.shown).map(item=><Fragment key={item.id}>{item.id===firstLocked&&<h2 className="inv-part">{tr('Not available yet')} <span>{lockedOnes.length}</span><Info about={tr('Not available yet')}>{tr('Locked by Steam, in an agreement or still to sync.')}</Info></h2>}<InventoryCard item={item} margin={defaults.defaultMarginPct} on={ticked.has(item.id)} can={pickable.has(item.id)} busy={busy} toggle={toggle} open={onOpen} hide={onHide}/></Fragment>)}{more.shown<filtered.length&&<div ref={more.ref} className="more-mark" aria-hidden="true"/>}</div>:query.trim()?<div className="empty"><h3>{tr('No skins found')}</h3>
    {mode==='steam'&&view==='items'&&query.trim().length>=3&&query.trim().length<=100&&
     <MissingItemCheck key={query.trim()} title={query.trim()} api={api} refresh={refresh}/>}
    <button className="btn" onClick={()=>setQuery('')}>{tr('Clear filters')}</button></div>

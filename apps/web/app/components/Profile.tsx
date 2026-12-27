@@ -2,6 +2,7 @@
 // S10-M (Marc, 2026-12-21): a compact trader profile. Only facts that exist are shown; listings are visible at once
 // as Market cards; the Steam trading setup lives in Settings.
 import {tr,intl} from '../i18n';
+import Info from './Info';
 import Avatar from './Avatar';
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {ReportDialog} from './ModerationDialogs';
@@ -78,7 +79,7 @@ export default function Profile({id,actor,api,onOwnInventory,onMakeOffer,onSetti
     :!page&&loading?<CardSkeleton count={5} label={tr('Loading skins…')}/>
     :<div className="empty compact">{blocked?tr('You blocked this trader.'):own?tr('You have no listings yet.'):tr('{0} has no listings right now.',name)}</div>}
    {page?.nextCursor&&<div className="market-more" ref={setMark}><button className="btn" disabled={loading} onClick={()=>void load(page.nextCursor)}>{loading?tr('Loading…'):tr('Load more')}</button></div>}
-   {!blocked&&!!page&&!page.nextCursor&&rest.length>0&&<><h2 className="profile-listed">{tr('Also has')}<span>{rest.length}</span><small>{tr('Not listed, but you can ask for them in an offer.')}</small></h2><div className="marketgrid profile-grid">{grid(rest.slice(0,more.shown).map(asListing))}{more.shown<rest.length&&<div ref={more.ref} className="more-mark" aria-hidden="true"/>}</div></>}
+   {!blocked&&!!page&&!page.nextCursor&&rest.length>0&&<><h2 className="profile-listed">{tr('Also has')}<span>{rest.length}</span><Info about={tr('Also has')}>{tr('Not listed, but you can ask for them in an offer.')}</Info></h2><div className="marketgrid profile-grid">{grid(rest.slice(0,more.shown).map(asListing))}{more.shown<rest.length&&<div ref={more.ref} className="more-mark" aria-hidden="true"/>}</div></>}
   </section>}
   {blocking&&profile&&<LocalModal title={tr('Block {0}?',name)} onClose={()=>!busy&&setBlocking(false)} footer={<><button className="btn outline" disabled={busy} onClick={()=>setBlocking(false)}>{tr('Cancel')}</button><button className="btn danger" disabled={busy} onClick={()=>void setBlocked(true)}>{tr('Block')}</button></>}><p>{tr('You will not see each other\'s listings or requests, and neither can send offers or messages. Open offers between you are closed.')}</p><p className="muted">{tr('They are not told. You can undo it here or in Settings.')}</p></LocalModal>}
   {reporting&&profile&&<ReportDialog api={api} targetKind="USER" targetId={id} subject={name} onClose={()=>setReporting(false)}/>}

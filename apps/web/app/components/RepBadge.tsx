@@ -2,6 +2,7 @@
 // S26-AC (Marc): "Confirmed trader". The trader asks and a moderator decides by hand; the badge says when, and that it is no guarantee.
 import {useEffect,useState} from 'react';
 import {tr,intl} from '../i18n';
+import Info from './Info';
 import type {Api} from '../api-types';
 
 const day=(v:string)=>new Date(v).toLocaleDateString(intl,{day:'numeric',month:'short',year:'numeric'});
@@ -18,12 +19,10 @@ export function RepBadgeRequest({api,moderator,row=false,onChanged,onGranted}:{a
  async function send(method:'POST'|'DELETE'){setBusy(true);setErr('');try{setMine(await api<Mine>('/me/rep-badge',method));onChanged?.()}catch(e){setErr(e instanceof Error?e.message:tr('Could not save'))}finally{setBusy(false)}}
  const wait=mine.status==='DECLINED'&&mine.askAgainAt&&new Date(mine.askAgainAt).getTime()>Date.now()?mine.askAgainAt:null;
  const can=!moderator&&(mine.status==='NONE'||(mine.status==='DECLINED'&&!wait));
- const body=<><div><strong>{tr('Confirmed trader')}</strong>
-   <p>{moderator&&mine.status==='NONE'?tr('You decide who gets this badge, so your own account cannot ask for it. The requests are in Moderation.')
-    :mine.status==='PENDING'?tr('Requested. We will look at it and let you know.')
-    :mine.status==='GRANTED'?tr('You are one since {0}. It shows on your profile and your listings, and in Traders if you turned that on.',day(mine.checkedAt!))
-    :wait?tr('Not for now. You can ask again from {0}.',day(wait))
-    :tr('Ask for the badge that tells others you are a trader with a good reputation. A person at SkinTandem looks at your public reputation as a trader, with your SteamID, and decides.')}</p>
+ const body=<><div><span className="set-name"><strong>{tr('Confirmed trader')}</strong><Info about={tr('Confirmed trader')}>{moderator?tr('You decide who gets this badge, so your own account cannot ask for it. The requests are in Moderation.'):tr('Ask for the badge that tells others you are a trader with a good reputation. A person at SkinTandem looks at your public reputation as a trader, with your SteamID, and decides.')}</Info></span>
+   {(mine.status==='PENDING'||mine.status==='GRANTED'||wait)&&<p>{mine.status==='PENDING'?tr('Requested. We will look at it and let you know.')
+    :mine.status==='GRANTED'?tr('You are one since {0}. It shows on your profile and your listings, and in Traders.',day(mine.checkedAt!))
+    :tr('Not for now. You can ask again from {0}.',day(wait!))}</p>}
    {err&&<p role="alert" className="rep-error">{err}</p>}</div>
   {can?<button className="btn sm" disabled={busy} onClick={()=>void send('POST')}>{tr('Ask for the badge')}</button>
    :mine.status!=='DECLINED'&&mine.status!=='NONE'&&<button className="btn sm outline" disabled={busy} onClick={()=>void send('DELETE')}>{mine.status==='PENDING'?tr('Withdraw the request'):tr('Remove the badge')}</button>}

@@ -3,6 +3,7 @@
 import {parsePercent} from '../percent';
 import {useState,type FormEvent} from 'react';
 import {tr} from '../i18n';
+import Info from './Info';
 import {askingPrice,minimumOffer,DEFAULT_MARGIN_PCT} from '../listing-terms';
 import {currencySymbol,fromEuroCents,toEuroCents} from '../currency';
 import {type Item,categories,money,SkinVisual,AppliedStickers,LocalModal,Availability,PriceTag} from './Market';
@@ -57,14 +58,14 @@ export default function EditListing({item:editing,api,defaults,onClose,onSaved}:
    <form id="mi-listing-form" onSubmit={e=>void save(e)} className="mi-listing-form">
     <h3>{tr('What would you accept in exchange?')}</h3>
     <div className="mi-wants-options">{[
-      ['open',tr('Open to offers'),tr('Any suitable offer')],['category',tr('Any category'),tr('A knife, glove or other category')],
-      ['item',tr('Specific skin'),tr('Name the skin you want')],['range',tr('Value range'),tr('Offer estimate within a range')]
-     ].map(([kind,label,description])=><label key={kind} className={`mi-wants-choice${form.kind===kind?' selected':''}`}><input type="radio" name="wants-kind" checked={form.kind===kind} onChange={()=>patch({kind:kind as WantKind})}/><span><strong>{label}</strong><small>{description}</small></span></label>)}</div>
+      ['open',tr('Open to offers')],['category',tr('Any category')],
+      ['item',tr('Specific skin')],['range',tr('Value range')]
+     ].map(([kind,label])=><label key={kind} className={`mi-wants-choice${form.kind===kind?' selected':''}`}><input type="radio" name="wants-kind" checked={form.kind===kind} onChange={()=>patch({kind:kind as WantKind})}/><span><strong>{label}</strong></span></label>)}</div>
     {form.kind==='category'&&<label className="field">{tr('Accepted category')}<select className="select" value={form.category} onChange={e=>patch({category:e.target.value})}>{categories.filter(c=>c.id!=='all').map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
     {form.kind==='item'&&<div className="field">{tr('The skin you want')}<SkinField api={api} value={form.title} onChange={title=>{setError('');patch({title})}}/></div>}
-    {form.kind==='range'&&<><div className="rangefields"><label className="field">{tr('Minimum ({0})',currencySymbol)}<input inputMode="decimal" className="input" value={form.min} onChange={e=>patch({min:e.target.value})} required/></label><label className="field">{tr('Maximum ({0})',currencySymbol)}<input inputMode="decimal" className="input" value={form.max} onChange={e=>patch({max:e.target.value})} required/></label></div><small>{tr('These are estimated item values, not cash payments.')}</small></>}
+    {form.kind==='range'&&<div className="rangefields"><label className="field">{tr('Minimum ({0})',currencySymbol)}<input inputMode="decimal" className="input" value={form.min} onChange={e=>patch({min:e.target.value})} required/></label><label className="field">{tr('Maximum ({0})',currencySymbol)}<input inputMode="decimal" className="input" value={form.max} onChange={e=>patch({max:e.target.value})} required/></label></div>}
     <ListingTermsFields form={form} item={editing} patch={patch}/>
-    {!editing.listed&&<small className="muted">{tr('With skins on the Market you also appear in Traders, with the estimated value of those skins. You can turn that off in Settings.')}</small>}
+    {!editing.listed&&<p className="muted mi-also">{tr('You will also appear in Traders.')}<Info about={tr('Traders')}>{tr('With skins on the Market you also appear in Traders, with the estimated value of those skins. You can turn that off in Settings.')}</Info></p>}
     {error&&<div className="mi-feedback red" role="alert">{error}</div>}
    </form>
   </LocalModal>;
@@ -75,13 +76,13 @@ function ListingTermsFields({form,item,patch}:{form:ListingForm;item:Item;patch:
  const margin=parsePercent(form.margin),discount=form.discount.trim()===''?null:parsePercent(form.discount);
  const preview={...item,listing_id:'preview',ask_margin_pct:Number.isFinite(margin)?margin:DEFAULT_MARGIN_PCT,ask_minor:form.own?ownCents(form.price):null,max_discount_pct:discount!==null&&Number.isFinite(discount)?discount:null};
  const ask=form.own&&!preview.ask_minor?null:askingPrice(preview),min=ask===null?null:minimumOffer(preview);
- return <fieldset className="listing-terms"><legend>{tr('Price')}</legend>
+ return <fieldset className="listing-terms"><legend>{tr('Price')}<Info about={tr('Price')}><span>{tr('A fixed price suits a rare pattern, float or stickers. The trade balance still uses the estimate.')}</span><span>{tr('Offers under your maximum discount show a warning to both sides. They are never blocked.')}</span></Info></legend>
   <div className="segment price-mode" role="group" aria-label={tr('How to set the price')}>{([[false,tr('Margin on the estimate')],[true,tr('Fixed price')]] as const).map(([own,label])=><button type="button" key={label} aria-pressed={form.own===own} className={form.own===own?'active':''} onClick={()=>patch({own,...(own&&!form.price&&ask!==null?{price:fromEuroCents(ask)}:{})})}>{label}</button>)}</div>
   <div className="rangefields">
    {form.own?<label className="field">{tr('Your price ({0})',currencySymbol)}<input inputMode="decimal" className="input" value={form.price} onChange={e=>patch({price:e.target.value})} required/></label>
    :<label className="field">{tr('Asking margin (%)')}<input inputMode="text" className="input" value={form.margin} onChange={e=>patch({margin:e.target.value})} required/></label>}
    <label className="field">{tr('Maximum discount (%)')}<input inputMode="decimal" className="input" placeholder={tr('No minimum')} value={form.discount} onChange={e=>patch({discount:e.target.value})}/></label>
   </div>
-  <small>{form.own?tr('For a rare pattern, float or stickers. Others see your price and how far it is from the estimate, which the trade balance still uses.'):ask===null?tr('This skin has no estimate yet. Set a fixed price if you want to show one.'):tr('Asking {0} (estimate {1}{2} %).',money(ask),form.margin.trim()&&margin>=0?'+':'',form.margin||0)} {min!==null?tr('Offers below {0} show a warning to both sides; they are never blocked.',money(min)):tr('No minimum: any offer can be sent.')}</small>
+  <small>{form.own?'':ask===null?tr('This skin has no estimate yet. Set a fixed price if you want to show one.'):tr('Asking {0} (estimate {1}{2} %).',money(ask),form.margin.trim()&&margin>=0?'+':'',form.margin||0)} {min!==null&&tr('Warning below {0}.',money(min))}</small>
  </fieldset>;
 }

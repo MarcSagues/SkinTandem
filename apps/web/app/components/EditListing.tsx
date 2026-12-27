@@ -64,7 +64,7 @@ export default function EditListing({item:editing,api,defaults,onClose,onSaved}:
     {form.kind==='item'&&<div className="field">{tr('The skin you want')}<SkinField api={api} value={form.title} onChange={title=>{setError('');patch({title})}}/></div>}
     {form.kind==='range'&&<><div className="rangefields"><label className="field">{tr('Minimum ({0})',currencySymbol)}<input inputMode="decimal" className="input" value={form.min} onChange={e=>patch({min:e.target.value})} required/></label><label className="field">{tr('Maximum ({0})',currencySymbol)}<input inputMode="decimal" className="input" value={form.max} onChange={e=>patch({max:e.target.value})} required/></label></div><small>{tr('These are estimated item values, not cash payments.')}</small></>}
     <ListingTermsFields form={form} item={editing} patch={patch}/>
-    {!editing.listed&&<small className="muted">{tr('With skins on the Market you also appear in Traders, with the estimated value of your inventory. You can turn that off in Settings.')}</small>}
+    {!editing.listed&&<small className="muted">{tr('With skins on the Market you also appear in Traders, with the estimated value of those skins. You can turn that off in Settings.')}</small>}
     {error&&<div className="mi-feedback red" role="alert">{error}</div>}
    </form>
   </LocalModal>;

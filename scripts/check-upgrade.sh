@@ -46,7 +46,7 @@ last=$(basename "$(ls infra/db/migrations/*.sql | tail -n 1)" .sql)
 is 'new schema' "$(schema)" "$last"
 is 'the code is the new one' "$(cmp scripts/deploy.sh "$src/scripts/deploy.sh" && echo same)" same
 is 'secrets untouched' "$(grep -v '^SITE_' "$env" | cmp - /tmp/env.before && echo same) $(stat -c %a "$env")" 'same 600'
-is 'data kept, Traders emptied' "$(sql 'SELECT (SELECT count(*) FROM users), (SELECT bool_or(show_in_traders) FROM user_settings)')" '2|f'
+is 'data kept, Traders not decided yet' "$(sql 'SELECT (SELECT count(*) FROM users), (SELECT bool_or(show_in_traders) FROM user_settings)')" '2|'
 is 'closed for everybody' "$(front /)" '200 closed'
 is 'legal pages answer' "$(front /terms) $(curl -ks https://skintandem.lvh.me/terms | grep -c 'CI Operator')" '200  1'
 is 'the private link lets you in' "$(curl -ksS -o /dev/null -w '%{http_code}' "https://skintandem.lvh.me/entrar/$(sed -n 's/^SITE_PASS=//p' "$env")")" 302

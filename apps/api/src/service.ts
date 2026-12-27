@@ -1,4 +1,5 @@
 import {REP_BADGE_AT} from './rep-badge.ts';
+import {anonymousCertificate} from '../../../packages/steam-adapter/src/certificate.ts';
 import { BLOCKED_PAIR,assertNotBlocked } from './blocks.ts';
 import { randomUUID } from 'node:crypto';
 import type { Database, SQL, Row } from './db.ts';
@@ -72,7 +73,9 @@ const SAID_DONE=`ARRAY(SELECT e.actor_id FROM trade_events e WHERE e.trade_id=t.
  * carries the SteamID) never leave, and a field added later stays private until someone adds it here. */
 const PUBLIC_FIELDS=['listing_id','title','category','wear','phase','float','paint_seed','paint_index','float_source','seed_source','finish_source','price_minor','currency','price_known','price_source','price_observed_at','price_state','quote_listings','accessory_prices',
  'stickers','attachments','catalog_key','source','icon_path','rarity','rarity_color','collection','tradable','listed','wanted_kind','wanted_category','wanted_title','wanted_min_minor','wanted_max_minor','ask_margin_pct','ask_minor','max_discount_pct'] as const;
-const publicListing=(x:Record<string,unknown>):Row=>({...Object.fromEntries(PUBLIC_FIELDS.filter(k=>x[k]!==undefined).map(k=>[k,x[k]])),id:x.listing_id,mine:false,accepts_items_i_own:false});
+/** S26-AV (Marc): the certificate without the item's number, so visitors see the stickers and charm in 3D too. */
+const viewCode=(link:unknown)=>typeof link==='string'?anonymousCertificate(link.slice(link.indexOf('%20')+3)):null;
+const publicListing=(x:Record<string,unknown>):Row=>({...Object.fromEntries(PUBLIC_FIELDS.filter(k=>x[k]!==undefined).map(k=>[k,x[k]])),view_code:viewCode(x.inspect_link),id:x.listing_id,mine:false,accepts_items_i_own:false});
 const eligible=`(i.tradable AND i.removed_at IS NULL AND ${currentInventory})`;
 const inventoryColumns='i.id,i.owner_id,i.catalog_key,i.title,i.category,i.wear,i.float,i.phase,i.price_minor,i.currency,i.listed,i.source,i.sampled_at,i.price_known,i.price_source,i.price_observed_at,i.paint_seed,i.paint_index,i.inspect_link,i.float_source,i.seed_source,i.finish_source,i.float_observed_at,i.seed_observed_at,i.finish_observed_at,i.stickers,i.attachments,i.steam_asset_id,i.icon_path,i.removed_at,i.price_state,i.quote_listings,i.accessory_prices';
 const MARKET_SELECT=`SELECT i.*, l.id AS listing_id,l.wanted_kind,l.wanted_category,l.wanted_title,l.wanted_min_minor,l.wanted_max_minor,l.ask_margin_pct::float8 AS ask_margin_pct,l.ask_minor,l.max_discount_pct::float8 AS max_discount_pct,u.display_name AS owner_name,u.avatar_hash AS owner_avatar,${REP_BADGE_AT('u.id')} AS owner_rep_at FROM listings l JOIN valued_inventory_items i ON i.id=l.asset_id JOIN users u ON u.id=l.owner_id WHERE l.status='active' AND i.listed=TRUE AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations res WHERE res.asset_id=i.id) AND NOT ${RESTRICTED_NOW('l.owner_id')}`;

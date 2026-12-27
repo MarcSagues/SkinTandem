@@ -125,3 +125,9 @@ test('S26-AT: a new agent or gloves are woken up without moving the hands',async
   for(const [i,v] of seen.entries())assert.ok(Math.abs(v-x)<=.0011&&v>=RANGES.vmX[0]&&v<=RANGES.vmX[1]&&v!==(seen[i-1]??x))}
  assert.ok([...NUDGES].every((ms,i)=>i===0||ms>NUDGES[i-1]!));
 });
+test('S26-AV: a visitor sees the stickers from the copy without the item number, and the link wins when there is one',()=>{
+ const code='00180720C3052806300438D58CFBF10340B70362040800102512345678',ak={title:'AK-47 | Neon Rider',wear:'FT',float:.18,paint_seed:439};
+ assert.deepEqual(q(viewerURL({...ak,view_code:code})),{i:code,hostloading:'1'});
+ assert.equal(q(viewerURL({...ak,inspect_link:link,view_code:code})).i,link.split('%20')[1]);
+ for(const view_code of [null,'','<script>','00zz'])assert.equal(q(viewerURL({...ak,view_code})).hash,'AK-47 | Neon Rider');
+});

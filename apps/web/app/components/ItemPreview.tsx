@@ -3,7 +3,7 @@ import {tr} from '../i18n';
 import {useCallback,useEffect,useRef,useState,type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
 import {safeInspectLink,itemDetailText,type ItemDetails,type Decoration} from '../api-types';
-import {inspectURL,viewerURL} from '../preview';
+import {inspectURL,viewCode,viewerURL} from '../preview';
 import Viewer3D from './Viewer3D';
 import {readMode,type ViewName} from '../viewer-options';
 import {decorationLines} from '../accessories';
@@ -107,7 +107,7 @@ export function InspectViewer({item,image,close}:Props&{close:()=>void}){
    </div>}
    {!live&&parts.length>0&&<ul className="ld-viewer-parts" aria-label={tr('Applied stickers and charm')}>{parts.map(({part,kind},i)=>{const lines=decorationLines(part,kind,item.accessory_prices);return <li key={i}>
     <Decal part={part} kind={kind} prices={item.accessory_prices}/><span><strong>{lines[0]}</strong>{lines.length>1&&<small>{lines.slice(1).join(' · ')}</small>}</span></li>})}</ul>}
-   <footer className={live?(parts.length>0&&!inspect?'live lacks':'live'):undefined}>{live?<><span>{mode==='hands'?tr('First-person view, as in the game'):tr('Drag to turn it · scroll or pinch to zoom')}</span><span className="ld-viewer-credit">{parts.length>0&&!inspect?tr('3D view by SkinHub, without the stickers and charm'):tr('3D view by SkinHub')}</span></>:<><span><span className="touch-only">{tr('Tap to zoom')}</span><span className="mouse-only">{zoom?tr('Click to zoom out'):tr('Click to zoom · move the mouse to look around')}</span></span><span>{parts.length?tr('Exact sticker placement depends on the weapon model')+(link?tr('; Inspect in game shows it as Steam does.'):'.'):tr('Steam\'s image.')}</span></>}</footer>
+   <footer className={live?(parts.length>0&&!viewCode(item)?'live lacks':'live'):undefined}>{live?<><span>{mode==='hands'?tr('First-person view, as in the game'):tr('Drag to turn it · scroll or pinch to zoom')}</span><span className="ld-viewer-credit">{parts.length>0&&!viewCode(item)?tr('3D view by SkinHub, without the stickers and charm'):tr('3D view by SkinHub')}</span></>:<><span><span className="touch-only">{tr('Tap to zoom')}</span><span className="mouse-only">{zoom?tr('Click to zoom out'):tr('Click to zoom · move the mouse to look around')}</span></span><span>{parts.length?tr('Exact sticker placement depends on the weapon model')+(link?tr('; Inspect in game shows it as Steam does.'):'.'):tr('Steam\'s image.')}</span></>}</footer>
   </div>
  </div>;
 }

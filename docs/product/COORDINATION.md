@@ -154,6 +154,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-AT | P1 | VERIFY | Claude | - | Viewer3D.tsx, viewer-options.ts, viewer-3d.test.ts, ADR-021 | Marc (2026-12-26): en el móvil, el agente nuevo no salía hasta disparar, o tardaba mucho. |
 | S26-AU | P1 | VERIFY | Claude | - | ItemPreview.tsx, listing-detail.css, viewer-3d.css, item-details.test.ts | Marc (2026-12-26): al inspeccionar, quitar la lista de stickers y mejorar la barra superior. |
 | S26-AW | P1 | VERIFY | Claude | - | Market.tsx, LookingFor.tsx, SkinPicker.tsx, ListingDetail.tsx, EditListing.tsx, Swap.tsx, item-catalog.ts, market-index.ts, trader-directory.ts, 039_traders_default.sql, privacidad | Marc (2026-12-27): barra de guardar que no mueve el pie, buscador con imágenes en el Mercado y en «Skin concreta», scroll solo en la lista de la ficha, desgastes que existen, cinco huecos de pegatinas, ocultar mis skins, StatTrak/Souvenir excluyentes y Traders por defecto con skins publicadas. |
+| S26-AV | P1 | VERIFY | Claude | - | certificate.ts, service.ts, preview.ts, ItemPreview.tsx, privacy, ADR-021 | Marc (2026-12-27): sin iniciar sesión también se tienen que ver los stickers en el 3D. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

@@ -28,7 +28,7 @@ test('S26-AC: a trader asks, a moderator decides by hand, and the badge shows on
     const market = await svc.market('alice') as unknown as { owner_id: string; owner_rep_at: unknown; listing_id: string }[], his = market.find(x => x.owner_id === 'bob')!;
     assert.ok(his.owner_rep_at, 'on his listings');
     assert.equal('owner_rep_at' in (await svc.publicListing(his.listing_id) as object), false, 'a visitor learns nothing about the owner');
-    const dir = new TraderDirectory(db); for (const u of ['alice', 'bob']) await dir.setVisible(u, true);
+    const dir = new TraderDirectory(db); for (const u of ['alice', 'bob']) await dir.setVisible(u, true); await dir.setVisible('charlie', false);
     const names = async (only: boolean) => (await dir.list('alice', '', 0, only)).items.map(x => [x.id, !!x.rep_badge_at]).sort();
     assert.deepEqual(await names(false), [['alice', false], ['bob', true]]);
     assert.deepEqual(await names(true), [['bob', true]]); assert.equal((await dir.list('alice', '', 0, true)).total, 1);

@@ -68,7 +68,12 @@ export class MarketIndex {
   by(sort: Sort): IndexRow[] { let s = this.sorted.get(sort); if (!s) this.sorted.set(sort, s = [...this.rows!].sort(ORDER[sort])); return s; }
 }
 
-export type IndexFilter = { category?: string; q?: string; wear: string[]; acceptsCategory?: string; owner?: string; weapon?: string; skin?: string; minPrice?: number; maxPrice?: number; minFloat?: number; maxFloat?: number; special: string[]; sticker?: string; charm?: string; sort: Sort };
+/** One different applied sticker for every name asked for, whatever its position. */
+export function eachItsOwn(wanted: ((name: string) => boolean)[], applied: readonly string[]): boolean {
+  const [first, ...rest] = wanted;
+  return !first || (wanted.length <= applied.length && applied.some((name, i) => first(name) && eachItsOwn(rest, applied.filter((_, j) => j !== i))));
+}
+export type IndexFilter = { category?: string; q?: string; wear: string[]; acceptsCategory?: string; owner?: string; weapon?: string; skin?: string; minPrice?: number; maxPrice?: number; minFloat?: number; maxFloat?: number; special: string[]; sticker?: string[]; charm?: string; sort: Sort };
 type SkinCard = { name: string; weapon: string; count: number; minPrice: number | null; icon: string | null; color: string | null; wears: Record<string, number> };
 export type Found = { ids: IndexRow[]; counts: Record<string, number>; icons: Record<string, string>; weapons: Record<string, Record<string, number>>; skins: SkinCard[] };
 const names = (list: unknown): string[] => Array.isArray(list) ? list.map(v => typeof v === 'string' ? v : (v as { name?: string })?.name ?? '').filter(Boolean) : [];
@@ -78,13 +83,13 @@ function matcher(q: string) { const seen = new Map<string, boolean>(); return (s
 
 /** Filters, counts and skin cards of the Market. `keep`: what depends on who is looking (blocks, "accepts items I own"). */
 export function findListings(rows: readonly IndexRow[], f: IndexFilter, withNames: boolean, keep?: (r: IndexRow) => boolean): Found {
-  const q = f.q?.trim() ?? '', search = q ? matcher(q) : null, sticker = f.sticker ? matcher(f.sticker) : null, charm = f.charm ? matcher(f.charm) : null;
+  const q = f.q?.trim() ?? '', search = q ? matcher(q) : null, stickers = (f.sticker ?? []).map(matcher), charm = f.charm ? matcher(f.charm) : null;
   const matched = rows.filter(x => (!f.owner || x.owner_id === f.owner) && (!f.wear.length || f.wear.includes(x.wear)) && (!f.acceptsCategory || (x.wanted_kind === 'category' && x.wanted_category === f.acceptsCategory))
     && (f.minPrice === undefined || (priced(x) && x.price_minor >= f.minPrice)) && (f.maxPrice === undefined || (priced(x) && x.price_minor <= f.maxPrice))
     && (f.minFloat === undefined || (x.float !== null && x.float >= f.minFloat)) && (f.maxFloat === undefined || (x.float !== null && x.float <= f.maxFloat))
     && (!f.special.length || f.special.includes(specialOf(x.title)))
-    && (!search || search(marketHaystack({ ...x, owner_name: withNames ? x.owner_name : '' } as never)))
-    && (!sticker || names(x.stickers).some(sticker)) && (!charm || names((x.attachments as { charms?: unknown } | null)?.charms).some(charm)) && (!keep || keep(x)));
+    && (!search || search(marketHaystack(x as never)))
+    && (!stickers.length || eachItsOwn(stickers, names(x.stickers))) && (!charm || names((x.attachments as { charms?: unknown } | null)?.charms).some(charm)) && (!keep || keep(x)));
   const counts: Found['counts'] = {}, icons: Found['icons'] = {}, weapons: Found['weapons'] = {};
   for (const x of matched) {
     counts[x.category] = (counts[x.category] ?? 0) + 1; if (x.icon_path) icons[x.category] ??= x.icon_path;
@@ -95,7 +100,8 @@ export function findListings(rows: readonly IndexRow[], f: IndexFilter, withName
   const inTab = matched.filter(x => (!group || group.includes(x.category)) && (!weapon || weaponOf(x.title).toLowerCase() === weapon));
   // S10-Q: with a category open, the skins it holds (lowest price overall and per wear) for the card strip.
   const groups = new Map<string, SkinCard>();
-  if (f.category) for (const x of inTab) {
+  // S26-AW: also while searching, for the list under the search box.
+  if (f.category || q) for (const x of inTab) {
     const name = skinKey(x.title, x.phase), g = groups.get(name) ?? { name, weapon: weaponOf(x.title), count: 0, minPrice: null, icon: null, color: null, wears: {} };
     g.count++; g.icon ??= x.icon_path; g.color ??= x.rarity_color;
     if (priced(x)) { g.minPrice = g.minPrice === null ? x.price_minor : Math.min(g.minPrice, x.price_minor); if (x.wear && x.wear !== 'No wear') g.wears[x.wear] = Math.min(g.wears[x.wear] ?? Infinity, x.price_minor); }

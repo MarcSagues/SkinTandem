@@ -39,12 +39,20 @@ export default function ListingDetail({saved,onSignIn,listing,api,onClose,onOffe
  useEffect(()=>{const old=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=old}},[]);
  useEffect(()=>{box.current?.focus({preventScroll:true});box.current?.scrollTo?.({top:0})},[listing.listing_id]);
  // S06-F: with no other listing of the same skin, the column shows what else this trader has; with neither, it goes away.
- useEffect(()=>{let live=true;setSimilar(null);setFromTrader(false);void (async()=>{
-  const others=async(path:string)=>{const p=await api<MarketPage>(path),rest=p.items.filter(x=>x.listing_id!==listing.listing_id);return {rest:rest.slice(0,12),total:p.total-(p.items.length-rest.length)}};
+ // S26-AW (Marc): it has its own scroll and brings the next ones when you reach the end.
+ const [more,setMore]=useState<{path:string;cursor:string}|null>(null),[moreState,setMoreState]=useState<''|'loading'|'failed'>(''),end=useRef<HTMLLIElement>(null),list=useRef<HTMLUListElement>(null);
+ useEffect(()=>{let live=true;setSimilar(null);setFromTrader(false);setMore(null);setMoreState('');void (async()=>{
+  const others=async(path:string)=>{const p=await api<MarketPage>(path),rest=p.items.filter(x=>x.listing_id!==listing.listing_id);return {rest,path,cursor:p.nextCursor,total:p.total-(p.items.length-rest.length)}};
   try{let r=await others(similarQuery(listing.title,listing.phase)),trader=false;
-   if(!r.rest.length&&!listing.mine&&listing.owner_id){r=await others('/market?owner='+encodeURIComponent(listing.owner_id)+'&limit=13');trader=true}
-   if(live){setFromTrader(trader);setSimilarTotal(r.total);setSimilar(r.rest)}}
+   if(!r.rest.length&&!listing.mine&&listing.owner_id){r=await others('/market?owner='+encodeURIComponent(listing.owner_id)+'&limit=24');trader=true}
+   if(live){setFromTrader(trader);setSimilarTotal(r.total);setSimilar(r.rest);setMore(r.cursor?{path:r.path,cursor:r.cursor}:null);list.current?.scrollTo?.({top:0})}}
   catch{if(live)setSimilar([])}})();return()=>{live=false}},[api,listing.listing_id,listing.title,listing.phase,listing.owner_id,listing.mine]);
+ const current=useRef(listing.listing_id);current.current=listing.listing_id;
+ const next=useCallback(async()=>{if(!more)return;const of=current.current;setMoreState('loading');
+  try{const p=await api<MarketPage>(more.path+'&cursor='+encodeURIComponent(more.cursor));if(current.current!==of)return;
+   setSimilar(old=>{const have=new Set((old??[]).map(x=>x.listing_id));return [...(old??[]),...p.items.filter(x=>x.listing_id!==of&&!have.has(x.listing_id))]});setMore(p.nextCursor?{path:more.path,cursor:p.nextCursor}:null);setMoreState('')}
+  catch{if(current.current===of)setMoreState('failed')}},[api,more]);
+ useEffect(()=>{const el=end.current;if(!el||!more||moreState)return;const o=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting))void next()});o.observe(el);return()=>o.disconnect()},[more,moreState,next]);
  const steam=steamImage(listing),demo=steam?null:imageFor(listing);
  const big=largeImage(steam)??(demo?'/assets/'+demo:null);
  const fpos=floatPercent(listing.float),fade=fadeBadge(listing.title,listing.paint_seed);
@@ -94,10 +102,11 @@ export default function ListingDetail({saved,onSignIn,listing,api,onClose,onOffe
    {!(similar&&!similar.length)&&<aside className="ld-similar" aria-label={fromTrader?tr('More from this trader'):tr('Similar listings')}>
     <h3>{fromTrader?tr('More from ')+listing.owner_name:tr('Same skin')} <small>{similar?(similarTotal===1?tr('1 more'):tr('{0} more',similarTotal)):''}</small></h3>
     {!similar?<div role="status" className="ld-sk"><span className="sr-only">{tr('Loading other listings…')}</span><i className="sk"/><i className="sk"/><i className="sk"/></div>:
-     <ul>{similar.map(s=>{const p=floatPercent(s.float);return <li key={s.listing_id}><button type="button" style={rarityStyle(s)} onClick={()=>onSelect(s)}>
+     <ul ref={list}>{similar.map(s=>{const p=floatPercent(s.float);return <li key={s.listing_id}><button type="button" style={rarityStyle(s)} onClick={()=>onSelect(s)}>
       <span className="ld-sim-img"><SkinImage item={s}/></span>
       <span className="ld-sim-body">{fromTrader&&<small className="ld-sim-name" title={s.title}>{s.title}</small>}<strong><PriceTag item={s}/></strong><small>{wearNames[s.wear]??s.wear}{s.float!=null?' · '+formatItemFloat(s.float):''}</small>{p!==null&&<span className="ld-sim-float"><i style={{left:p+'%'}}/></span>}{!fromTrader&&!onSignIn&&<small className="ld-sim-owner">{s.mine?tr('You'):s.owner_name}</small>}</span>
-     </button></li>})}</ul>}
+     </button></li>})}
+      {more&&<li ref={end} className="ld-more">{moreState==='failed'?<button type="button" className="btn outline" onClick={()=>void next()}>{tr('Load more')}</button>:<div role="status" className="ld-sk"><span className="sr-only">{tr('Loading other listings…')}</span><i className="sk"/><i className="sk"/></div>}</li>}</ul>}
    </aside>}
   </div>
   {viewer&&<InspectViewer item={listing} image={big} close={closeViewer}/>}

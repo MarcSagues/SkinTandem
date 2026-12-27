@@ -73,11 +73,11 @@
 .profile-page .profile-facts{border:0;padding-top:0}
 
 /* List view: one line per skin (the picture was filling the screen). */
-.market-card.item.listitem{grid-template-columns:132px minmax(0,1.1fr) minmax(0,1.5fr) 250px;grid-template-rows:auto;align-items:center;column-gap:16px}
+.market-card.item.listitem{grid-template-columns:132px minmax(0,1.1fr) minmax(0,1.5fr) 34px 250px;grid-template-rows:auto;align-items:center;column-gap:16px}
 .market-card.listitem .itemvisual{grid-column:1;grid-row:1;width:auto;height:92px;min-height:0;padding:6px;border:0;align-self:stretch}.market-card.listitem .itemvisual img{height:100%;width:100%;object-fit:contain}
 .market-card.listitem .mc-head{grid-column:2;grid-row:1;padding:0}.market-card.listitem .mc-head strong{font-size:15px}
 .market-card.item.listitem .itembody{grid-column:3;grid-row:1;display:block;padding:8px 0}.market-card.listitem .itembody>*+*{margin-top:4px}
-.market-card.item.listitem .itemfoot.cutfoot{grid-column:4;grid-row:1;align-self:stretch;margin:0;flex-wrap:nowrap}
+.market-card.item.listitem .itemfoot.cutfoot{grid-column:5;grid-row:1;align-self:stretch;margin:0;flex-wrap:nowrap}
 @media(max-width:900px){.market-card.item.listitem{grid-template-columns:104px minmax(0,1fr);column-gap:12px}.market-card.listitem .itemvisual{grid-row:1/3;height:100%;max-height:116px}.market-card.listitem .mc-head{padding:10px 12px 0 0}.market-card.item.listitem .itembody{grid-column:2;grid-row:2;padding:4px 12px 8px 0}.market-card.item.listitem .itemfoot.cutfoot{grid-column:1/-1;grid-row:3}}
 
 /* S26-AK (Marc): every row of tabs is made of the logo's pieces, as in the Inventory; the lit one is where you are. */

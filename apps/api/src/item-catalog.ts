@@ -36,6 +36,16 @@ function load(){
  return all={entries:rows.map(entry),byKey:new Map(rows.map(r=>[itemKey(r.title),r])),bySlug:new Map(rows.filter(r=>!/^(★ )?(StatTrak™|Souvenir) /.test(r.title)).map(r=>[slug(r.title),r]))};
 }
 export const catalogItem=(title:string)=>load().byKey.get(itemKey(title));
+const WEAR_FROM:Record<string,number>={FN:0,MW:.07,FT:.15,WW:.38,BS:.45};
+/** S26-AW: the conditions a skin exists in ("AWP | Asiimov": FT, WW, BS). [] has none, like a sticker; null is not in the list yet. */
+export const wearsOf=(title:string):string[]|null=>{const known=catalogItem(title);return known?known.wears.filter(w=>w in WEAR_FROM):null};
+/** Why nobody can ever have this, or null. What the list does not know is allowed: new skins arrive before the list does. */
+export function unobtainable(x:{title:string;wear:string|null;maxFloat:number}):string|null{
+ const wears=wearsOf(x.title);if(!wears)return null;
+ if(x.wear&&!wears.includes(x.wear))return wears.length?`${x.title} only exists in ${wears.join(', ')}`:`${x.title} has no condition`;
+ if(wears.length&&x.maxFloat<=WEAR_FROM[wears[0]!]!&&wears[0]!=='FN')return `${x.title} only exists in ${wears.join(', ')}`;
+ return null;
+}
 /** The plain version of a skin by its address: "ak-47-redline". */
 export const skinBySlug=(key:string)=>load().bySlug.get(key);
 function distance(a:string,b:string){let prev=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]!+1,prev[j]!+1,prev[j-1]!+(a[i-1]===b[j-1]?0:1));prev=next}return prev[b.length]!}

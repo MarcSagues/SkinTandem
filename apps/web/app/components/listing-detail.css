@@ -32,9 +32,9 @@
 .ld-actions{display:flex;gap:8px}.ld-actions .btn{flex:1 1 auto;min-width:0;justify-content:center;padding-inline:10px}.ld-actions .save-skin{width:auto;aspect-ratio:1;height:auto}
 .ld-similar{min-width:0}.ld-similar h3 small{font-weight:500;margin-left:6px}
 .ld-similar ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.ld-similar li button{--rarity:#8a8a8a;width:100%;display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:center;padding:6px;text-align:left;border-radius:10px;
+.ld-similar li>button:not(.btn){--rarity:#8a8a8a;width:100%;display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:center;padding:6px;text-align:left;border-radius:10px;
  background:var(--surface);border:1px solid var(--hairline,var(--border));cursor:pointer}
-.ld-similar li button:hover{border-color:var(--rarity)}
+.ld-similar li>button:not(.btn):hover{border-color:var(--rarity)}
 .ld-sim-img{height:64px;border-radius:7px;display:grid;place-items:center;background:radial-gradient(100% 90% at 50% 100%,color-mix(in srgb,var(--rarity) 45%,transparent),transparent 75%),var(--surface-2)}
 .ld-sim-img img{max-width:100%;max-height:60px;object-fit:contain}
 .ld-sim-body{display:grid;gap:3px;min-width:0}.ld-sim-body strong{font-size:15px;font-variant-numeric:tabular-nums}.ld-sim-body small{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -78,3 +78,17 @@
 .ld-viewer-actions :focus-visible{outline:none;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:5px}
 .ld-viewer-box header .ld-close{top:50%;right:12px;width:42px;height:42px;transform:translateY(-50%);font-size:26px;color:var(--text)}
 @media(max-width:1100px){.ld-viewer-copy{padding-left:16px;padding-right:28px}.ld-viewer-copy span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+/* S26-AW (Marc): the sheet stays still and only the list on the right moves. It is as tall as the rest, whatever it holds. */
+.ld-more,.ld-info,.ld-main,.ld-similar{position:relative}.ld-more .sk{height:78px}.ld-more .btn{width:100%}
+@media(min-width:761px){
+ .ld-similar{height:0;min-height:100%;display:flex;flex-direction:column}
+ .ld-similar h3{padding-right:36px}
+ .ld-similar ul{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start;padding-right:8px;margin-right:-8px;scrollbar-width:thin}
+}
+@media(min-width:1101px){
+ .ld-box{overflow:hidden;grid-template-rows:minmax(0,1fr)}
+ .ld-info,.ld-main{min-height:0;overflow-y:auto;scrollbar-width:thin}.ld-main>*{flex:none}
+ /* On a low screen the picture gives way first. */
+ .ld-stage-image img{max-height:min(360px,calc(100dvh - 400px))}.ld-stage{min-height:min(340px,calc(100dvh - 380px))}
+}
+@media(min-width:761px) and (max-width:1100px){.ld-similar{grid-column:2;grid-row:1/3}}

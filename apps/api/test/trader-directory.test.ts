@@ -15,8 +15,13 @@ test('order, search, blocks, sanctions, private inventories and leaving the list
     await db.query("INSERT INTO skinport_catalog(market_hash_name,variant,price_minor,observed_at,quantity) VALUES('AK-47 | Redline (Field-Tested)','',9000000,now(),50)");
     await db.query("INSERT INTO steam_trading_setup(user_id,partner_account_id,token_ciphertext,key_version,bound_steam_id,inventory_visibility,inventory_checked_at) VALUES('s2','39734294','YQ==.YQ==.YQ==',1,'76561198000000022','PUBLIC',now())");
     await db.query("INSERT INTO inventory_items(id,owner_id,catalog_key,title,category,wear,price_minor,currency,tradable,listed,source,sampled_at,price_known,steam_asset_id,steam_market_hash_name) VALUES('w1','s2','ak-47-redline','AK-47 | Redline','rifle','FT',0,'EUR',false,false,'steam',now(),false,'1','AK-47 | Redline (Field-Tested)')");
-    assert.equal((await new TraderDirectory(db).list('bob')).total, 0, 'nobody appears without choosing it');
-    assert.deepEqual(await new TraderDirectory(db).visible('alice'), { visible: false, steamProfile: true });
+    // S26-AW: with skins on the Market you are in, without having to ask, until you say no.
+    const auto = new TraderDirectory(db), who = async () => (await new TraderDirectory(db).list('mod')).items.map(t => (t as unknown as { id: string }).id).sort();
+    assert.deepEqual(await who(), ['alice', 'bob', 'charlie']); assert.deepEqual(await auto.visible('s1'), { visible: false, steamProfile: true });
+    await db.query("INSERT INTO user_settings(user_id) VALUES('alice')"); assert.equal((await auto.visible('alice')).visible, true, 'other settings do not answer this one');
+    await auto.setVisible('alice', undefined, true); assert.equal((await auto.visible('alice')).visible, true);
+    await auto.setVisible('alice', false); await auto.setVisible('s1', true); assert.deepEqual(await who(), ['bob', 'charlie', 's1']);
+    await db.query("UPDATE listings SET status='closed' WHERE owner_id='bob'"); assert.deepEqual(await who(), ['charlie', 's1']);
     await db.query("INSERT INTO user_settings(user_id,show_in_traders) SELECT id,true FROM users ON CONFLICT(user_id) DO UPDATE SET show_in_traders=true");
     const list = async (q = '', actor = 'bob') => (await new TraderDirectory(db).list(actor, q)).items as unknown as Record<string, any>[];
     const all = await list();
@@ -49,7 +54,7 @@ test('HTTP: needs a session and bounds its input', async () => {
     assert.equal((await fetch(url + '/traders')).status, 401);
     const login = await fetch(url + '/auth/demo', { method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify({ actor: 'alice' }) });
     const headers = { cookie: login.headers.get('set-cookie')!.split(';')[0]!, origin, 'content-type': 'application/json', 'x-csrf-token': (await login.json() as { csrfToken: string }).csrfToken };
-    assert.deepEqual((await (await fetch(url + '/traders', { headers })).json() as { items: unknown[] }).items, []);
+    assert.deepEqual((await (await fetch(url + '/traders', { headers })).json() as { items: { id: string }[] }).items.map(t => t.id).sort(), ['alice', 'bob', 'charlie']);
     await fetch(url + '/me/directory', { method: 'PATCH', headers, body: JSON.stringify({ visible: true }) });
     const ok = await fetch(url + '/traders?q=alice&offset=0', { headers });
     assert.equal(ok.status, 200); assert.equal((await ok.json() as { items: { id: string }[] }).items[0]!.id, 'alice');

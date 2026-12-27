@@ -12,7 +12,7 @@ export default function Spanish(){return <>
   <tr><td>Inventario público de CS2</td><td>Mostrar, valorar y comprobar skins</td><td>Contrato</td><td>Hasta que borres tu cuenta. Los objetos de intercambios pasados siguen en el historial sin tu nombre</td></tr>
   <tr><td>Anuncios, búsquedas, ofertas y chat</td><td>Negociar intercambios</td><td>Contrato</td><td>Hasta que borres tu cuenta. La otra persona conserva el historial sin tu nombre ni el texto de tus mensajes</td></tr>
   <tr><td>Las skins que guardas. Solo las ves tú</td><td>Enseñarte la lista y avisarte si bajan o desaparecen</td><td>Contrato</td><td>Hasta que las quites, se borre su anuncio o elimines tu cuenta</td></tr>
-  <tr><td>Tu ficha en la página Traders, con el valor total estimado de tu inventario</td><td>Que otros traders te encuentren</td><td>Consentimiento</td><td>Hasta que la desactives</td></tr>
+  <tr><td>Tu ficha en la página Traders, con el valor total estimado de tu inventario público. Sale si tienes skins publicadas; puedes apagarla en Ajustes</td><td>Que otros traders te encuentren</td><td>Interés legítimo</td><td>Mientras tengas skins publicadas, o hasta que la desactives</td></tr>
   <tr><td>Si pides ser trader confirmado: la petición, la respuesta y su fecha. Un moderador mira a mano tu reputación pública como trader con tu SteamID, por ejemplo en tu perfil de Steam o en csgo-rep.com, y decide. No copiamos lo que ve</td><td>Enseñar la marca en tu perfil, en tus anuncios y en Traders</td><td>Consentimiento</td><td>Hasta que la quites o borres tu cuenta. Si es que no, dos semanas</td></tr>
   <tr><td>Avisos dentro de la web</td><td>Informarte de ofertas, mensajes, plazos y de las skins que buscas o guardas</td><td>Contrato</td><td>90 días si los has leído, 365 como máximo</td></tr>
   <tr><td>Dirección que da tu navegador o tu iPhone para recibir avisos</td><td>Avisarte con la web o la app cerradas</td><td>Consentimiento</td><td>Hasta que los apagues, cierres sesión o borres tu cuenta</td></tr>
@@ -37,7 +37,7 @@ export default function Spanish(){return <>
  <h2>Qué ven los demás</h2>
  <ul><li><strong>Cualquiera, sin cuenta:</strong> las skins que publicas, con su desgaste, patrón, pegatinas, precio y lo que aceptas. No ve de quién son. Aun así, con los datos exactos de una skin alguien podría buscar a su dueño en webs que indexan inventarios públicos.</li>
   <li><strong>Los usuarios registrados:</strong> tu nombre y avatar de Steam, tus anuncios y búsquedas, y las skins intercambiables que has sincronizado. También un enlace a tu perfil de Steam, que puedes ocultar en Ajustes.</li>
-  <li><strong>Solo si lo activas:</strong> tu ficha en la página Traders con el valor total estimado de tu inventario. Puedes quitarla cuando quieras en Ajustes y seguir intercambiando igual.</li>
+  <li><strong>Los usuarios registrados, mientras tengas skins publicadas:</strong> tu ficha en la página Traders con el valor total estimado de tu inventario público. Puedes quitarla cuando quieras en Ajustes y seguir intercambiando igual.</li>
   <li><strong>Quien tiene un acuerdo contigo:</strong> tu Trade URL, para poder enviarte la oferta.</li>
   <li><strong>Los moderadores:</strong> el mensaje que se denuncia y, en una disputa o al revisar un acuerdo roto, los datos y el chat de ese intercambio, hasta 200 mensajes. Son personas autorizadas por el responsable y obligadas a guardar el secreto.</li></ul>
  <p>No envíes por el chat documentos, claves ni datos sensibles.</p>

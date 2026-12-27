@@ -44,5 +44,3 @@
 .invitem.can-tick:has(.bulk-check input:focus-visible){outline:2px solid var(--text);outline-offset:2px}
 @media(hover:hover){.invitem.can-tick:not(.bulk-selected):hover{border-color:color-mix(in srgb,var(--accent) 60%,transparent)}}
 .inv-hint{margin:-4px 0 12px;color:var(--muted);font-size:13px}
-@media(min-width:701px){body:has(.inv-dock),body:has(.set-bar.on){padding-bottom:104px}}
-@media(max-width:700px){body:has(.inv-dock){padding-bottom:calc(166px + env(safe-area-inset-bottom))}body:has(.set-bar.on){padding-bottom:calc(200px + env(safe-area-inset-bottom))}}

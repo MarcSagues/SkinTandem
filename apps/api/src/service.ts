@@ -9,7 +9,7 @@ import { createTrade, reviseTrade, acceptTrade, declineTrade, withdrawTrade, lin
 import { callReserve } from './staff.ts';
 import { TERMS_VERSION } from '../../../packages/contracts/src/index.ts';
 import type { CreateTradeDto, ReviseTradeDto, ListingDto, BulkListingDto, SettingsDto, RequestDto, MarketQueryDto } from '../../../packages/contracts/src/index.ts';
-import { searchCatalog, catalogItem } from './item-catalog.ts';
+import { searchCatalog, catalogItem, wearsOf, unobtainable } from './item-catalog.ts';
 import { groupSkins, skinList, skinPage } from './skin-pages.ts';
 import { MarketIndex, findListings, type Found, type IndexRow } from './market-index.ts';
 
@@ -143,7 +143,7 @@ export class MarketplaceService {
    WHERE i.owner_id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM trade_reservations r WHERE r.asset_id=i.id AND r.trade_id IS DISTINCT FROM $2::text) ORDER BY i.title,i.id`,[id,tradeId??null]);
  }
  /** S24-H: every CS2 item, whether or not a trader here has had it. Without a query, only what traders have. */
- async catalog(query=''){return searchCatalog(query.slice(0,100),await this.seenItems()).map(({rarity_color,...row})=>({...row,phases:fullPhases(row.title)}))}
+ async catalog(query=''){return searchCatalog(query.slice(0,100),await this.seenItems()).map(({rarity_color,...row})=>({...row,wears:wearsOf(row.title),phases:fullPhases(row.title)}))}
  private seen:{at:number;rows:ReturnType<MarketplaceService['readSeenItems']>}|null=null;
  /** Grouping every inventory for each search did not scale: remembered for five minutes. */
  private seenItems(){
@@ -224,14 +224,14 @@ export class MarketplaceService {
   const readMine=()=>actor?this.ownedBy(actor):Promise.resolve([]);
   let mine:Mine[]|null=null,found:Found|undefined;
   const {cursor,limit,...what}=f,rows=this.index.by(f.sort);
-  if(!hidden.size&&!f.acceptsOwn){
+  if(!hidden.size&&!f.acceptsOwn&&!(f.hideMine&&actor)){
    // The same question from anybody has the same answer until a listing changes.
    if(this.foundVersion!==this.index.version||this.found.size>=200){this.found.clear();this.foundVersion=this.index.version}
    const key=(actor?'1':'0')+JSON.stringify(what);found=this.found.get(key);
    if(!found)this.found.set(key,found=findListings(rows,f,!!actor));
   }else{
    if(f.acceptsOwn)mine=await readMine();
-   found=findListings(rows,f,!!actor,x=>!hidden.has(x.owner_id)&&(!f.acceptsOwn||(x.owner_id!==actor&&includeWants(x,mine!))));
+   found=findListings(rows,f,!!actor,x=>!hidden.has(x.owner_id)&&!(f.hideMine&&x.owner_id===actor)&&(!f.acceptsOwn||(x.owner_id!==actor&&includeWants(x,mine!))));
   }
   const {ids:all,counts,icons,weapons,skins}=found,slice=all.slice(cursor,cursor+limit);
   const [full,own]=await Promise.all([slice.length?this.db.query<Listing&{listed_at:string}>(MARKET_SELECT.replace(' FROM listings l',',l.created_at AS listed_at FROM listings l')+' AND l.id=ANY($1::text[])',[slice.map(x=>x.listing_id)]):[],mine??(slice.length?readMine():[])]);
@@ -299,7 +299,10 @@ export class MarketplaceService {
  })}
 
  private async validateRequestAssets(q:SQL,actor:string,ids:string[]){if(!ids.length)return;await this.assets(q,actor,ids);if((await q.query('SELECT asset_id FROM trade_reservations WHERE asset_id=ANY($1::text[])',[ids])).length)fail(409,'ASSET_RESERVED','An offered request item is already reserved');}
- async createRequest(actor:string,dto:RequestIn){return this.db.transaction(async q=>{
+ /** S26-AW (Marc): nobody can ask for a skin in a condition it does not have. */
+ private assertExists(dto:RequestIn){if(dto.target.kind!=='skin')return;
+  for(const x of [{title:dto.target.title,wear:dto.wear,maxFloat:dto.maxFloat},...(dto.alsoWant??[])]){const why=unobtainable(x);if(why)fail(422,'CONDITION_DOES_NOT_EXIST',why)}}
+ async createRequest(actor:string,dto:RequestIn){this.assertExists(dto);return this.db.transaction(async q=>{
   await assertCanTrade(q,actor);await assertTradeReady(q,actor);
   await q.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[actor]);
   const [active]=await q.query<{n:number}>('SELECT count(*)::int AS n FROM requests WHERE owner_id=$1 AND active',[actor]);
@@ -317,7 +320,7 @@ export class MarketplaceService {
   // A known phase without its own picture stays without one: another phase's picture would mislead.
   const art=(title:unknown,phase:unknown)=>{const same=found.filter(x=>x.title===String(title).toLowerCase()),own=same.find(x=>x.phase===(phase??''))??(phase?undefined:same[0]);const known=catalogItem(String(title)),icons=known?.icons??{};
    return {icon_path:own?.icon??icons[String(phase??'')]??(phase?null:Object.values(icons)[0]??null),rarity_color:(own??same[0])?.rarity??known?.rarity_color??null}};
-  return rows.map(r=>({...r,...(r.target_title?{target_icon:art(r.target_title,r.phase).icon_path,target_rarity:art(r.target_title,r.phase).rarity_color}:{}),also_want:also(r).map(x=>({...x,...art(x.title,x.phase)}))}));
+  return rows.map(r=>({...r,...(r.target_title?{target_icon:art(r.target_title,r.phase).icon_path,target_rarity:art(r.target_title,r.phase).rarity_color,target_wears:wearsOf(String(r.target_title))}:{}),also_want:also(r).map(x=>({...x,...art(x.title,x.phase),wears:wearsOf(x.title)}))}));
  }
  async deleteRequest(actor:string,id:string){const [row]=await this.db.query('DELETE FROM requests WHERE id=$1 AND owner_id=$2 RETURNING id',[id,actor]);if(!row)fail(404,'NOT_FOUND','Request not found');return {id,deleted:true}}
  async requests(actor:string){return this.withPictures(await this.db.query('SELECT r.*, ARRAY(SELECT asset_id FROM request_assets WHERE request_id=r.id ORDER BY asset_id) AS offered_asset_ids,'+ALSO_WANT+' FROM requests r WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 100',[actor]))}
@@ -333,7 +336,7 @@ export class MarketplaceService {
     return {...r,offeredAssets:offered,canFulfill:have===wanted.length&&offered.length===Number(r.offered_count),openRequest:Number(r.offered_count)===0,offerUnavailable:offered.length!==Number(r.offered_count),fulfillAssetIds:have===wanted.length?pick.map(x=>x!.id):[],fulfillAll:true,fulfilledCount:have,wantedCount:wanted.length}}
    const fulfill=mine.filter(x=>(!r.target_category||x.category===r.target_category)&&(!r.target_title||x.title.toLowerCase()===String(r.target_title).toLowerCase())&&(!r.wear||x.wear===r.wear)&&(!r.phase||x.phase===r.phase)&&(x.float===null?Number(r.max_float)===1:Number(x.float)<=Number(r.max_float)));return {...r,offeredAssets:offered,canFulfill:fulfill.length>0&&offered.length===Number(r.offered_count),openRequest:Number(r.offered_count)===0,offerUnavailable:offered.length!==Number(r.offered_count),fulfillAssetIds:fulfill.map(x=>x.id)}});
  }
- async editRequest(actor:string,id:string,dto:RequestIn){return this.db.transaction(async q=>{await assertCanTrade(q,actor);await assertTradeReady(q,actor);const locked=await q.query('SELECT id FROM requests WHERE id=$1 AND owner_id=$2 FOR UPDATE',[id,actor]);if(!locked.length)fail(404,'NOT_FOUND','Request not found');await this.validateRequestAssets(q,actor,dto.offeredAssetIds);const t=dto.target;const [request]=await q.query('UPDATE requests SET target_kind=$1,target_category=$2,target_title=$3,wear=$4,phase=$5,max_float=$6,tolerance=$7,alerts_from=now() WHERE id=$8 AND owner_id=$9 RETURNING *',[t.kind,t.kind==='category'?t.category:null,t.kind==='skin'?t.title:null,dto.wear,dto.phase,dto.maxFloat,dto.tolerance,id,actor]);await q.query('DELETE FROM request_assets WHERE request_id=$1',[id]);for(const a of dto.offeredAssetIds)await q.query('INSERT INTO request_assets(request_id,asset_id) VALUES($1,$2)',[id,a]);await saveAlsoWant(q,id,dto.alsoWant??[]);return {...request,offeredAssetIds:dto.offeredAssetIds,also_want:dto.alsoWant??[]}})}
+ async editRequest(actor:string,id:string,dto:RequestIn){this.assertExists(dto);return this.db.transaction(async q=>{await assertCanTrade(q,actor);await assertTradeReady(q,actor);const locked=await q.query('SELECT id FROM requests WHERE id=$1 AND owner_id=$2 FOR UPDATE',[id,actor]);if(!locked.length)fail(404,'NOT_FOUND','Request not found');await this.validateRequestAssets(q,actor,dto.offeredAssetIds);const t=dto.target;const [request]=await q.query('UPDATE requests SET target_kind=$1,target_category=$2,target_title=$3,wear=$4,phase=$5,max_float=$6,tolerance=$7,alerts_from=now() WHERE id=$8 AND owner_id=$9 RETURNING *',[t.kind,t.kind==='category'?t.category:null,t.kind==='skin'?t.title:null,dto.wear,dto.phase,dto.maxFloat,dto.tolerance,id,actor]);await q.query('DELETE FROM request_assets WHERE request_id=$1',[id]);for(const a of dto.offeredAssetIds)await q.query('INSERT INTO request_assets(request_id,asset_id) VALUES($1,$2)',[id,a]);await saveAlsoWant(q,id,dto.alsoWant??[]);return {...request,offeredAssetIds:dto.offeredAssetIds,also_want:dto.alsoWant??[]}})}
  async setRequestActive(actor:string,id:string,active:boolean){if(active){await assertCanTrade(this.db,actor);await assertTradeReady(this.db,actor);}const [row]=await this.db.query('UPDATE requests SET active=$1,alerts_from=now() WHERE id=$2 AND owner_id=$3 RETURNING *',[active,id,actor]);if(!row)fail(404,'NOT_FOUND','Request not found');return row}
  /**
   * S24-G: a request that wants several skins is matched against traders, not single listings. For each trader the

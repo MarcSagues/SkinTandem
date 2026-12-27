@@ -6,11 +6,6 @@
 @media(max-width:420px){.lf-tabs button{white-space:normal;padding:9px 8px;min-width:0}}
 .lf-error{padding:11px 14px;margin-bottom:14px;border-radius:8px;color:var(--red);background:color-mix(in srgb,var(--red) 11%,var(--surface));border:1px solid color-mix(in srgb,var(--red) 38%,transparent)}
 .lf-hint{color:var(--muted);font-size:13px;line-height:1.45}
-.lf-swap{display:grid;grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);gap:14px;align-items:center}
-.lf-swap>div{display:grid;gap:5px;align-content:start;align-self:start;min-width:0}
-.lf-swap>div>small{color:var(--muted);font-size:12px;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.lf-swap>div>strong{font-size:14px;line-height:1.3;overflow-wrap:anywhere}
-.lf-swap-lg{gap:24px}.lf-swap-lg>div>strong{font-size:17px}.lf-swap-lg>div>small{font-size:13px}.lf-swap-lg .swap-mark{width:28px;height:28px}
 /* Own requests: list, then the open one with who has it. */
 .lf-own{display:grid;grid-template-columns:300px minmax(0,1fr);gap:22px;align-items:start}
 .lf-list{display:grid;gap:4px;position:sticky;top:76px;max-height:calc(100dvh - 96px);overflow-y:auto;padding:2px}
@@ -20,8 +15,8 @@
 .lf-row>span:last-child{display:grid;gap:2px;min-width:0}.lf-row strong{font-size:14px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.lf-row small{font-size:12.5px;color:var(--muted)}
 .lf-paused .swap-pics{opacity:.45}
 .lf-open{min-width:0}
-.lf-hero{padding:20px 22px;display:flex;gap:24px;align-items:flex-start;justify-content:space-between}.lf-hero .lf-swap{flex:0 1 720px}
-.lf-hero-actions{display:flex;gap:8px;flex-wrap:wrap}
+.lf-hero{display:grid;gap:12px}
+.lf-hero-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .lf-results-head{display:flex;align-items:baseline;gap:12px;margin:24px 0 12px}.lf-results-head h2{font-size:18px}.lf-results-head small,.lf-group small{color:var(--muted);font-size:13px;font-weight:500}
 .lf-group{font-size:15px;margin:22px 0 10px!important}
 .lf-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:12px}
@@ -41,7 +36,7 @@
 .lf-filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.lf-filters .search{flex:1 1 260px;max-width:420px}.lf-filters .select{width:auto;min-width:180px}.lf-check{display:flex;gap:8px;align-items:center;font-size:14px;min-height:40px}
 .lf-tickets{display:grid;grid-template-columns:repeat(auto-fill,minmax(370px,1fr));gap:14px}
 .lf-ticket{padding:14px 16px 16px;display:flex;flex-direction:column;gap:14px}.lf-ticket header{display:flex;align-items:center;gap:9px}.lf-ticket header strong{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lf-ticket .lf-swap{flex:1;align-items:start}.lf-ticket .lf-swap .swap-mark{margin-top:42px}.lf-ticket>.btn{width:100%}
+.lf-ticket .duo{flex:1}.lf-ticket>.btn{width:100%}
 .lf-tag{margin-left:auto;font-size:12.5px;font-weight:650;color:var(--green);white-space:nowrap}.lf-tag-soft{color:var(--muted)}
 .lf-ticket.lf-can{border-color:color-mix(in srgb,var(--green) 45%,var(--hairline))}
 /* The form: what you want | what you offer, and the outcome always in view. */
@@ -64,7 +59,6 @@
 .lf-estimate{display:flex;gap:14px;align-items:center;flex:1 1 320px;min-width:0}.lf-estimate .swap-pics{flex:none}.lf-estimate>div{display:grid;gap:2px}.lf-estimate strong{font-size:15px}.lf-estimate small{color:var(--muted);font-size:13px;line-height:1.4}
 .lf-tolerance{display:grid;gap:3px;font-size:13px;width:200px}.lf-tolerance span{display:flex;justify-content:space-between}.lf-tolerance output{font-weight:700;font-variant-numeric:tabular-nums}.lf-tolerance input{accent-color:var(--accent);width:100%}
 .lf-composer-foot .lf-error{flex-basis:100%;margin:0;order:9}.lf-form-actions{display:flex;gap:8px}
-@media(max-width:1200px){.lf-hero{flex-direction:column;align-items:stretch;gap:16px}.lf-hero .lf-swap{flex:none}}
 @media(max-width:1000px){
  .lf-own{grid-template-columns:minmax(0,1fr);gap:14px}
  .lf-list{position:static;max-height:none;overflow:visible;padding:0;gap:6px}
@@ -72,8 +66,6 @@
 }
 @media(max-width:700px){
  .lf-page .pagehead p{display:none}
- .lf-hero{padding:16px 14px}.lf-swap,.lf-swap-lg{gap:10px;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr)}.lf-swap-lg .swap-mark,.lf-swap .swap-mark{width:20px;height:20px}
- .lf-swap-lg>div>strong{font-size:14px}
  .lf-hero-actions .btn{flex:1}
  .lf-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.lf-card-foot{flex-direction:column;align-items:stretch;padding:0 9px 10px}
  .lf-bundle{grid-template-columns:minmax(0,1fr) auto}.lf-bundle .swap-pics,.lf-bundle .btn{grid-column:1/-1}
@@ -88,7 +80,7 @@
 .lf-step{display:grid;gap:14px}.lf-step-search{display:flex;gap:8px}.lf-step-search .input{flex:1;min-width:0}.lf-wanted+.lf-step{padding-top:12px;border-top:1px solid var(--border-light)}
 .lf-step .lf-autocomplete{position:static;box-shadow:none;max-height:min(46dvh,380px)}
 .lf-step-skin{display:grid;justify-items:center;gap:8px;text-align:center}.lf-step-skin strong{font-size:17px}
-.lf-step .lf-chips{gap:8px}.lf-step-skin+.lf-chips{display:grid;grid-template-columns:1.5fr repeat(5,1fr);gap:6px}.lf-step-skin+.lf-chips .lf-chip{padding-inline:4px;text-align:center;justify-content:center}
+.lf-step .lf-chips{gap:8px}.lf-step-skin+.lf-chips{display:grid;grid-template-columns:1.5fr;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}.lf-step-skin+.lf-chips .lf-chip{padding-inline:4px;text-align:center;justify-content:center}
 .lf-step-float{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font-size:14px}.lf-step-float .input{width:110px;text-align:right}
 .lf-step-actions{display:flex;gap:8px}.lf-step-actions .btn{flex:1}.lf-add-skin{margin-top:10px;width:100%}
 
@@ -109,3 +101,7 @@
 @media(max-width:700px){
  .lf-page .lf-results-head{flex-wrap:nowrap;margin-top:20px}.lf-page .lf-accept{flex:none;margin-left:auto}.lf-accept>span,.lf-accept .lf-chip{display:none}.lf-accept .select{display:block;width:auto;min-height:40px}
 }
+
+/* S26-AW: the search with pictures inside the listing window. */
+.skin-field{display:grid;gap:8px}.skin-field strong{color:var(--text)}.skin-field.lf-wanted{grid-template-columns:auto minmax(0,1fr) auto;padding:6px 6px 6px 8px;border-radius:8px;background:var(--surface-2)}
+.lf-page .lf-only{margin-top:-6px}

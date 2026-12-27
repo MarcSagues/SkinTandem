@@ -60,10 +60,10 @@ test('category counts cover every listing and ignore the category filter; each c
   assert.ok(p.items.every(x => x.category === 'sticker'));
 }));
 
-test('search is fuzzy and covers traders and wear names', () => fixture(async (_db, market) => {
+test('search is fuzzy and covers wear names, not traders', () => fixture(async (_db, market) => {
   assert.equal((await page(market, { q: 'koi' })).total, STICKERS);
   assert.equal((await page(market, { q: 'redlime' })).total, RIFLES, 'one typo is tolerated');
-  assert.equal((await page(market, { q: 'synthetic owner' })).total, RIFLES + STICKERS);
+  assert.equal((await page(market, { q: 'synthetic owner' })).total, 0, 'S26-AW: traders have their own search');
   assert.equal((await page(market, { q: 'field-tested', wear: 'FT' })).total, RIFLES);
   assert.equal((await page(market, { wear: 'FN,MW' })).total, 0);
   assert.equal(fuzzyMatches('AK-47 | Redline', 'redlime'), true);
@@ -140,5 +140,5 @@ test('query input is bounded', () => {
   assert.equal(MarketQuery.safeParse({ minFloat: '1.5' }).success, false);
   assert.equal(MarketQuery.safeParse({ special: 'gold' }).success, false);
   assert.equal(MarketQuery.safeParse({ minPrice: '-1' }).success, false);
-  assert.deepEqual(MarketQuery.parse({}), { wear: [], acceptsOwn: false, special: [], sort: 'value-low', cursor: 0, limit: 48 });
+  assert.deepEqual(MarketQuery.parse({}), { wear: [], acceptsOwn: false, hideMine: false, special: [], sort: 'value-low', cursor: 0, limit: 48 });
 });

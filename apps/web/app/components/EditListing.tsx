@@ -1,11 +1,12 @@
 'use client';
 // S26-F (Marc): the same window edits a listing from the Inventory and from the Market, without leaving either.
 import {parsePercent} from '../percent';
-import {useEffect,useState,type FormEvent} from 'react';
+import {useState,type FormEvent} from 'react';
 import {tr} from '../i18n';
 import {askingPrice,minimumOffer,DEFAULT_MARGIN_PCT} from '../listing-terms';
 import {currencySymbol,fromEuroCents,toEuroCents} from '../currency';
 import {type Item,categories,money,SkinVisual,AppliedStickers,LocalModal,Availability,PriceTag} from './Market';
+import {SkinField} from './SkinPicker';
 import type {ListingDefaults} from './Settings';
 import type {Api} from '../api-types';
 type WantKind='open'|'category'|'item'|'range';
@@ -25,14 +26,8 @@ const formFor=(item:Item,defaults:ListingDefaults={defaultMarginPct:DEFAULT_MARG
 /** The owner's price in EUR cents, or null when it is not a price. */
 const ownCents=(input:string)=>{const n=toEuroCents(input);return n!=null&&Number.isSafeInteger(n)&&n>=1&&n<=100_000_000?n:null};
 
-export default function EditListing({item:editing,api,defaults,titles=[],onClose,onSaved}:{item:Item;api:Api;defaults?:ListingDefaults;titles?:string[];onClose:()=>void;onSaved:(message:string)=>Promise<void>}){
- const [form,setForm]=useState<ListingForm>(()=>formFor(editing,defaults)),[busy,setBusy]=useState(false),[error,setError]=useState(''),[catalog,setCatalog]=useState<string[]>([]);
- // Catalog is public demo data, not a third-party lookup. Only suggestions; titles remain explicit.
- useEffect(()=>{
-  if(form.kind!=='item')return;
-  let active=true;const timer=setTimeout(()=>{void api<Array<{title:string}>>('/catalog?q='+encodeURIComponent(form.title)).then(rows=>{if(active)setCatalog([...new Set(rows.map(r=>r.title))])}).catch(()=>{if(active)setCatalog([])})},150);
-  return ()=>{active=false;clearTimeout(timer)};
- },[form.kind,form.title,api]);
+export default function EditListing({item:editing,api,defaults,onClose,onSaved}:{item:Item;api:Api;defaults?:ListingDefaults;onClose:()=>void;onSaved:(message:string)=>Promise<void>}){
+ const [form,setForm]=useState<ListingForm>(()=>formFor(editing,defaults)),[busy,setBusy]=useState(false),[error,setError]=useState('');
  function close(){if(!busy)onClose()}
  function patch(value:Partial<ListingForm>){setForm(current=>({...current,...value}))}
  function listingTerms(){
@@ -46,7 +41,7 @@ export default function EditListing({item:editing,api,defaults,titles=[],onClose
   switch(form.kind){
    case 'open':return {kind:'open'};
    case 'category':return {kind:'category',category:form.category};
-   case 'item':{const title=form.title.trim();if(title.length<2||title.length>160)throw new Error(tr('Enter the exact skin name you want (2–160 characters).'));return {kind:'item',title}}
+   case 'item':{const title=form.title.trim();if(title.length<2||title.length>160)throw new Error(tr('Search for the skin you want and pick it from the list.'));return {kind:'item',title}}
    case 'range':{const minMinor=fieldCents(form.min),maxMinor=fieldCents(form.max);if(!Number.isSafeInteger(minMinor)||!Number.isSafeInteger(maxMinor)||minMinor<0||maxMinor<=0||minMinor>maxMinor)throw new Error(tr('Enter a valid minimum and maximum estimated value.'));return {kind:'range',minMinor,maxMinor}}
   }
  }
@@ -66,9 +61,10 @@ export default function EditListing({item:editing,api,defaults,titles=[],onClose
       ['item',tr('Specific skin'),tr('Name the skin you want')],['range',tr('Value range'),tr('Offer estimate within a range')]
      ].map(([kind,label,description])=><label key={kind} className={`mi-wants-choice${form.kind===kind?' selected':''}`}><input type="radio" name="wants-kind" checked={form.kind===kind} onChange={()=>patch({kind:kind as WantKind})}/><span><strong>{label}</strong><small>{description}</small></span></label>)}</div>
     {form.kind==='category'&&<label className="field">{tr('Accepted category')}<select className="select" value={form.category} onChange={e=>patch({category:e.target.value})}>{categories.filter(c=>c.id!=='all').map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
-    {form.kind==='item'&&<label className="field">{tr('Exact skin name')}<input list="mi-catalog-list" className="input full" placeholder={tr('e.g. AK-47 | Vulcan')} value={form.title} maxLength={160} minLength={2} onChange={e=>patch({title:e.target.value})} required/><datalist id="mi-catalog-list">{[...new Set([...catalog,...titles])].map(title=><option key={title} value={title}/>)}</datalist></label>}
+    {form.kind==='item'&&<div className="field">{tr('The skin you want')}<SkinField api={api} value={form.title} onChange={title=>{setError('');patch({title})}}/></div>}
     {form.kind==='range'&&<><div className="rangefields"><label className="field">{tr('Minimum ({0})',currencySymbol)}<input inputMode="decimal" className="input" value={form.min} onChange={e=>patch({min:e.target.value})} required/></label><label className="field">{tr('Maximum ({0})',currencySymbol)}<input inputMode="decimal" className="input" value={form.max} onChange={e=>patch({max:e.target.value})} required/></label></div><small>{tr('These are estimated item values, not cash payments.')}</small></>}
     <ListingTermsFields form={form} item={editing} patch={patch}/>
+    {!editing.listed&&<small className="muted">{tr('With skins on the Market you also appear in Traders, with the estimated value of your inventory. You can turn that off in Settings.')}</small>}
     {error&&<div className="mi-feedback red" role="alert">{error}</div>}
    </form>
   </LocalModal>;

@@ -65,6 +65,8 @@ const PATTERNS:[RegExp,string][]=[
  [/^Your appeal was reviewed and the sanction stays: ([\s\S]*)$/,'Your appeal was reviewed and the sanction stays: {0}'],
  [/^Too many requests\. Try again in (\d+) s\.$/,'Too many requests. Try again in {0} s.'],
  [/^You already have (\d+) active requests\. Pause or edit one first\.$/,'You already have {0} active requests. Pause or edit one first.'],
+ [/^(.+) only exists in ([A-Z, ]+)$/,'{0} only exists in {1}'],
+ [/^(.+) has no condition$/,'{0} has no condition'],
  [/^You can sync your inventory again in (\d+) seconds\.$/,'You can sync your inventory again in {0} seconds.'],
 ];
 export function trServer(text:string,to:Locale=locale):string{

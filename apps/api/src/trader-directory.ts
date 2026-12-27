@@ -8,12 +8,13 @@ import { RESTRICTED_NOW } from './restrictions.ts';
 import { fuzzyMatches } from './market-search.ts';
 
 /**
- * S20-C (Marc, 2026-12-22), S26-K: the traders with skins on the Market who have not said no (S26-AW), and whoever turned it on, ordered by the estimated value of their skins, with a search.
+ * S20-C, S26-AY (Marc, 2026-12-27): the traders with skins on the Market who have not said no, ordered by the estimated value of what they
+ * list, with a search. The rest of their inventory is neither read nor shown.
  * Values are estimates of the last synced public inventory: not proof of ownership and not a measure of trust.
  */
 export const DIRECTORY_SERVICE = 'DIRECTORY_SERVICE';
 const PAGE = 30, FRESH_MS = 30_000;
-type Trader = { id: string; display_name: string; avatar_hash: string | null; steam_id: string | null; value_minor: number; skins: number; listed: number; items: unknown[]; rank: number };
+type Trader = { id: string; display_name: string; avatar_hash: string | null; steam_id: string | null; value_minor: number; skins: number; items: unknown[]; rank: number };
 const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
 const matches = (t: Trader, q: string) => t.steam_id === q || plain(t.display_name).includes(plain(q)) || (/[a-z0-9]{3}/i.test(q) && /[a-z0-9]/i.test(t.display_name) && fuzzyMatches(t.display_name, q));
 
@@ -39,15 +40,15 @@ export class TraderDirectory {
   }
   private async read(): Promise<Trader[]> {
     const rows = await this.db.query(`WITH worth AS (
-        SELECT x.owner_id,COALESCE(sum(x.price_minor) FILTER (WHERE x.price_known),0)::text AS value_minor,count(*)::int AS skins,count(*) FILTER (WHERE x.listed)::int AS listed,
+        SELECT x.owner_id,COALESCE(sum(x.price_minor) FILTER (WHERE x.price_known),0)::text AS value_minor,count(*)::int AS skins,
           jsonb_agg(jsonb_build_object('title',x.title,'phase',x.phase,'icon_path',x.icon_path,'rarity_color',x.rarity_color,'category',x.category,'catalog_key',x.catalog_key) ORDER BY x.n) FILTER (WHERE x.n<=4) AS items
-        FROM (SELECT i.id,i.owner_id,i.title,i.phase,i.icon_path,i.rarity_color,i.category,i.catalog_key,i.price_known,i.price_minor,i.listed,row_number() OVER (PARTITION BY i.owner_id ORDER BY i.price_known DESC,i.price_minor DESC,i.id) AS n FROM valued_inventory_items i
-          WHERE i.removed_at IS NULL AND (i.source<>'steam' OR EXISTS(SELECT 1 FROM steam_trading_setup ss WHERE ss.user_id=i.owner_id AND ss.inventory_visibility='PUBLIC'))) x
+        FROM (SELECT i.id,i.owner_id,i.title,i.phase,i.icon_path,i.rarity_color,i.category,i.catalog_key,i.price_known,i.price_minor,row_number() OVER (PARTITION BY i.owner_id ORDER BY i.price_known DESC,i.price_minor DESC,i.id) AS n FROM listings l JOIN valued_inventory_items i ON i.id=l.asset_id AND i.owner_id=l.owner_id
+          WHERE l.status='active' AND i.removed_at IS NULL AND (i.source<>'steam' OR EXISTS(SELECT 1 FROM steam_trading_setup ss WHERE ss.user_id=i.owner_id AND ss.inventory_visibility='PUBLIC'))) x
         GROUP BY x.owner_id)
-      SELECT u.id,u.display_name,u.avatar_hash,CASE WHEN EXISTS(SELECT 1 FROM user_settings s WHERE s.user_id=u.id AND NOT s.show_steam_profile) THEN NULL ELSE u.steam_id END AS steam_id,COALESCE(w.value_minor,'0') AS value_minor,COALESCE(w.skins,0) AS skins,COALESCE(w.listed,0) AS listed,COALESCE(w.items,'[]'::jsonb) AS items
-      FROM users u LEFT JOIN worth w ON w.owner_id=u.id
-      WHERE u.deleted_at IS NULL AND NOT ${RESTRICTED_NOW('u.id')} AND COALESCE((SELECT s.show_in_traders FROM user_settings s WHERE s.user_id=u.id),EXISTS(SELECT 1 FROM listings l WHERE l.owner_id=u.id AND l.status='active'))
-      ORDER BY COALESCE(w.value_minor,'0')::numeric DESC,COALESCE(w.skins,0) DESC,u.created_at,u.id`);
+      SELECT u.id,u.display_name,u.avatar_hash,CASE WHEN EXISTS(SELECT 1 FROM user_settings s WHERE s.user_id=u.id AND NOT s.show_steam_profile) THEN NULL ELSE u.steam_id END AS steam_id,w.value_minor,w.skins,w.items
+      FROM users u JOIN worth w ON w.owner_id=u.id
+      WHERE u.deleted_at IS NULL AND NOT ${RESTRICTED_NOW('u.id')} AND COALESCE((SELECT s.show_in_traders FROM user_settings s WHERE s.user_id=u.id),true)
+      ORDER BY w.value_minor::numeric DESC,w.skins DESC,u.created_at,u.id`);
     return rows.map((r, i) => ({ ...r, value_minor: Number(r.value_minor), rank: i + 1 }) as Trader);
   }
 
@@ -61,9 +62,10 @@ export class TraderDirectory {
       items: found.slice(offset, offset + PAGE).map(({ steam_id: _, ...t }) => ({ ...t, rep_badge_at: badge.get(t.id) ?? null, mine: t.id === actor })),
     };
   }
+  /** Whether they let the page show them; it only does while they list something. */
   async visible(actor: string) {
-    const [row] = await this.db.query<{ v: boolean; s: boolean }>("SELECT COALESCE(s.show_in_traders,EXISTS(SELECT 1 FROM listings l WHERE l.owner_id=u.id AND l.status='active')) AS v,COALESCE(s.show_steam_profile,true) AS s FROM users u LEFT JOIN user_settings s ON s.user_id=u.id WHERE u.id=$1", [actor]);
-    return { visible: row?.v ?? false, steamProfile: row?.s ?? true };
+    const [row] = await this.db.query<{ v: boolean; s: boolean }>("SELECT COALESCE(s.show_in_traders,true) AS v,COALESCE(s.show_steam_profile,true) AS s FROM users u LEFT JOIN user_settings s ON s.user_id=u.id WHERE u.id=$1", [actor]);
+    return { visible: row?.v ?? true, steamProfile: row?.s ?? true };
   }
   async setVisible(actor: string, visible?: boolean, steamProfile?: boolean) {
     await this.db.query('INSERT INTO user_settings(user_id,show_in_traders,show_steam_profile) VALUES($1,$2::boolean,COALESCE($3::boolean,true)) ON CONFLICT(user_id) DO UPDATE SET show_in_traders=COALESCE($2::boolean,user_settings.show_in_traders),show_steam_profile=COALESCE($3::boolean,user_settings.show_steam_profile),updated_at=now()', [actor, visible ?? null, steamProfile ?? null]);

@@ -1,4 +1,4 @@
-// S20-C, S26-K: the traders who chose to appear, by the estimated value of their skins, searchable.
+// S20-C, S26-K: S26-AY: the traders with skins on the Market, by the estimated value of what they list, searchable.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeApp } from '../src/app.ts';
@@ -17,15 +17,25 @@ test('order, search, blocks, sanctions, private inventories and leaving the list
     await db.query("INSERT INTO inventory_items(id,owner_id,catalog_key,title,category,wear,price_minor,currency,tradable,listed,source,sampled_at,price_known,steam_asset_id,steam_market_hash_name) VALUES('w1','s2','ak-47-redline','AK-47 | Redline','rifle','FT',0,'EUR',false,false,'steam',now(),false,'1','AK-47 | Redline (Field-Tested)')");
     // S26-AW: with skins on the Market you are in, without having to ask, until you say no.
     const auto = new TraderDirectory(db), who = async () => (await new TraderDirectory(db).list('mod')).items.map(t => (t as unknown as { id: string }).id).sort();
-    assert.deepEqual(await who(), ['alice', 'bob', 'charlie']); assert.deepEqual(await auto.visible('s1'), { visible: false, steamProfile: true });
+    assert.deepEqual(await who(), ['alice', 'bob', 'charlie']); assert.deepEqual(await auto.visible('s1'), { visible: true, steamProfile: true }, 'allowed, but not shown until they list something');
     await db.query("INSERT INTO user_settings(user_id) VALUES('alice')"); assert.equal((await auto.visible('alice')).visible, true, 'other settings do not answer this one');
     await auto.setVisible('alice', undefined, true); assert.equal((await auto.visible('alice')).visible, true);
-    await auto.setVisible('alice', false); await auto.setVisible('s1', true); assert.deepEqual(await who(), ['bob', 'charlie', 's1']);
-    await db.query("UPDATE listings SET status='closed' WHERE owner_id='bob'"); assert.deepEqual(await who(), ['charlie', 's1']);
+    await auto.setVisible('alice', false); await auto.setVisible('s1', true); assert.deepEqual(await who(), ['bob', 'charlie']);
+    await db.query("UPDATE listings SET status='closed' WHERE owner_id='bob'"); assert.deepEqual(await who(), ['charlie']);
+    await db.query("UPDATE listings SET status='active' WHERE owner_id='bob'"); await auto.setVisible('alice', true);
+    // Only what is on the Market counts: the best skin of s2 stays unseen until they list it.
+    assert.ok(!(await who()).includes('s2'));
+    const bob = (await auto.list('bob', 'bob')).items[0] as unknown as { value_minor: number; skins: number; items: unknown[] };
+    const [mine] = await db.query<{ v: string; n: number }>("SELECT sum(i.price_minor)::text AS v,count(*)::int AS n FROM listings l JOIN inventory_items i ON i.id=l.asset_id WHERE l.owner_id='bob' AND l.status='active'");
+    assert.equal(bob.value_minor, Number(mine!.v)); assert.equal(bob.skins, mine!.n); assert.equal(bob.items.length, Math.min(4, mine!.n));
+    const [has] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM inventory_items WHERE owner_id='bob'"); assert.ok(has!.n > mine!.n, 'bob has more than he lists');
+    await db.query("INSERT INTO listings(id,owner_id,asset_id,wanted_kind,status) VALUES('lw1','s2','w1','open','active')");
+    await db.query("INSERT INTO inventory_items(id,owner_id,catalog_key,title,category,wear,float,price_minor,currency,tradable,listed,source,sampled_at,price_known) VALUES('p1','s1','x','Sticker | X','sticker','No wear',0,0,'EUR',true,true,'demo',now(),false)");
+    await db.query("INSERT INTO listings(id,owner_id,asset_id,wanted_kind,status) VALUES('lp1','s1','p1','open','active')");
     await db.query("INSERT INTO user_settings(user_id,show_in_traders) SELECT id,true FROM users ON CONFLICT(user_id) DO UPDATE SET show_in_traders=true");
     const list = async (q = '', actor = 'bob') => (await new TraderDirectory(db).list(actor, q)).items as unknown as Record<string, any>[];
     const all = await list();
-    assert.equal(all[0]!.id, 's2', 'locked skins count too');
+    assert.equal(all[0]!.id, 's2', 'the most valuable listing goes first');
     assert.deepEqual(all.map(t => t.value_minor), [...all.map(t => t.value_minor)].sort((a, b) => b - a));
     assert.deepEqual(all.map(t => t.rank), all.map((_, i) => i + 1));
     assert.ok(!all.some(t => t.id === 'gone') && all.find(t => t.id === 'bob')!.mine && all.some(t => t.id === 's1' && t.value_minor === 0));
@@ -34,7 +44,7 @@ test('order, search, blocks, sanctions, private inventories and leaving the list
     assert.equal((await list('jose'))[0]!.rank, 1, 'a search keeps the real position');
     assert.deepEqual(await list('%'), []);
     await db.query("UPDATE steam_trading_setup SET inventory_visibility='NOT_PUBLIC' WHERE user_id='s2'");
-    assert.equal((await list('jose'))[0]!.value_minor, 0, 'a private inventory shows no value');
+    assert.deepEqual(await list('jose'), [], 'a private inventory shows nothing');
     await db.query("INSERT INTO user_blocks(blocker_id,blocked_id) VALUES('alice','bob')");
     assert.deepEqual(await list('alice'), []); assert.deepEqual(await list('bob', 'alice'), []);
     await db.query('DELETE FROM user_blocks');

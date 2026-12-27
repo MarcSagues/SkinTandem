@@ -46,16 +46,17 @@
 /* On a phone the skin comes first: one line of title and one of facts, stickers as pictures (tap for their data), and
    no «Inspect in game», which needs the PC. */
 @media(max-width:760px){
- .ld-viewer-box header{display:block;padding:9px 56px 9px 14px;flex:none}.ld-viewer-box header strong,.ld-viewer-box header .ld-viewer-facts{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
- .ld-viewer-box header strong{font-size:15px}.ld-viewer-box header .ld-viewer-facts{font-size:12px;margin-top:2px}.ld-viewer-box header .ld-viewer-actions{display:none}
+ .ld-viewer-box>header{display:block;flex:none;min-height:0;padding:9px 60px 9px 24px}.ld-viewer-box header::before{width:13px}
+ .ld-viewer-name{display:flex;align-items:baseline;gap:7px}.ld-viewer-name span{flex:none}.ld-viewer-name strong{font-size:16px}
+ .ld-viewer-facts{margin-top:4px;font-size:12.5px;color:var(--muted);overflow:hidden}.ld-viewer-facts li+li{margin-left:9px;padding-left:12px}.ld-viewer-box header .ld-viewer-actions{display:none}
  .ld-viewer-parts{flex-wrap:nowrap;overflow-x:auto;gap:8px;padding:7px 14px;flex:none}.ld-viewer-parts li{flex:none}.ld-viewer-parts li>span:last-child{display:none}
  .ld-viewer-box footer.live{display:none}.ld-viewer-box footer.live.lacks{display:block;padding:6px 14px}.ld-viewer-box footer.lacks>span:first-child{display:none}.ld-viewer-box footer.lacks>span:last-child.ld-viewer-credit{display:inline}
 }
 /* A phone on its side: all the height is for the skin. One line above, one bar below, and the panel beside it. */
 @media(max-height:520px){
  .ld-viewer{padding:0}.ld-viewer-box.ld-viewer-box{width:100%;height:100dvh;border-radius:0}
- .ld-viewer-box header{display:flex;flex:none;gap:10px;padding:5px 56px 5px 14px}.ld-viewer-box header strong{font-size:14px}.ld-viewer-box header .ld-viewer-facts{font-size:12px;margin:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.ld-viewer-box header .ld-viewer-actions,.ld-viewer-box .ld-viewer-parts,.ld-viewer-box>footer.live.lacks,.ld-viewer-box>footer{display:none}
- .ld-viewer-box header .ld-close{top:0}
+ .ld-viewer-box>header{display:flex;align-items:center;flex:none;gap:16px;min-height:0;padding:5px 56px 5px 24px}.ld-viewer-name strong{font-size:14px}.ld-viewer-facts{font-size:12px;margin:0;overflow:hidden}.ld-viewer-box header .ld-viewer-actions,.ld-viewer-box .ld-viewer-parts,.ld-viewer-box>footer.live.lacks,.ld-viewer-box>footer{display:none}
+ .ld-viewer-box header .ld-close{width:36px;height:32px}
  .v3-bar.v3-bar{flex-wrap:nowrap;left:8px;right:8px;bottom:8px;gap:8px}.v3-bar .segment.segment{width:auto;min-width:0}.v3-bar .segment.segment button{min-height:40px}
  .v3-tools.v3-tools{width:auto}.v3-tools.v3-tools button{flex:none;min-width:42px;min-height:40px;padding:0 9px}.v3-tools.v3-tools button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .v3-panel.v3-panel{left:auto;right:8px;top:8px;bottom:56px;width:min(330px,48%);max-height:none}.v3-panel.v3-panel>header{padding-block:0}.v3-keys{display:none}

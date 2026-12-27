@@ -152,6 +152,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-AQ | P1 | VERIFY | Claude | - | ExtensionPage.tsx, HandedPanel.tsx, how-it-works | Marc (2026-12-26): que la página de la extensión diga que el intercambio se marca solo como hecho. |
 | S26-AS | P1 | VERIFY | Claude | - | trade-room.css, browser-smoke.py, Viewer3D.tsx, viewer-options.ts, viewer-3d.css, ADR-021 | Marc (2026-12-26): en el ordenador, Chat e Historial salían dos veces en un intercambio; y el visor 3D va lento, los guantes a veces salen negros y cambiar de mapa tarda. |
 | S26-AT | P1 | VERIFY | Claude | - | Viewer3D.tsx, viewer-options.ts, viewer-3d.test.ts, ADR-021 | Marc (2026-12-26): en el móvil, el agente nuevo no salía hasta disparar, o tardaba mucho. |
+| S26-AU | P1 | VERIFY | Claude | - | ItemPreview.tsx, listing-detail.css, viewer-3d.css, item-details.test.ts | Marc (2026-12-26): al inspeccionar, quitar la lista de stickers y mejorar la barra superior. |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

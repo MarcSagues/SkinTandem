@@ -8,5 +8,5 @@ export const largeImage=(url:string|null)=>url?url.replace(/\/\d+fx\d+f$/,'/1024
 export const floatPercent=(f:unknown)=>{const n=Number(f);return f==null||!Number.isFinite(n)?null:Math.min(100,Math.max(0,n*100))};
 /** Other listings of the same skin, cheapest first, without the one open. */
 export function similarQuery(title:string,phase:string|null|undefined):string{
- const p=new URLSearchParams({skin:skinKey(title,phase),sort:'value-low',limit:'13'});return '/market?'+p.toString();
+ const p=new URLSearchParams({skin:skinKey(title,phase),sort:'value-low',limit:'24'});return '/market?'+p.toString();
 }

@@ -123,6 +123,7 @@ test('UI catalog, public profile and offer picker: authenticated demo, exact roo
   const wear=await req('/requests','alice','POST',{target:{kind:'category',category:'knife'},offeredAssetIds:['a-knife'],wear:'FN'});assert.equal(wear.status,201);assert.equal(Number(wear.data.max_float),.07);
   assert.equal((await req('/requests','alice','POST',{target:{kind:'any'},offeredAssetIds:['a-knife'],wear:'FN',maxFloat:.2})).status,422);
   assert.equal((await req('/requests','alice','POST',{target:{kind:'skin',title:'M9 Bayonet | Doppler'},offeredAssetIds:['a-knife'],phase:'Emerald'})).status,422);
+  const never=await req('/requests','alice','POST',{target:{kind:'skin',title:'AK-47 | Redline'},offeredAssetIds:['a-knife'],wear:'FN'});assert.equal(never.status,422);assert.match(JSON.stringify(never.data),/only exists in/);
   const validPhase=await req('/requests','alice','POST',{target:{kind:'skin',title:'M9 Bayonet | Doppler'},offeredAssetIds:['a-knife'],phase:'Phase 2',wear:'FN',maxFloat:.07});assert.equal(validPhase.status,201);
   const trade=await req('/trades','alice','POST',{recipientId:'bob',offeredAssetIds:['a-knife'],requestedAssetIds:['b-gloves']});assert.equal(trade.status,201);
   assert.equal((await req('/trades/'+trade.data.id+'/accept','bob','POST',{expectedVersion:1})).status,201);

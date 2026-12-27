@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { connectDb, migrate } from '../src/db.ts';
-import { MarketIndex, ORDER, findListings, type IndexRow } from '../src/market-index.ts';
+import { MarketIndex, ORDER, findListings, type IndexRow, eachItsOwn } from '../src/market-index.ts';
 import { MarketplaceService } from '../src/service.ts';
 import { TradeTokenCipher, seedDemoTradingSetup } from '../src/trading-setup.ts';
 import { MarketQuery } from '../../../packages/contracts/src/index.ts';
@@ -58,5 +58,26 @@ test('with the index kept between visits, what was reserved elsewhere is not sho
     assert.deepEqual(await page(), ['b-knife', 'c-knife'], 'not touched yet, but the page itself comes from the database');
     await m.createListing('alice', { assetId: 'a-vulcan', wants: { kind: 'open' }, marginPct: 8, maxDiscountPct: null } as never); m.touchMarket('alice');
     assert.deepEqual(await page(), ['a-vulcan', 'b-knife', 'c-knife']);
+  } finally { await db.close(); }
+});
+
+test('S26-AW: up to five stickers, in any position, and a repeated name asks for that many', () => {
+  const rows = [row(1, 'a', { stickers: ['Crown (Foil)', 'KOI (Holo)', 'Crown (Foil)'] }), row(2, 'a', { stickers: ['KOI (Holo)'] }), row(3)];
+  const ids = (text: string) => findListings(rows, { ...none, sticker: MarketQuery.parse({ sticker: text }).sticker }, true).ids.map(x => x.id);
+  assert.deepEqual(ids('koi'), ['i1', 'i2']); assert.deepEqual(ids('koi\ncrown'), ['i1']); assert.deepEqual(ids('\n\ncrown\n\ncrown'), ['i1']);
+  assert.deepEqual(ids('koi\nkoi'), []); assert.deepEqual(ids('\n\n').length, 3);
+  // A wide name must not take the sticker a narrow one needs.
+  assert.equal(eachItsOwn([() => true, n => n === 'b'], ['b', 'a']), true);
+  assert.throws(() => MarketQuery.parse({ sticker: 'a\nb\nc\nd\ne\nf' }));
+});
+
+test('S26-AW: hiding my own skins is personal and never leaks into the answer others share', async () => {
+  const config = await testConfig(), db = await connectDb(config);
+  try {
+    await migrate(db, config); await seedDemoTradingSetup(db, TradeTokenCipher.fromConfig(true));
+    const m = new MarketplaceService(db, undefined, 600_000), page = async (who: string, q = {}) => (await m.marketPage(who, MarketQuery.parse(q))).items.map(x => String(x.id)).sort();
+    assert.deepEqual(await page('alice', { hideMine: 'true' }), ['b-gloves', 'b-knife', 'c-knife']);
+    assert.deepEqual(await page('bob', { hideMine: 'true' }), ['a-knife', 'c-knife']);
+    assert.deepEqual(await page('alice'), ['a-knife', 'b-gloves', 'b-knife', 'c-knife']);
   } finally { await db.close(); }
 });

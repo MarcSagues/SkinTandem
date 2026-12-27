@@ -2,9 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { connectDb, migrate } from '../src/db.ts';
-import { searchCatalog, catalogItem, type CatalogRow } from '../src/item-catalog.ts';
+import { searchCatalog, catalogItem, wearsOf, unobtainable, type CatalogRow } from '../src/item-catalog.ts';
 import { MarketplaceService } from '../src/service.ts';
-import { Category } from '../../../packages/contracts/src/index.ts';
+import { Category, RequestInput } from '../../../packages/contracts/src/index.ts';
 import { testConfig } from './db-target.ts';
 const titles = (q: string, seen: CatalogRow[] = []) => searchCatalog(q, seen).map(x => x.title);
 
@@ -45,5 +45,33 @@ test('a request for a skin nobody has is saved with its picture', async () => {
     const [r] = await service.requests('bob') as { target_icon: string; target_rarity: string }[];
     assert.equal(r!.target_icon, catalogItem('AWP | Dragon Lore')!.icons!['']);
     assert.match(r!.target_rarity, /^[0-9a-f]{6}$/);
+  } finally { await db.close(); }
+});
+
+test('S26-AW: the conditions each skin exists in', () => {
+  assert.deepEqual(wearsOf('★ M9 Bayonet | Doppler'), ['FN', 'MW']);
+  assert.deepEqual(wearsOf('★ StatTrak™ M9 Bayonet | Doppler'), ['FN', 'MW']);
+  assert.deepEqual(wearsOf('AK-47 | Redline'), ['MW', 'FT', 'WW', 'BS']);
+  assert.deepEqual(wearsOf('AWP | Asiimov'), ['FT', 'WW', 'BS']);
+  assert.deepEqual(wearsOf('Copenhagen 2024 Contenders Sticker Capsule') ?? [], []);
+  assert.equal(wearsOf('AK-47 | Not Released Yet'), null);
+  const ask = (title: string, wear: string | null, maxFloat = 1) => unobtainable({ title, wear, maxFloat });
+  assert.match(ask('AK-47 | Redline', 'FN')!, /only exists in MW, FT, WW, BS$/); assert.equal(ask('AK-47 | Redline', 'MW'), null);
+  assert.match(ask('AWP | Asiimov', null, .1)!, /only exists in/); assert.equal(ask('AWP | Asiimov', null, .2), null);
+  assert.match(ask('★ M9 Bayonet', 'FN')!, /has no condition/); assert.equal(ask('AK-47 | Not Released Yet', 'FN'), null, 'a skin newer than the list is allowed');
+});
+
+test('S26-AW: a request nobody could ever answer is refused, new or edited', async () => {
+  const config = await testConfig(), db = await connectDb(config);
+  try {
+    await migrate(db, config); const market = new MarketplaceService(db);
+    const dto = (title: string, wear: string | null, alsoWant: unknown[] = []) => RequestInput.parse({ target: { kind: 'skin', title }, offeredAssetIds: [], wear, alsoWant });
+    const gone = (e: { status?: number }) => e.status === 422;
+    await db.query("INSERT INTO requests(id,owner_id,target_kind,target_title,wear,max_float,tolerance) VALUES('old','alice','skin','AWP | Asiimov','FN',0.07,10)");
+    assert.throws(() => (market as unknown as { assertExists(d: unknown): void }).assertExists(dto('AK-47 | Redline', 'FN')), gone);
+    assert.throws(() => (market as unknown as { assertExists(d: unknown): void }).assertExists(dto('AK-47 | Redline', null, [{ title: 'AWP | Asiimov', wear: 'MW' }])), gone);
+    (market as unknown as { assertExists(d: unknown): void }).assertExists(dto('AK-47 | Redline', 'FT', [{ title: 'AWP | Asiimov', wear: 'FT' }]));
+    const [old] = await market.requests('alice') as unknown as { target_wears: string[] }[];
+    assert.deepEqual(old!.target_wears, ['FT', 'WW', 'BS'], 'the page can tell that an old one never will');
   } finally { await db.close(); }
 });

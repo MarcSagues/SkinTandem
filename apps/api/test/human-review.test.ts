@@ -48,7 +48,7 @@ test('migration 034: automatic sanctions nobody looked at become cases; reviewed
     assert.deepEqual((await db.query<{ id: string }>('SELECT id FROM sanctions ORDER BY id')).map(s => s.id), ['s-lifted', 's-upheld']);
     assert.deepEqual((await db.query('SELECT trade_id,reason,statement,status FROM agreement_cases ORDER BY reason DESC')), [{ trade_id: ids[0], reason: 'NOT_SENT', statement: null, status: 'OPEN' }, { trade_id: ids[1], reason: 'CANCELED', statement: 'Bob asked me to', status: 'OPEN' }]);
     assert.deepEqual((await db.query("SELECT kind FROM notifications WHERE user_id='alice' AND kind IN ('SANCTION_ISSUED','AGREEMENT_CASE_OPENED')")).map(n => n.kind), ['AGREEMENT_CASE_OPENED', 'AGREEMENT_CASE_OPENED']);
-    assert.deepEqual(await db.query("SELECT show_in_traders FROM user_settings WHERE user_id='alice'"), [{ show_in_traders: false }]);
+    assert.deepEqual(await db.query("SELECT show_in_traders FROM user_settings WHERE user_id='alice'"), [{ show_in_traders: null }]);
   } finally { await db.close(); }
 });
 

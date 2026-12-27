@@ -28,7 +28,7 @@ export default function Traders({api,onProfile,onBadge,memory}:{api:Api;/** With
  async function join(){setJoining(true);try{await api('/me/directory','PATCH',{visible:true});setListed(true);await load(query.trim(),0)}catch(e){setError(e instanceof Error?e.message:tr('Could not save'))}finally{setJoining(false)}}
  useEffect(()=>{if(skip.current){skip.current=false;return}const t=setTimeout(()=>void load(query.trim(),0),query?250:0);return()=>clearTimeout(t)},[query,load]);
  return <section className="traders-page">
-  <div className="pagehead"><div><h1>{tr('Traders')}</h1><p>{tr('Traders who chose to appear, by the estimated value of their skins.')}</p></div></div>
+  <div className="pagehead"><div><h1>{tr('Traders')}</h1><p>{tr('Traders with skins on the Market, by the estimated value of their inventory.')}</p></div></div>
   {listed===false&&<div className="traders-join" role="note"><div><strong>{tr('You are not on this list.')}</strong><p>{tr('If you turn it on, anyone signed in sees your name and the estimated total value of your inventory. You can leave whenever you like in Settings.')}</p></div><button type="button" className="btn sm outline" disabled={joining} onClick={()=>void join()}>{tr('Show me here')}</button></div>}
   <div className="traders-filter"><label className="search traders-search"><svg className="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" value={query} maxLength={64} aria-label={tr('Search traders')} placeholder={tr('Search by name or SteamID')} onChange={e=>setQuery(e.target.value)}/></label>
   <label className="traders-confirmed"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> {tr('Confirmed traders only')}</label>{onBadge&&<RepBadgeHint api={api} onOpen={onBadge}/>}</div>
@@ -43,6 +43,6 @@ export default function Traders({api,onProfile,onBadge,memory}:{api:Api;/** With
    </button></li>)}</ol>
    {page.nextOffset!==null&&<div className="market-more"><button className="btn" disabled={more} onClick={()=>void load(query.trim(),page.nextOffset!)}>{more?tr('Loading…'):tr('Load more')}</button></div>}
    <p className="small muted trader-note">{tr('Estimates of each public inventory the last time it was synced. A high value does not mean a trader is trustworthy.')}</p>
-  </>:<div className="empty"><h3>{query.trim()?tr('No trader matches that search'):confirmed?tr('No confirmed trader appears here yet'):tr('Nobody has chosen to appear yet')}</h3></div>}
+  </>:<div className="empty"><h3>{query.trim()?tr('No trader matches that search'):confirmed?tr('No confirmed trader appears here yet'):tr('Nobody appears here yet')}</h3></div>}
  </section>;
 }

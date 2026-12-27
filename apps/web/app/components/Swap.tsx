@@ -16,8 +16,10 @@ export function Pic({item,size='md',broad=false}:{item:Picture;size?:'sm'|'md'|'
  const steam=steamImage(item),local=broad?ITEM_CATEGORIES.find(c=>c.id===item.category)?.image:imageFor({title:item.title,catalog_key:item.catalog_key} as Item);
  const src=steam??(local&&(broad||!item.phase||!PHASE_COLOURS[item.phase]||item.catalog_key)?'/assets/'+local:null);
  return <span className={'swap-pic swap-pic-'+size+(broad?' swap-pic-broad':'')} style={rarityStyle(item)} title={skinLabel(item.title,item.phase??null)}>
-  {src?<img src={src} alt="" loading="lazy" referrerPolicy="no-referrer"/>:item.phase&&PHASE_COLOURS[item.phase]?<b className="swap-phase" style={{background:PHASE_COLOURS[item.phase]}}>{item.phase}</b>:<b>{broad?'?':item.title.replace('★ ','').split(' | ').pop()}</b>}</span>;
+  {src?<img src={src} alt="" loading="lazy" referrerPolicy="no-referrer"/>:item.phase&&PHASE_COLOURS[item.phase]?<b className="swap-phase" style={{background:PHASE_COLOURS[item.phase]}}>{item.phase}</b>:<b>{broad?<BoxIcon/>:item.title.replace('★ ','').split(' | ').pop()}</b>}</span>;
 }
+/** A whole type of item without a picture of its own. */
+const BoxIcon=()=><svg className="swap-box" viewBox="0 0 48 40" aria-hidden="true"><path d="M6 14 24 5l18 9v15l-18 8-18-8Z"/><path d="m6 14 18 8 18-8M24 22v15M15 9.500l18 8.700v6"/></svg>;
 export function Pics({items,size='md',max=4}:{items:Picture[];size?:'sm'|'md'|'lg';max?:number}){return <span className="swap-pics">{items.slice(0,max).map((x,i)=><Pic key={i} item={x} size={size}/>)}{items.length>max&&<span className={'swap-pic swap-more swap-pic-'+size}>+{items.length-max}</span>}</span>}
 /** The same swap mark as in Trades. */
 export const SwapMark=()=><svg className="swap-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg>;
@@ -28,6 +30,12 @@ export const SwapMark=()=><svg className="swap-mark" viewBox="0 0 24 24" aria-hi
 export function Seam({give,get,giveText,getText}:{give:number|null;get:number|null;giveText:ReactNode;getText:ReactNode}){
  const sum=(give??0)+(get??0),share=give===null||get===null||!sum?50:100*give/sum;
  return <div className="seam" style={{['--at' as string]:Math.min(68,Math.max(32,share)).toFixed(1)+'%'}}><span className="seam-give"><small>{tr('You offer')}</small><b>{giveText}</b></span><span className="seam-get"><small>{tr('You receive')}</small><b>{getText}</b></span></div>;
+}
+type Side={label:string;pics:ReactNode;title:string;note:string};
+/** S26-AW (Marc): a request as the logo's two pieces, with the pictures inside. `quiet`: you cannot answer it, so the orange stays off. */
+export function Duo({give,get,quiet=false}:{give:Side;get:Side;quiet?:boolean}){
+ const side=(x:Side,k:'give'|'get')=><div className={'duo-side duo-'+k}><small>{x.label}</small>{x.pics}<div className="duo-text"><strong title={x.title}>{x.title}</strong>{x.note&&<small title={x.note}>{x.note}</small>}</div></div>;
+ return <div className={'duo'+(quiet?' duo-quiet':'')}><div className="duo-in">{side(give,'give')}{side(get,'get')}</div></div>;
 }
 const [LOGO_TOP,LOGO_BOTTOM]=LOGO_PATH.split(' Z M ');
 /** Nothing yet: the two pieces of the logo, still apart. */

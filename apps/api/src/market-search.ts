@@ -16,9 +16,9 @@ export function fuzzyMatches(value:string,query:string){
  return q.split(' ').every(term=>words.some(word=>word.includes(term)||
   (term.length>=4&&Math.abs(term.length-word.length)<=2&&editDistance(term,word)<=(term.length>=8?2:1))));
 }
-type Searchable={title:string;phase?:string|null;category:string;wear:string;owner_name:string;stickers?:unknown;attachments?:{charms?:{name:string}[]}|null};
-/** What a Market search looks through: skin, phase, category, wear (code and name), trader, stickers and first charm. */
-export const marketHaystack=(l:Searchable)=>[l.title,l.phase,l.category,l.wear,WEAR_NAMES[l.wear],l.owner_name,...(Array.isArray(l.stickers)?l.stickers as string[]:[]),l.attachments?.charms?.[0]?.name].filter(Boolean).join(' ');
+type Searchable={title:string;phase?:string|null;category:string;wear:string;stickers?:unknown;attachments?:{charms?:{name:string}[]}|null};
+/** What a Market search looks through: skin, phase, category, wear (code and name), stickers and first charm. Traders have their own search (S26-AW). */
+export const marketHaystack=(l:Searchable)=>[l.title,l.phase,l.category,l.wear,WEAR_NAMES[l.wear],...(Array.isArray(l.stickers)?l.stickers as string[]:[]),l.attachments?.charms?.[0]?.name].filter(Boolean).join(' ');
 
 /** Titles repeat: with 100 000 listings there are a few thousand different ones. */
 function memo<T>(f:(s:string)=>T){const seen=new Map<string,T>();return (s:string):T=>{let v=seen.get(s);if(v===undefined){if(seen.size>=50_000)seen.clear();seen.set(s,v=f(s))}return v}}

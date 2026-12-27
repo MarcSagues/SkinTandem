@@ -57,7 +57,7 @@ test('S20-E: visitors browse the whole Market and never learn who has a skin', a
     const found = await (await fetch(url + '/public/market?q=' + encodeURIComponent(String(one.title)))).json() as Page;
     assert.ok(found.items.some(x => x.listing_id === one.listing_id));
     const byName = async (h?: Record<string, string>) => (await (await fetch(url + (h ? '/market' : '/public/market') + '?q=' + encodeURIComponent(String(one.owner_name)), h ? { headers: h } : {})).json() as Page).total;
-    assert.ok(await byName(headers) > 0);
+    assert.equal(await byName(headers), 0);
     assert.equal(await byName(), 0, 'a visitor cannot search by trader');
     for (const q of ['owner=' + String(one.owner_id), 'acceptsOwn=true']) assert.equal((await fetch(url + '/public/market?' + q)).status, 401);
     // One listing by its link, with the same fields, and a clean 404.

@@ -5,7 +5,9 @@
 .save-skin .heart{width:18px;height:18px}
 /* On a card the heart sits in the corner of the heading: the foot belongs to the price and the offer. */
 .market-card{position:relative}.market-card>.save-skin{position:absolute;z-index:2;top:5px;right:5px;width:34px;height:34px;border:0;border-radius:6px}.market-card:not(.listitem):has(>.save-skin) .mc-head{padding-right:38px}
-.market-card.listitem>.save-skin{top:4px;right:auto;left:4px;width:30px;height:30px;background:color-mix(in srgb,var(--surface) 82%,transparent)}
+.market-card.listitem:has(>.save-skin) .mc-head{padding-right:38px}
+/* In a list it has its own place on the right, before the price: on the picture it covered the Fade. */
+@media(min-width:901px){.market-card.item.listitem>.save-skin{position:static;grid-column:4;grid-row:1;align-self:center}.market-card.listitem:has(>.save-skin) .mc-head{padding-right:0}}
 .saved-open{display:inline-flex;align-items:center;gap:7px}
 .saved-open .heart{width:16px;height:16px}
 .saved-list{list-style:none;margin:0;padding:0;display:grid}

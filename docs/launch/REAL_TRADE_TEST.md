@@ -8,7 +8,7 @@ Marca lo que va bien y haz una captura de lo que no. **No enseñes** en las capt
 
 - [ ] Entrar con Steam. Arriba pone `steamcommunity.com`.
 - [ ] Poner la Trade URL y sincronizar. Salen las skins intercambiables, con precio.
-- [ ] Ordenador: la extensión es la **0.6.1** (`chrome://extensions`).
+- [ ] Ordenador: la extensión es la **0.7.0** (`chrome://extensions`).
 - [ ] Publicar una skin barata cada uno. La otra persona la ve en el Mercado.
 
 ## A · Un intercambio que sale bien

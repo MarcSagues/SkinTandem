@@ -159,6 +159,6 @@ export default function Inventory({inventory,api,refresh,onOpenSetup,toList}:Inv
    <button type="button" className="iconbtn" aria-label={tr('Clear selection')} title={tr('Clear selection')} onClick={()=>setSelected([])}>×</button>
    {view==='stall'?<><button type="button" className="btn" onClick={()=>setUnlisting(true)}>{tr('Remove {0}',Math.min(chosen.length,1000))}</button><button type="button" className="btn primary" onClick={()=>setBulkEdit(true)}>{tr('Edit {0}',Math.min(chosen.length,1000))}</button></>:<button type="button" className="btn primary" onClick={()=>setBulk(true)}>{tr('List {0}',Math.min(chosen.length,1000))}</button>}
   </div>}</>}
-  {editing&&<EditListing key={editing.id} item={editing} api={api} defaults={defaults} titles={inventory.map(i=>i.title)} onClose={()=>setEditing(null)} onSaved={async message=>{await refresh();setFeedback(message);setEditing(null)}}/>}
+  {editing&&<EditListing key={editing.id} item={editing} api={api} defaults={defaults} onClose={()=>setEditing(null)} onSaved={async message=>{await refresh();setFeedback(message);setEditing(null)}}/>}
  </section>
 }

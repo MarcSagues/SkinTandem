@@ -7,7 +7,7 @@ import {skinOptions} from '../app/request-target';
 test('similar listings ask for the same skin (Doppler phases are separate skins)', () => {
  assert.equal(skinKey('★ StatTrak™ Karambit | Doppler','Phase 2'),'Karambit | Doppler (Phase 2)');
  assert.equal(skinKey('AK-47 | Redline',null),'AK-47 | Redline');
- assert.equal(similarQuery('★ M9 Bayonet | Doppler','Ruby'),'/market?skin=M9+Bayonet+%7C+Doppler+%28Ruby%29&sort=value-low&limit=13');
+ assert.equal(similarQuery('★ M9 Bayonet | Doppler','Ruby'),'/market?skin=M9+Bayonet+%7C+Doppler+%28Ruby%29&sort=value-low&limit=24');
 });
 
 test('large image and float position', () => {

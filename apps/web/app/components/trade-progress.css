@@ -23,8 +23,28 @@
 .handed-now{display:grid;justify-items:center;text-align:center;gap:6px;padding:10px 0 2px}.handed-now h2{margin:0;font-size:24px;line-height:1.2}
 .handed-now p{margin:0;color:var(--muted);font-size:15px;line-height:1.45;max-width:52ch}.handed-now .btn{min-width:min(320px,100%);width:auto;margin-top:10px}.handed-now .textbtn{font-size:14px}
 .handed .steam-checklist{margin:0}.handed.done .handed-now h2{color:var(--green,#5fb35f)}
-.handed-more{border-top:1px solid var(--hairline,var(--border));padding-top:12px}.handed-more>summary{cursor:pointer;color:var(--muted);font-size:14px;width:fit-content}
-.handed-more>div{display:grid;gap:16px;justify-items:start;padding-top:14px}.handed-more>div>*{max-width:100%}.handed-more .closure-more,.handed-more .trade-disputes,.handed-more form{width:100%}
-.handed-steps{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:13.5px}.handed-steps li{display:flex;gap:10px}.handed-steps strong{flex:0 0 130px;font-weight:600}.handed-steps span{color:var(--muted)}
-@media(max-width:600px){.steam-panel.handed{padding:14px;gap:16px}.handed-now h2{font-size:21px}.compact .tp-step strong{font-size:11px}.handed-steps li{display:grid;gap:1px}.handed-now .btn{width:100%}}
+@media(max-width:600px){.steam-panel.handed{padding:14px;gap:16px}.handed-now h2{font-size:21px}.compact .tp-step strong{font-size:11px}.handed-now .btn{width:100%}}
 .handed .check-item strong{font-size:14.5px}.handed .check-item small{font-size:12.5px;line-height:1.4}
+
+/* S26-AX (Marc): what happened on the left, what you can do on the right. Every row reads the same: a question, what it does, its button. */
+.handed-more{border-top:1px solid var(--hairline,var(--border));margin:0 -20px -18px}
+.handed-more>summary{display:flex;align-items:center;justify-content:space-between;padding:15px 20px;cursor:pointer;list-style:none;font-weight:650;font-size:15px}.handed-more>summary::-webkit-details-marker{display:none}
+.handed-more>summary::after{content:"";width:8px;height:8px;margin-right:3px;border:solid var(--muted);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .15s}.handed-more[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
+.handed-more>summary:hover{background:var(--surface-2)}
+.handed-more>div{display:grid;grid-template-columns:minmax(230px,.8fr) minmax(0,1.6fr);gap:22px 48px;padding:6px 20px 22px}
+.handed-more h3{margin:0 0 10px;font-size:14px;font-weight:600;color:var(--muted)}
+.handed-steps{list-style:none;margin:0;padding:0}
+.handed-steps li{position:relative;display:grid;gap:2px;padding:0 0 18px 24px;font-size:14.5px;line-height:1.4}.handed-steps li:last-child{padding-bottom:0}
+/* The slanted mark of the logo; the line joins what is already behind you. */
+.handed-steps li::before{content:"";position:absolute;left:2px;top:3px;width:7px;height:14px;background:var(--border-light);transform:skewX(-18deg)}
+.handed-steps li:not(:last-child)::after{content:"";position:absolute;left:5px;top:21px;bottom:1px;width:1px;background:var(--border)}
+.handed-steps .done::before{background:var(--green,#5fb35f)}.handed-steps .current::before{background:var(--accent)}.handed-steps .failed::before{background:var(--red)}
+.handed-steps strong{font-weight:650}.handed-steps .todo strong{color:var(--muted)}.handed-steps span{color:var(--muted);font-size:13.5px}
+.handed-more .help-row,.handed-more .trade-disputes-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 20px;align-items:center;padding:13px 0;border-top:1px solid var(--border)}
+.handed-more h3+.help-row{border-top:0;padding-top:0}
+.handed-more :is(.help-row,.trade-disputes-head)>p{display:grid;gap:2px;margin:0;line-height:1.4}.handed-more :is(.help-row,.trade-disputes-head) strong{font-size:15px;font-weight:650}.handed-more :is(.help-row,.trade-disputes-head) p span{color:var(--muted);font-size:13.5px}
+.handed-more :is(.help-row,.trade-disputes-head) .btn{min-width:148px}.help-offer{display:flex;gap:8px}.help-offer .input{width:190px;min-height:36px}.handed-more .help-offer .btn{min-width:0}
+.handed-more .trade-disputes{border:0;padding:0;gap:0}.help-safe{margin:12px 0 0;padding-top:14px;border-top:1px solid var(--border);color:var(--muted);font-size:13.5px;line-height:1.5;max-width:70ch}
+.handed-more .closure-more{padding:13px 0}
+@media(max-width:900px){.handed-more>div{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.handed-more{margin:0 -14px -14px}.handed-more>summary{padding-inline:14px}.handed-more>div{padding-inline:14px}.handed-more .help-row,.handed-more .trade-disputes-head{grid-template-columns:minmax(0,1fr)}.handed-more :is(.help-row,.trade-disputes-head)>.btn{width:100%}.help-offer .input{flex:1;width:auto}}

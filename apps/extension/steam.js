@@ -1,5 +1,5 @@
 // SkinTandem Helper · the small panel on Steam's trade offer page (isolated world). It only appears when the tab was
-// opened from SkinTandem (checked with a digest), and it adds the agreed items only when you press its button (S26-K, ADR-019).
+// opened from SkinTandem (checked with a digest), and that press adds the agreed items (S26-AX, ADR-019).
 // Sending stays on Steam's own button.
 (function () {
   'use strict';
@@ -44,7 +44,7 @@
     '</style>' +
     '<div class="box" role="region" aria-label="SkinTandem helper">' +
     '<div class="head"><b>SkinTandem</b><span><span class="code"></span> <button class="x" title="' + t('Hide', 'Ocultar') + '" aria-label="' + t('Hide', 'Ocultar') + '">×</button></span></div>' +
-    '<p class="summary"></p><button class="select">' + t('Add the agreed items', 'Añadir las skins acordadas') + '</button><div class="msg" role="status"></div>' +
+    '<p class="summary"></p><button class="select" hidden>' + t('Try again', 'Reintentar') + '</button><div class="msg" role="status"></div>' +
     '<button class="report secondary" hidden>' + t('Report it to SkinTandem', 'Avisar a SkinTandem') + '</button>' +
     '<p>' + t('You review the offer and press Send yourself. SkinTandem never sends, accepts or confirms anything, and Valve has not authorised this extension.', 'Tú revisas la oferta y pulsas Enviar. SkinTandem nunca envía, acepta ni confirma nada, y Valve no ha autorizado esta extensión.') + '</p></div>';
   var $ = function (s) { return shadow.querySelector(s); };
@@ -59,6 +59,7 @@
     window.postMessage({ source: 'skintandem-ext', type: 'SELECT', give: handoff.give, receive: handoff.receive, note: core.offerNote(handoff) }, location.origin);
   }
   selectBtn.addEventListener('click', select);
+  // S26-AX (Marc): "Open trade offer on Steam" is the press. The link was just checked against the one really clicked on SkinTandem.
   var reported = null;
   $('.report').addEventListener('click', function () { if (reported) window.open(reported, '_blank', 'noopener'); });
 
@@ -67,7 +68,7 @@
     if (e.source !== window || !d || d.source !== 'skintandem-page') return;
     if (d.type === 'SELECT_RESULT') {
       if (d.ok) { say(t(d.selected + ' agreed item' + (d.selected === 1 ? '' : 's') + ' added. Check both sides, then send the offer.', 'Skins añadidas: ' + d.selected + '. Revisa los dos lados y envía la oferta.'), 'ok'); return; }
-      selectBtn.hidden = false; selectBtn.textContent = t('Try again', 'Reintentar');
+      selectBtn.hidden = false;
       if (d.reason === 'ITEMS_MISSING') say(t(d.missing + ' agreed item' + (d.missing === 1 ? ' was' : 's were') + ' not found (' + d.missingGive + ' yours, ' + d.missingReceive + ' theirs). Nothing was added. If an inventory did not load, try again; otherwise ask in the SkinTandem chat.', 'Skins acordadas que faltan: ' + d.missing + ' (tuyas: ' + d.missingGive + ', de la otra persona: ' + d.missingReceive + '). No se ha añadido nada. Si no ha cargado un inventario, reinténtalo; si no, pregunta en el chat de SkinTandem.'), 'bad');
       else if (d.reason === 'EXTRA_ITEMS') say(t('This offer has items that were not agreed. Remove them, or close this window and open the trade from SkinTandem again.', 'Esta oferta tiene objetos que no habéis acordado. Quítalos, o cierra esta ventana y abre otra vez el intercambio desde SkinTandem.'), 'bad');
       else if (d.reason === 'NOT_ADDED') say(t('Steam did not take every agreed item. Check both sides before you send.', 'Steam no ha añadido todas las skins acordadas. Revisa los dos lados antes de enviar.'), 'bad');
@@ -82,5 +83,6 @@
     }
   });
   (document.body || document.documentElement).appendChild(host);
+  select();
   }
 })();

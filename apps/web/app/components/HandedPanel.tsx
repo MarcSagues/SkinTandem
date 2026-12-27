@@ -38,15 +38,17 @@ export default function HandedPanel({trade,actor,name,nameOf,busy,onConfirm,onCa
    {!report&&(atSteam||phase==='wait-send'||phase==='send')&&<SteamCheck/>}
    {(atSteam||phase==='wait-send')&&!report&&<button type="button" className="textbtn" disabled={busy} onClick={()=>setClaiming(true)}>{tr('I already have my skins')}</button>}
    {(atSteam||phase==='send'||phase==='wait-send'||(['confirm','checking'].includes(phase)&&!accepted))&&<button type="button" className="textbtn handed-cancel" disabled={busy} onClick={()=>setCanceling(true)}>{tr('Cancel trade')}</button>}
-   {/* S26-W: one tap here told the other person it was done, stopped the trade from being canceled for an hour and could end with a moderator. */}
-   {claiming&&<LocalModal title={tr('Do you already have your skins?')} onClose={()=>setClaiming(false)} footer={<><button type="button" className="btn" onClick={()=>setClaiming(false)}>{tr('Not yet')}</button><button type="button" className="btn primary" disabled={busy} onClick={()=>{setClaiming(false);onConfirm()}}>{tr('Yes, I have them')}</button></>}><p>{tr('Say yes only if they are already in your Steam inventory. We tell {0} and check both inventories.',name)}</p><p>{tr('If it is not true, a moderator may look at it.')}</p></LocalModal>}
-   {canceling&&<CancelTrade trade={trade} actor={actor} name={name} busy={busy} onSteam={onSteam} checking={claimWait(trade)} onClose={()=>setCanceling(false)} onCancel={()=>void onCancel().then(()=>setCanceling(false))}/>}
   </div>
+  {/* Outside the centred block, or the dialogs would inherit its centring. */}
+  {/* S26-W: one tap here told the other person it was done, stopped the trade from being canceled for an hour and could end with a moderator. */}
+  {claiming&&<LocalModal title={tr('Do you already have your skins?')} onClose={()=>setClaiming(false)} footer={<><button type="button" className="btn" onClick={()=>setClaiming(false)}>{tr('Not yet')}</button><button type="button" className="btn primary" disabled={busy} onClick={()=>{setClaiming(false);onConfirm()}}>{tr('Yes, I have them')}</button></>}><p>{tr('Say yes only if they are already in your Steam inventory. We tell {0} and check both inventories.',name)}</p><p>{tr('If it is not true, a moderator may look at it.')}</p></LocalModal>}
+  {canceling&&<CancelTrade trade={trade} actor={actor} name={name} busy={busy} onSteam={onSteam} checking={claimWait(trade)} onClose={()=>setCanceling(false)} onCancel={()=>void onCancel().then(()=>setCanceling(false))}/>}
   {items}
   <details className="handed-more"><summary>{tr('Details and help')}</summary><div>
-   <ul className="handed-steps">{steps.map(s=><li key={s.id}><strong>{s.label}</strong><span>{s.detail}</span></li>)}</ul>
-   {phase==='send'&&<button type="button" className="btn outline sm" disabled={busy} onClick={()=>setClaiming(true)}>{tr('I already have my skins')}</button>}
-   {details}
+   <section><h3>{tr('How it is going')}</h3><ol className="handed-steps">{steps.map(s=><li key={s.id} className={s.state}><strong>{s.label}</strong><span>{s.detail}</span></li>)}</ol></section>
+   <section><h3>{tr('If something does not add up')}</h3>
+    {phase==='send'&&<div className="help-row"><p><strong>{tr('Have you already swapped?')}</strong><span>{tr('Say so and we check both inventories.')}</span></p><button type="button" className="btn outline sm" disabled={busy} onClick={()=>setClaiming(true)}>{tr('I already have my skins')}</button></div>}
+    {details}</section>
   </div></details>
  </section>;
 }

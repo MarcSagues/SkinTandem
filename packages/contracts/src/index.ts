@@ -58,6 +58,8 @@ export const MarketQuery=z.object({
  category:z.union([Category,z.enum(['rifles','heavy','more'])]).optional(),
  q:z.string().max(100).optional(),
  wear:z.string().max(20).optional().transform(v=>v?v.split(',').filter(Boolean):[]).pipe(z.array(Wear).max(5)),
+ /** S26-AW (Marc): only what other people list. */
+ hideMine:z.enum(['true','false']).optional().transform(v=>v==='true'),
  acceptsOwn:z.enum(['true','false']).optional().transform(v=>v==='true'),
  acceptsCategory:Category.optional(),
  owner:Id.optional(),
@@ -69,7 +71,8 @@ export const MarketQuery=z.object({
  minFloat:z.string().regex(/^(0(\.\d{1,8})?|1(\.0{1,8})?)$/).optional().transform(v=>v===undefined?undefined:Number(v)),
  maxFloat:z.string().regex(/^(0(\.\d{1,8})?|1(\.0{1,8})?)$/).optional().transform(v=>v===undefined?undefined:Number(v)),
  special:z.string().max(40).optional().transform(v=>v?v.split(',').filter(Boolean):[]).pipe(z.array(z.enum(['stattrak','souvenir','normal'])).max(3)),
- sticker:z.string().trim().min(1).max(60).optional(),
+ /** S26-AW: up to five applied stickers, one per line. The order does not matter; the same name twice asks for two. */
+ sticker:z.string().max(310).optional().transform(v=>v===undefined?undefined:v.split('\n').map(x=>x.trim()).filter(Boolean)).pipe(z.array(z.string().max(60)).max(5).optional()),
  charm:z.string().trim().min(1).max(60).optional(),
  sort:MarketSort.default('value-low'),
  cursor:z.string().regex(/^\d{1,5}$/).optional().transform(v=>v?Number(v):0),

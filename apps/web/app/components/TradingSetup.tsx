@@ -1,5 +1,6 @@
 'use client';
 import {tr} from '../i18n';
+import Info from './Info';
 import {useCallback,useEffect,useState} from 'react';
 import {type Api,type TradingSetupStatus,type Handoff} from '../api-types';
 import {canHaveExtension,useExtension,handoffFragment} from '../extension';
@@ -18,10 +19,9 @@ export function TradingSetupPanel({api,onChanged}:{api:Api;onChanged?:()=>void})
  const t=s.tradeUrl,editing=!t.configured||replacing;
  // S10-M: once saved, only the masked URL and its actions; the how-to and the field return on Replace.
  return <div className="trading-setup">
-  <section className="setup-step"><div className="setup-step-head"><h3>{tr('Steam Trade URL')}</h3><span className={'status '+(t.configured?'success':'warning')}>{t.configured?tr('Saved'):tr('Required')}</span></div>
-   {editing&&<p className="small">{tr('Lets the other trader send you an offer on Steam without being Steam friends. Required to list skins, post requests and trade.')}</p>}
+  <section className="setup-step"><div className="setup-step-head"><h3>{tr('Steam Trade URL')}<Info about={tr('Steam Trade URL')}>{tr('Lets the other trader send you an offer on Steam without being Steam friends. Required to list skins, post requests and trade.')}</Info></h3><span className={'status '+(t.configured?'success':'warning')}>{t.configured?tr('Saved'):tr('Required')}</span></div>
    {t.configured&&<div className="setup-saved"><span className="small mono setup-masked">{t.maskedUrl}</span>{!editing&&<div className="decision-actions"><button className="btn sm outline" disabled={busy} onClick={()=>setReplacing(true)}>{tr('Replace')}</button><button className="btn sm outline" disabled={busy} onClick={()=>void remove()}>{tr('Remove')}</button></div>}</div>}
-   {t.configured&&<p className="small">{t.boundToVerifiedSteam?tr('Linked to your verified Steam account.'):tr('Not linked to a verified Steam account, so it is never shown to anyone.')}</p>}
+   {t.configured&&!t.boundToVerifiedSteam&&<p className="small">{tr('Not linked to a verified Steam account, so it is never shown to anyone.')}</p>}
    {editing&&<><ol className="small setup-howto"><li>{tr('Open')}{' '}<a href={STEAM_PRIVACY_URL} target="_blank" rel="noopener noreferrer">{tr('Steam › Trade Offers › Who can send me Trade Offers?')}</a></li><li>{tr('Under “Third-Party Sites”, copy the full Trade URL (with')}{' '}<span className="mono">{tr('partner=')}</span> {' '}{tr('and')}{' '}<span className="mono">{tr('token=')}</span>).</li><li>{tr('Paste it here. Only the trader you have an agreement with receives it. Never post it in chat.')}</li></ol>
    <label className="field">{t.configured?tr('Replace Trade URL'):tr('Trade URL')}<input className="input mono" value={url} onChange={e=>setUrl(e.target.value)} placeholder={tr('https://steamcommunity.com/tradeoffer/new/?partner=…&token=…')} autoComplete="off" spellCheck={false} maxLength={200}/></label>
    <div className="decision-actions"><button className="btn sm primary" disabled={busy||!url.trim()} onClick={()=>void save()}>{tr('Save Trade URL')}</button>{t.configured&&<button className="btn sm outline" disabled={busy} onClick={()=>{setReplacing(false);setUrl('')}}>{tr('Cancel')}</button>}</div></>}

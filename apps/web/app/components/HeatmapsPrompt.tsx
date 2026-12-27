@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {locale,tr} from '../i18n';
+import Info from './Info';
 import {answer,heatmapsAvailable,setAnswer,startHeatmaps} from '../heatmaps';
 import './heatmaps-prompt.css';
 /** Both answers weigh the same, and closing the question is one of them. */
@@ -15,6 +16,6 @@ export default function HeatmapsPrompt(){
 /** Settings: change your mind whenever you like. */
 export function HeatmapsSetting({checked,onChange}:{checked:boolean;onChange:(on:boolean)=>void}){
  if(!heatmapsAvailable())return null;
- return <div className="set-row"><div><label htmlFor="set-heatmaps"><strong>{tr('Usage recordings')}</strong></label><small>{tr('Microsoft Clarity records clicks and movements to improve the site, with your text hidden. In this browser only.')}</small></div>
+ return <div className="set-row"><div><span className="set-name"><label htmlFor="set-heatmaps"><strong>{tr('Usage recordings')}</strong></label><Info about={tr('Usage recordings')}>{tr('Microsoft Clarity records clicks and movements to improve the site, with your text hidden. In this browser only.')}</Info></span></div>
   <input id="set-heatmaps" type="checkbox" role="switch" checked={checked} onChange={e=>onChange(e.target.checked)}/></div>;
 }

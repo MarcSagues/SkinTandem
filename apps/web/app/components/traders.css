@@ -18,5 +18,5 @@
 .trader-pics>small{display:grid;place-items:center;border-radius:6px;background:var(--surface-2);color:var(--muted);font-size:13px}
 .trader-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
 .trader-value{font-size:22px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
-.trader-note{margin-top:16px}
+
 @media(max-width:700px){.trader-list{gap:12px}.trader-row{padding:14px}.traders-search{max-width:none;flex-basis:100%}}

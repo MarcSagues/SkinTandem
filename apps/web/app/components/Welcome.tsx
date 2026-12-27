@@ -35,7 +35,6 @@ export default function Welcome({api,name,onTradeUrl,onExtension,onClose}:{api:A
    {error&&<div className="mi-feedback red" role="alert">{error}</div>}
    <ol>{steps.map(s=><li key={s.id} className={s.done?'done':''}><span className="welcome-mark" aria-hidden="true">{s.done?'✓':''}</span><div><strong>{s.title}{s.need&&!s.done&&<em>{tr('Needed')}</em>}</strong><small>{s.text}</small></div>{s.done?<span className="welcome-ok">{tr('Done')}</span>:s.action}</li>)}</ol>
    <p className="welcome-safe"><strong>{tr('Stay safe:')}</strong> {tr('you always accept on Steam. We never ask for your Steam password, codes or API key. Whoever does, is trying to scam you.')}</p>
-   <small className="welcome-later">{tr('Everything can be changed later in Settings.')}</small>
   </div>
  </LocalModal>;
 }

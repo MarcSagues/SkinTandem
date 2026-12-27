@@ -5,6 +5,7 @@ import LanguagePicker from './LanguagePicker';
 import CurrencyPicker from './CurrencyPicker';
 import {inApp} from '../push';
 import {locale,tr} from '../i18n';
+import Info from './Info';
 import {nameOf} from '../api-types';
 import {useEffect,useState} from 'react';
 import dynamic from 'next/dynamic';
@@ -53,8 +54,8 @@ export function SignInOptions({capabilities,error,busy,demoAccounts,steamHref,on
      :<>{demo&&<><p className="muted">{tr('Local demo with fictional accounts and items.')}</p><div className="auth-accounts">{demoAccounts.map(actor=><button key={actor} className="btn outline auth-account" disabled={busy} onClick={()=>onDemo(actor)}><span className="avatar" aria-hidden="true">{nameOf(actor).slice(0,2).toUpperCase()}</span><strong>{nameOf(actor)}</strong><span>›</span></button>)}</div></>}
       {(steamHref||capabilities===undefined)&&<>{/* While it connects, the same card with the button off: nothing moves when the answer arrives. */}
        {!steamHref?<button className="btn primary full" disabled aria-busy="true"><span role="status">{tr('Connecting…')}</span></button>:<a className="btn primary full" href={steamHref+(remember?(steamHref.includes('?')?'&':'?')+'remember=1':'')} onClick={onSteam}>{tr('Sign in with Steam')}</a>}
-       <label className="signin-remember"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>{tr('Remember me on this device')}<small>{tr('For 180 days. Otherwise you are signed out when you close the browser.')}</small></span></label>
-       <ul className="landing-trust"><li>{tr('You sign in on Steam\'s own page. We never see your password or Steam Guard codes.')}</li><li>{tr('We only receive your SteamID and your public Steam name and avatar.')}</li><li>{tr('Check that the address starts with')}{' '}<span className="mono">{tr('https://steamcommunity.com')}</span>.</li></ul>
+       <div className="signin-keep"><label className="signin-remember"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>{tr('Remember me on this device')}</span></label><Info about={tr('Remember me on this device')}>{tr('For 180 days. Otherwise you are signed out when you close the browser.')}</Info></div>
+       <ul className="landing-trust"><li>{tr('You sign in on Steam\'s own page. We never see your password or Steam Guard codes.')}</li><li>{tr('Check that the address starts with')}{' '}<span className="mono">{tr('https://steamcommunity.com')}</span>.</li></ul>
        <p className="small muted">{tr('Only for people aged 18 or over. The first time, we ask you to accept the')}{' '}<a href="/terms">{tr('Terms')}</a>. {tr('What data we use and why:')} <a href="/privacy">{tr('Privacy')}</a>.</p></>}</>}
  </>;
 }

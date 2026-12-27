@@ -43,4 +43,3 @@
 .invgrid.selecting .invitem.can-tick:not(.bulk-selected) .itemvisual{opacity:.6}
 .invitem.can-tick:has(.bulk-check input:focus-visible){outline:2px solid var(--text);outline-offset:2px}
 @media(hover:hover){.invitem.can-tick:not(.bulk-selected):hover{border-color:color-mix(in srgb,var(--accent) 60%,transparent)}}
-.inv-hint{margin:-4px 0 12px;color:var(--muted);font-size:13px}

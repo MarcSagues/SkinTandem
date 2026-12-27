@@ -1,6 +1,7 @@
 'use client';
 // S15-B (ADR-014 phases 1–2): what the optional SkinTandem Helper does, what it never does, and how to install it.
 import {tr} from '../i18n';
+import Info from './Info';
 import {useExtension,installedText,useLinkState,setBackgroundCheck,EXTENSION_STORE_URL,type ExtensionLink} from '../extension';
 import './extension-page.css';
 
@@ -38,15 +39,15 @@ export default function ExtensionPage(){
   {ext&&link&&<BackgroundCheck link={link}/>}
   <div className="ext-cols">
    <section aria-labelledby="ext-never"><h2 id="ext-never">{tr('What it never does')}</h2><ul className="ext-list">
-    <li>{tr('Send, accept or confirm an offer.')}<small>{tr('Steam\'s buttons and the confirmation in the Steam app stay yours.')}</small></li>
+    <li>{tr('Send, accept or confirm an offer.')}</li>
     <li>{tr('Read your Steam login, cookies, API key or Steam Guard codes.')}</li>
-    <li>{tr('Work on a Steam link that you did not open from SkinTandem.')}<small>{tr('Forged links get a warning instead.')}</small></li>
+    <li>{tr('Work on a Steam link that you did not open from SkinTandem.')}</li>
    </ul></section>
    <section aria-labelledby="ext-limits"><h2 id="ext-limits">{tr('Good to know')}</h2><ul className="ext-list">
-    <li>{tr('You do not have to check anything on Steam.')}<small>{tr('In a hurry, or is an inventory private? Press “Check on Steam” in the trade and the extension looks once at your own offers.')}</small></li>
+    <li>{tr('You do not have to check anything on Steam.')}<Info about={tr('Check on Steam')}>{tr('In a hurry, or is an inventory private? Press “Check on Steam” in the trade and the extension looks once at your own offers.')}</Info></li>
     <li>{tr('The extension reads your Steam trade offers page only when you ask, or when you open that page yourself.')}<small>{tr('It tells SkinTandem the state of the offers in your agreed trades. The rest are neither kept nor sent.')}</small></li>
-    <li>{tr('If an item is missing or Steam\'s page has changed, it selects nothing and tells you.')}<small>{tr('You add the items by hand, as without the extension.')}</small></li>
-    <li>{tr('The other trader does not need it.')}<small>{tr('What your browser sees is checked against both public inventories. It never changes reputation.')}</small></li>
+    <li>{tr('If an item is missing or Steam\'s page has changed, it selects nothing and tells you.')}</li>
+    <li>{tr('The other trader does not need it.')}</li>
    </ul></section>
   </div>
  </section>;

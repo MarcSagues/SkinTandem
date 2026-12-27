@@ -54,13 +54,9 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     pg.goto('https://steamcommunity.com/tradeoffer/new/?partner=1&token=x'); pg.wait_for_timeout(800)
     check(pg.locator('#skintandem-helper').count() == 0, 'no panel on a trade window not opened from SkinTandem')
 
-    # 3. Opened from SkinTandem: nothing moves until the button is pressed; then the agreed items are added on both sides, note filled (S26-K).
+    # 3. Opened from SkinTandem: that press adds the agreed items on both sides, note filled (S26-AX).
     pg = open_from_site(ctx, 'https://steamcommunity.com/tradeoffer/new/?partner=1&token=x3' + frag(['1000001', '1000003'], ['2000002']))
     pg.locator('#skintandem-helper').wait_for(state='attached', timeout=5000)
-    pg.wait_for_timeout(1500)
-    check(pg.evaluate('g_moves.length') == 0, 'panel shown; nothing is added before the press')
-    add = pg.locator('#skintandem-helper').get_by_role('button', name='Add the agreed items')
-    check(add.is_visible(), 'the button to add them is there'); add.click()
     check(not pg.locator('#skintandem-helper .report').is_visible(), 'no report button before an offer exists')
     pg.wait_for_function('g_moves.length === 3', timeout=10000); pg.locator('#skintandem-helper').get_by_text('3 agreed items added').wait_for(timeout=5000)
     check(pg.evaluate('g_loads') == 2, 'each inventory asked for once')
@@ -81,7 +77,6 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
 
     # 5. Fail closed: an agreed item that is not in their inventory → nothing is moved.
     pg2 = open_from_site(ctx, 'https://steamcommunity.com/tradeoffer/new/?partner=1&token=x5' + frag(['1000001'], ['2999999']))
-    pg2.locator('#skintandem-helper').get_by_role('button', name='Add the agreed items').click()
     pg2.locator('#skintandem-helper').get_by_text('was not found').wait_for(timeout=30000)  # the helper waits up to 20 s for Steam to load
     check(pg2.evaluate('g_moves.length') == 0, 'missing item: nothing added (fail closed): ' + pg2.locator('#skintandem-helper').get_by_role('status').inner_text())
 

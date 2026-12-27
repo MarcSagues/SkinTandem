@@ -66,7 +66,7 @@ export default function Spanish(){return <>
  <p>Valve y los servicios de avisos pueden tratar datos en Estados Unidos como responsables propios, según sus políticas. Cloudflare puede hacerlo por cuenta nuestra, con el <a href="https://www.cloudflare.com/cloudflare-customer-dpa/" rel="noopener noreferrer" target="_blank">Marco de Privacidad de Datos UE-EE. UU. o las cláusulas contractuales tipo</a>. Escríbenos si quieres más información sobre estas garantías.</p>
  <h2>La extensión del navegador</h2>
  <p>SkinTandem Helper es opcional. Hace tres cosas:</p>
- <ul><li><strong>Añade los objetos acordados</strong> a la ventana de intercambio de Steam cuando pulsas el botón.</li>
+ <ul><li><strong>Añade los objetos acordados</strong> a la ventana de intercambio de Steam cuando pulsas «Abrir oferta en Steam».</li>
   <li><strong>Mira el estado de tus ofertas</strong> cuando pulsas «Comprobar en Steam» o abres tu página de ofertas de Steam. La página se examina en tu navegador, con tu sesión de Steam, para encontrar las ofertas de tus acuerdos.</li>
   <li><strong>Envía a SkinTandem</strong> el código del intercambio, el número de oferta, el estado y la hora de esas ofertas. Las demás ni se guardan ni se envían.</li></ul>
  <p>No lee tu contraseña ni tus cookies, y no consulta Steam en segundo plano. Con Chrome abierto, sí pregunta a SkinTandem si un intercambio ha terminado, para avisarte. Guarda en tu navegador una clave propia y los números de las ofertas enviadas con ella. Al desinstalarla se borran.</p>

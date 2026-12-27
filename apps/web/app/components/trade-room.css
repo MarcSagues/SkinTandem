@@ -24,7 +24,7 @@
 .room-draft .tradecols{display:contents}.room-draft .tradework>*,.room-draft .tradecol:last-child{grid-column:2}.room-draft .tradecol:first-child{grid-column:1;grid-row:1/span 12}
 .room-draft .trade-actions{display:grid;grid-template-columns:auto 1fr;gap:8px}.room-draft .desktop-primary .btn{width:100%}.room-draft .pick-grid{max-height:calc(100dvh - 330px);min-height:330px}}
 /* Once agreed: Steam first. */
-.room-handed .steam-panel{margin-top:12px}.steam-checklist h3{display:flex;justify-content:space-between;gap:10px}.steam-checklist h3 span{font-variant-numeric:tabular-nums}
+.room-handed .steam-panel:not(.handed){margin-top:12px}.steam-checklist h3{display:flex;justify-content:space-between;gap:10px}.steam-checklist h3 span{font-variant-numeric:tabular-nums}
 .closure-more{border-top:1px solid var(--hairline);padding-top:14px}.closure-more summary{cursor:pointer;font-size:14px;color:var(--muted);width:fit-content}.closure-more .closure-panel{border:0;padding-top:10px;margin:0}
 .room-handed .trade-actions{margin-top:12px}
 .room-notice{margin:0;font-size:15px}
@@ -33,3 +33,10 @@
 /* S26-AS (Marc): one row of tabs. On a computer the chat is always beside the offer, with its own Chat and History; the row
    on top is only for phones, where one part fits at a time. The class is doubled to win over .segment.segment (cut.css). */
 @media(min-width:701px){.room-page .room-tabs.room-tabs{display:none}}
+/* What comes above the trade keeps its distance. */
+.room-handed .tradework{display:flex;flex-direction:column;gap:12px}.room-handed .tradework>*{margin-block:0}
+/* S26-AX (Marc): the trade and the chat end at the same height. The chat scrolls inside; it never makes the trade taller. */
+@media(min-width:1001px){.room-page:not(.room-draft) .trade-layout{align-items:stretch}
+.room-page .tradework{display:flex;flex-direction:column}.room-page .tradework>*{flex:none}.room-page .tradework>.steam-panel{flex:1 0 auto;align-content:start}
+.room-page .chatpanel{display:flex;flex-direction:column;height:0;min-height:max(100%,504px)}.room-page .chatpanel>.panelhead{flex:none}
+.room-page .desktop-chat-content{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto}.room-page .desktop-chat-content>.chat-messages{flex:1;min-height:0;max-height:none}.room-page .desktop-chat-content>:not(.chat-messages){flex:none}}

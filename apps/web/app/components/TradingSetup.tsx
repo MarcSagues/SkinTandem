@@ -59,9 +59,11 @@ export function SteamHandoffAction({api,tradeId,otherName,version,second=false,o
   const href=helped?h.url+handoffFragment(h.prefill!,tradeId,window.location.origin):h.url;
   const open=<a className={second?'textbtn':'btn primary full'} href={href} target="_blank" rel="noopener noreferrer" onClick={onTake} onAuxClick={e=>{if(e.button===1)onTake()}} title={h.recipientSteamId64?'SteamID '+h.recipientSteamId64:undefined}>{second?tr('Send it myself'):tr('Open trade offer on Steam')}</a>;
   if(second)return open;
+  // S26-AX (Marc): with the extension there is nothing to explain, the skins are already in the offer.
+  if(helped)return open;
   return <>{open}
-   <p className="small">{helped?tr('On Steam, press the extension\'s button to add exactly these skins. Check it and press Send.'):tr('Add exactly these skins to the offer and send it.')}
-    {!helped&&(ext?' '+tr('The extension can\'t add them this time because not every skin is synced from Steam.'):canHaveExtension()&&<>{' '}<button type="button" className="textbtn" onClick={onExtension}>{tr('The extension adds them for you')}</button></>)}</p></>;
+   <p className="small">{tr('Add exactly these skins to the offer and send it.')}
+    {(ext?' '+tr('The extension can\'t add them this time because not every skin is synced from Steam.'):canHaveExtension()&&<>{' '}<button type="button" className="textbtn" onClick={onExtension}>{tr('The extension adds them for you')}</button></>)}</p></>;
  }
  if(second)return null;
  return <><button className="btn primary full" disabled>{tr('Open trade offer on Steam')}</button>{h&&h.reason&&<p className="small handoff-reason">{REASONS[h.reason]?.(otherName)}</p>}</>;

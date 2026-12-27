@@ -71,7 +71,7 @@ export default async function Page(props:LegalProps){
  <p>Valve and the notification services may process data in the United States as controllers in their own right, under their own policies. Cloudflare may do so on our behalf, under the <a href="https://www.cloudflare.com/cloudflare-customer-dpa/" rel="noopener noreferrer" target="_blank">EU-US Data Privacy Framework or standard contractual clauses</a>. Write to us if you want more information about these safeguards.</p>
  <h2>The browser extension</h2>
  <p>SkinTandem Helper is optional. It does three things:</p>
- <ul><li><strong>Adds the agreed items</strong> to the Steam trade window when you press the button.</li>
+ <ul><li><strong>Adds the agreed items</strong> to the Steam trade window when you press “Open trade offer on Steam”.</li>
   <li><strong>Looks at the state of your offers</strong> when you press “Check on Steam” or open your Steam trade offers page. The page is examined in your browser, with your Steam session, to find the offers in your agreements.</li>
   <li><strong>Sends SkinTandem</strong> the trade code, offer number, state and time of those offers. The rest are neither stored nor sent.</li></ul>
  <p>It does not read your password or cookies, and it does not check Steam in the background. With Chrome open, it does ask SkinTandem whether a trade is done, so that it can tell you. It keeps in your browser its own key and the numbers of the offers sent with it. They are deleted when you uninstall it.</p>

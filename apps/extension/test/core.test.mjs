@@ -74,9 +74,10 @@ test('only background.js uses the network; nothing touches cookies, and never pr
   assert.match(bg, /if \(look && w\.items\.length\) await report\(link, await lookAtSteam\(/);
   assert.deepEqual(bg.match(/\brun\([^)]*\)/g).sort(), ['run()', 'run()', 'run()', 'run()', 'run()', 'run()', 'run(true)']);
   assert.match(bg, /m\.type === 'CHECK_NOW'[^\n]*await checkNow\(\);/);
-  // The agreed items are added from the button's own click handler and nowhere else.
+  // S26-AX: the agreed items are added once, when the tab comes from the link really pressed on SkinTandem, or by "Try again".
   const panel = read('steam.js');
-  assert.deepEqual(panel.match(/\bselect\(/g), ['select('], 'defined, never called by itself');
+  assert.deepEqual(panel.match(/\bselect\(/g), ['select(', 'select('], 'defined, and called once');
+  assert.deepEqual(panel.match(/\bstart\(/g), ['start(', 'start(']); assert.match(panel, /if \(core\.isKnownHandoff\(s\.handoffs, digest, Date\.now\(\)\)\) return start\(\);/);
   assert.match(panel, /selectBtn\.addEventListener\('click', select\)/);
   assert.deepEqual(bg.match(/fetch\((.*?),/g), ['fetch(base + path,', "fetch('https://steamcommunity.com/my/tradeoffers/' + path,"]);
   assert.match(bg, /tradeoffers\/' \+ path, \{ credentials: 'include', cache: 'no-store' \}/, 'a plain GET');

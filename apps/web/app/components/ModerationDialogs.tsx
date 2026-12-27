@@ -47,7 +47,7 @@ export function TradeDisputes({api,tradeId,actor}:{api:Api;tradeId:string;actor:
  useEffect(()=>{void load()},[load]);
  const mineOpen=items.some(d=>d.opened_by===actor&&d.status==='OPEN');
  return <div className="trade-disputes">
-  <div className="trade-disputes-head"><strong>{tr('Problem with this exchange?')}</strong>{!mineOpen&&<button className="btn sm outline" onClick={()=>setOpen(true)}>{tr('Open dispute')}</button>}</div>
+  <div className="trade-disputes-head"><p><strong>{tr('Problem with this exchange?')}</strong><span>{tr('Tell a moderator what happened.')}</span></p>{!mineOpen&&<button className="btn sm outline" onClick={()=>setOpen(true)}>{tr('Open dispute')}</button>}</div>
   {err&&<p className="small red">{err}</p>}
   {items.map(d=><div key={d.id} className="dispute-row"><span className={'status '+(d.status==='OPEN'?'warning':'')}>{d.status==='OPEN'?tr('Under review'):d.status==='RESOLVED'?tr('Resolved'):tr('Dismissed')}</span><div><small>{d.opened_by===actor?tr('You'):nameOf(d.opened_by)} · {DISPUTE_REASONS[d.reason]||d.reason} · {new Date(d.created_at).toLocaleDateString(intl)}</small>{d.resolution_note&&<p>{tr('Moderator:')}{' '}{d.resolution_note}</p>}</div></div>)}
   {open&&<DisputeDialog api={api} tradeId={tradeId} onClose={()=>setOpen(false)} onDone={()=>{setOpen(false);void load()}}/>}

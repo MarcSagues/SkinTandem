@@ -96,6 +96,9 @@ with sync_playwright() as p:
     nav.get_by_role("button",name="Market").click()
     page.locator(".marketgrid article").filter(has_text="Butterfly Knife").get_by_role("button",name="Offer",exact=True).click()  # S10-G: the card action is "Offer"
     page.locator(".pick-item").filter(has_text="Karambit | Tiger Tooth").locator("input").check()
+    # S26-BA: on a computer the two sides of a new offer stand next to each other.
+    cols=[page.locator(".room-draft .tradecol").nth(n).bounding_box() for n in (0,1)]
+    assert page.viewport_size["width"]<901 or (cols[1]["x"]>cols[0]["x"]+cols[0]["width"]-1 and abs(cols[0]["y"]-cols[1]["y"])<4), cols
     page.get_by_role("button",name="Send offer",exact=True).first.click()
     expect(page.get_by_text("Waiting for Charlie to accept, counter or decline",exact=True).first).to_be_visible()
     # Bob counters adding his unlisted Redline to received side, Alice accepts.

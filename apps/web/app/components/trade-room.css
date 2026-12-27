@@ -37,6 +37,6 @@
 .room-handed .tradework{display:flex;flex-direction:column;gap:12px}.room-handed .tradework>*{margin-block:0}
 /* S26-AX (Marc): the trade and the chat end at the same height. The chat scrolls inside; it never makes the trade taller. */
 @media(min-width:1001px){.room-page:not(.room-draft) .trade-layout{align-items:stretch}
-.room-page .tradework{display:flex;flex-direction:column}.room-page .tradework>*{flex:none}.room-page .tradework>.steam-panel{flex:1 0 auto;align-content:start}
+.room-page:not(.room-draft) .tradework{display:flex;flex-direction:column}.room-page:not(.room-draft) .tradework>*{flex:none}.room-page:not(.room-draft) .tradework>.steam-panel{flex:1 0 auto;align-content:start}
 .room-page .chatpanel{display:flex;flex-direction:column;height:0;min-height:max(100%,504px)}.room-page .chatpanel>.panelhead{flex:none}
 .room-page .desktop-chat-content{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto}.room-page .desktop-chat-content>.chat-messages{flex:1;min-height:0;max-height:none}.room-page .desktop-chat-content>:not(.chat-messages){flex:none}}

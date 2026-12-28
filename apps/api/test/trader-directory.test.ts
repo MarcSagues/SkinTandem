@@ -56,6 +56,26 @@ test('order, search, blocks, sanctions, private inventories and leaving the list
     assert.deepEqual(await list('alice'), []);
   } finally { await db.close(); }
 });
+test('S26-BB: nobody shows what they no longer list, however old the remembered ranking is', async () => {
+  const config = await testConfig(), db = await connectDb(config);
+  try {
+    await migrate(db, config);
+    type Row = { id: string; mine: boolean; skins: number; value_minor: number; rank: number };
+    const live = new TraderDirectory(db, true), see = async (actor: string) => (await live.list(actor)).items as unknown as Row[]; // as in production
+    assert.deepEqual((await see('alice')).map(t => t.id).sort(), ['alice', 'bob', 'charlie']);
+    const before = (await see('alice')).find(t => t.mine)!;
+    const [one] = await db.query<{ id: string }>("SELECT id FROM listings WHERE owner_id='alice' AND status='active' ORDER BY id LIMIT 1");
+    await db.query("UPDATE listings SET status='closed' WHERE id=$1", [one!.id]);
+    const less = (await see('alice')).find(t => t.mine);
+    if (before.skins > 1) assert.equal(less!.skins, before.skins - 1, 'your own row counts what you list now');
+    await db.query("UPDATE listings SET status='closed' WHERE owner_id IN ('alice','bob')");
+    assert.deepEqual((await see('alice')).map(t => t.id), ['charlie'], 'without skins you are out at once');
+    const other = await live.list('charlie'); assert.deepEqual((other.items as unknown as Row[]).map(t => t.id), ['charlie']); assert.equal(other.total, 1, 'and for the others too');
+    await db.query("UPDATE listings SET status='active' WHERE owner_id='alice'");
+    const back = await see('alice'); assert.ok(back.some(t => t.mine)); assert.deepEqual(back.map(t => t.rank), back.map((_, i) => i + 1));
+    assert.deepEqual(back.map(t => t.value_minor), [...back.map(t => t.value_minor)].sort((a, b) => b - a), 'and in its place');
+  } finally { await db.close(); }
+});
 test('HTTP: needs a session and bounds its input', async () => {
   const { app, close } = await makeApp(await testConfig());
   try {

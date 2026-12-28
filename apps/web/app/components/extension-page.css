@@ -18,3 +18,5 @@
 @media(max-width:520px){.ext-flow{grid-template-columns:minmax(0,1fr)}.ext-flow li{grid-template-columns:104px minmax(0,1fr);gap:4px 14px}.ext-art{height:78px;grid-row:span 2}.ext-flow strong{align-self:end}}
 
 .ext-background{display:flex;align-items:center;justify-content:space-between;gap:16px}.ext-background .btn{flex:none}
+/* S26-BB (Marc): the notice needs air on both sides, and its link has to look like one. */
+.ext-page>.safety-notice{margin:28px 0 22px;padding:16px 18px;font-size:14px;line-height:1.55}.ext-page>.safety-notice strong{display:block;margin-bottom:4px;font-size:15px}.ext-page>.safety-notice a{color:inherit;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}

@@ -119,7 +119,7 @@ export function SkinInfo({item,onClick,children,askInFoot=false}:{item:Item;onCl
   {children}
  </div>;
 }
-export function LocalModal({title,onClose,children,footer}:{title:string;onClose:()=>void;children:ReactNode;footer?:ReactNode}){
+export function LocalModal({title,onClose,children,footer,className}:{title:string;onClose:()=>void;children:ReactNode;footer?:ReactNode;className?:string}){
  const dialog=useRef<HTMLDivElement>(null),closeRef=useRef(onClose);
  closeRef.current=onClose;
  useEffect(()=>{
@@ -141,7 +141,7 @@ export function LocalModal({title,onClose,children,footer}:{title:string;onClose
   return ()=>{document.body.style.overflow=oldOverflow;document.removeEventListener('keydown',handler);previous?.focus()};
  },[]);
  return <div className="modalback" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}>
-  <section className="modal" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={dialog}>
+  <section className={'modal'+(className?' '+className:'')} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={dialog}>
    <header className="modalhead"><h2>{title}</h2><button className="iconbtn" aria-label={tr('Close dialog')} onClick={onClose}>{icon('close')}</button></header>
    <div className="modalbody">{children}</div>
    {footer&&<footer className="modalfoot">{footer}</footer>}
@@ -326,7 +326,8 @@ export default function Market({openSaved=0,onSignIn,api,reloadKey=0,onMakeOffer
  const active=category!=='all'||query.trim()||ownOnly||hideMine||accepted!=='all'||conditions.length>0||!!weapon||!!skin||special.length>0||advancedOn;
  return <section className="market-page">
   {gone&&<div className="market-gone" role="status"><span>{gone}</span><button className="btn sm" onClick={()=>setGone('')}>{tr('OK')}</button></div>}
-  <div className="pagehead market-pagehead"><div><h1>{tr('Market')}</h1><button className="how-link" onClick={()=>setGuide(true)}>{tr('How trading works')}{' '}{icon('arrow')}</button></div><div className="actions market-actions">{!guest&&<button className="btn outline saved-open" onClick={()=>setShowSaved(true)}><Heart/>{tr('Saved skins')}</button>}<button className="btn outline" onClick={onInventory}>{tr('List my skins')}</button><button className="btn primary" onClick={onNewRequest}>{tr('New request')}</button></div><button className="iconbtn mobile-market-menu" aria-label={tr('Market actions')} onClick={()=>setMenu(true)}>{icon('more')}</button></div>
+  {/* S26-BB: the menu already says where you are. Every page starts with its tabs on the left and what you can do on the right. */}
+  <div className="pagebar market-pagebar"><h1 className={guest?undefined:'sr-only'}>{tr('Market')}</h1>{guest?<button className="how-link" onClick={()=>setGuide(true)}>{tr('How trading works')}{' '}{icon('arrow')}</button>:<div className="segment" aria-label={tr('Browse market by')}><button aria-pressed={view==='skins'} className={view==='skins'?'active':''} onClick={()=>setView('skins')}>{tr('Skins')}</button><button aria-pressed={view==='inventories'} className={view==='inventories'?'active':''} onClick={()=>setView('inventories')}>{tr('Inventories')}</button></div>}<div className="actions market-actions">{!guest&&<button className="btn outline saved-open" onClick={()=>setShowSaved(true)}><Heart/>{tr('Saved skins')}</button>}<button className="btn outline" onClick={onInventory}>{tr('List my skins')}</button><button className="btn primary" onClick={onNewRequest}>{tr('New request')}</button></div><button className="iconbtn mobile-market-menu" aria-label={tr('Market actions')} onClick={()=>setMenu(true)}>{icon('more')}</button></div>
   <div className="cat-wrap" ref={catWrap}>
   <CategoryBar categories={topBarCategories()} active={category} openId={panelOpen?openCat:null} onPick={id=>{
    if(panelOpen&&openCat===id){setPanelOpen(false);return}
@@ -350,7 +351,6 @@ export default function Market({openSaved=0,onSignIn,api,reloadKey=0,onMakeOffer
    <div className="market-content">
     <div className="toolbar market-toolbar"><MarketSearch query={query} onQuery={setQuery} skins={query.trim()===search.trim()&&!loading?page?.skins:undefined} onPick={name=>{setQuery('');setSkin(name)}}/>
      <button className="btn mobile-filter" onClick={()=>setMobileFilters(true)}>{icon('filter')} {' '}{tr('Filters')}</button>
-     {!guest&&<div className="segment" aria-label={tr('Browse market by')}><button aria-pressed={view==='skins'} className={view==='skins'?'active':''} onClick={()=>setView('skins')}>{tr('Skins')}</button><button aria-pressed={view==='inventories'} className={view==='inventories'?'active':''} onClick={()=>setView('inventories')}>{tr('Inventories')}</button></div>}
      <select className="select sort" aria-label={tr('Sort market')} value={sort} onChange={e=>setSort(e.target.value as Sort)}><option value="value-low">{tr('Lowest value')}</option><option value="value-high">{tr('Highest value')}</option><option value="newest">{tr('Newest')}</option><option value="best-deal">{tr('Best deals')}</option><option value="float">{tr('Lowest float')}</option><option value="name">{tr('Name')}</option></select>
     </div>
     <div className="resultbar"><span>{page||loadError?<><span className="count">{view==='skins'?total:groups.length}</span> {view==='skins'?(total===1?tr('listing'):tr('listings')):(groups.length===1?tr('trader'):tr('traders'))+(page?.nextCursor?tr(' so far'):'')}</>:<i className="sk sk-count" aria-hidden="true"/>}</span><div className="right">{!guest&&<label className="quick-available"><input type="checkbox" checked={hideMine} onChange={e=>setHideMine(e.target.checked)}/> {' '}{tr('Hide my skins')}</label>}{!guest&&<label className="quick-available"><input type="checkbox" checked={ownOnly} onChange={e=>setOwnOnly(e.target.checked)}/> {' '}{tr('Accepts items I own')}</label>}{view==='skins'&&<div className="viewgroup"><button type="button" className={layout==='grid'?'active':''} aria-label={tr('Grid view')} aria-pressed={layout==='grid'} onClick={()=>setLayout('grid')}>{icon('grid')}</button><button type="button" className={layout==='list'?'active':''} aria-label={tr('List view')} aria-pressed={layout==='list'} onClick={()=>setLayout('list')}>{icon('list')}</button></div>}</div></div>

@@ -107,7 +107,7 @@ export default function Workspace({session,onActor,onLogout,authBusy,onInvalid}:
  const openTrade=(id:string,initialSection?:'chat')=>{if(go({tab:'Trades',trade:id}))setRoom({kind:'trade',id,initialSection})};
  const openProfile=(id:string)=>go({tab,profile:id});
  const request=()=>{navigate('Looking for');setNewRequest(true)};
- const unread=notifications.filter(n=>!n.read_at).length,actionCount=trades.filter(t=>t.tab==='Action needed').length,activeTab=room?.kind==='trade'?'Trades':tab;
+ const unread=notifications.filter(n=>!n.read_at).length,actionCount=trades.filter(t=>t.tab==='Action needed').length,activeTab=room?.kind==='trade'?'Trades':profile?(profile===actor?null:'Traders'):tab;
  // S06-F: the browser tab says where you are and how many trades wait for you.
  const roomTrade=room?.kind==='trade'?trades.find(t=>t.id===room.id):undefined;
  useEffect(()=>{document.documentElement.lang=locale;document.title=pageTitle({tab,profileName:profile?nameOf(profile):undefined,inTrade:!!room,tradeWith:room?.kind==='draft'?room.prefill.recipientName:roomTrade?.counterparty_name},actionCount)},[tab,profile,room,roomTrade?.counterparty_name,actionCount]);

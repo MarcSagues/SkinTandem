@@ -8,8 +8,7 @@
 .set-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
 .set-body{display:grid;gap:26px;min-width:0}.set-body [hidden]{display:none}
 .set-group{display:grid;gap:34px}
-.set-body h2{font-size:24px;letter-spacing:-.015em;line-height:1.2;margin:0 0 14px}.set-body p{margin:0}
-.set-body .set-lead{margin:-8px 0 18px;color:var(--muted);font-size:15px}
+.set-body h2{font-size:20px;letter-spacing:-.01em;line-height:1.2;margin:0 0 14px}.set-body p{margin:0}
 /* What the others get to see, changing with the switches under it. */
 .set-card{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,auto);gap:4px 18px;align-items:center;padding:20px;border-radius:8px;background:var(--surface);margin-bottom:8px}
 .set-card .avatar{width:68px;height:68px;border-radius:10px;font-size:21px}
@@ -44,7 +43,7 @@
 .setup-saved{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}.setup-saved .setup-masked{flex:1 1 220px;min-width:0}
 @media(max-width:900px){.set-page{grid-template-columns:minmax(0,1fr);gap:18px}.set-page>.pagehead{margin-bottom:0}
  .set-nav{position:static;display:flex;gap:0;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--hairline)}.set-nav button{flex:1 0 auto;justify-content:center;gap:5px;white-space:nowrap;padding:0 9px;font-size:14px}
- .set-nav button::before{left:9px;right:9px;top:auto;bottom:0;width:auto;height:3px;transform:none}.set-body h2{font-size:21px}}
+ .set-nav button::before{left:9px;right:9px;top:auto;bottom:0;width:auto;height:3px;transform:none}.set-body h2{font-size:19px}}
 @media(max-width:640px){.set-card{grid-template-columns:auto minmax(0,1fr);gap:16px;padding:16px}.set-card .avatar{width:56px;height:56px}.set-card ul{grid-column:1/-1;max-width:none}}
 @media(max-width:560px){.set-row{grid-template-columns:minmax(0,1fr)}.set-row-actions{justify-content:flex-start}.set-modes{grid-template-columns:repeat(3,minmax(0,1fr))}.set-row .language-picker{max-width:none}}
 .set-person>div:first-child{display:flex;align-items:center;gap:12px}.set-person .avatar{width:34px;height:34px;border-radius:8px;font-size:12px;flex:none}

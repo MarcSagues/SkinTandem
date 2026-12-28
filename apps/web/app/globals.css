@@ -408,7 +408,7 @@ small,.small{font-size:13px}
 .chatpanel{border-top-color:var(--c-4a4b43,#4a4b43)}
 .modal{border-radius:3px}
 .modal .panelhead h2{font-family:var(--display);font-size:27px}
-.drawer,.optionrow,.empty{border-radius:2px}
+.drawer,.optionrow{border-radius:10px}
 .drawer{border-color:var(--border-light)}
 .optionrow{font-size:13px}
 .mobile-nav{background:var(--c-1e1e1b,#1e1e1b)}
@@ -466,7 +466,7 @@ small,.small{font-size:13px}
 .mobile-filter-footer{display:none}
 .guide-steps{display:flex;flex-direction:column;gap:1px;background:var(--rule)}
 .guide-step{display:flex;gap:14px;align-items:flex-start;padding:15px 0;background:var(--surface)}
-.guide-icon{width:39px;height:39px;display:grid;place-items:center;flex:none;color:var(--accent);background:var(--c-322b20,#322b20)}
+.guide-icon{width:30px;display:grid;place-items:center;flex:none;color:var(--accent)}.guide-icon .icon{width:26px;height:26px}
 .guide-step h3{font-size:16px;margin:0 0 4px}
 .guide-step p{font-size:14px;color:var(--muted);line-height:1.55}
 .itemfoot .offer{font-size:13px;padding:7px 10px;white-space:nowrap}

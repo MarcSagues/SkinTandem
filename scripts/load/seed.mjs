@@ -8,10 +8,11 @@ const db = new pg.Client({ connectionString: url });
 await db.connect();
 if ((await db.query('SELECT 1 FROM users LIMIT 1')).rowCount) throw Error('This database is not empty');
 const raw = JSON.parse(await readFile('apps/api/data/cs2-catalog.json', 'utf8')), list = (Array.isArray(raw) ? raw : raw.items ?? raw.i).filter(x => typeof (x.title ?? x[0]) === 'string');
+const terms = /TERMS_VERSION='([^']+)'/.exec(await readFile('packages/contracts/src/index.ts', 'utf8'))[1]; // offers need the current terms accepted
 const names = [], cats = [];
 for (let i = 0; i < list.length && names.length < 3000; i += Math.max(1, Math.floor(list.length / 3000))) { const x = list[i]; names.push(x.title ?? x[0]); cats.push(x.category ?? x[1]); }
 await db.query('BEGIN');
-await db.query(`INSERT INTO users(id,display_name,steam_id,identity_verified) SELECT 'load-'||n,'Trader '||n,(76561198900000000+n)::text,true FROM generate_series(1,$1::int) n`, [users]);
+await db.query(`INSERT INTO users(id,display_name,steam_id,identity_verified,terms_version,terms_accepted_at) SELECT 'load-'||n,'Trader '||n,(76561198900000000+n)::text,true,$2,now() FROM generate_series(1,$1::int) n`, [users, terms]);
 await db.query(`INSERT INTO steam_trading_setup(user_id,partner_account_id,token_ciphertext,key_version,bound_steam_id,inventory_visibility,inventory_checked_at) SELECT 'load-'||n,(76561198900000000+n-76561197960265728)::text,'QUFB.QUFB.QUFB',1,(76561198900000000+n)::text,'PUBLIC',now() FROM generate_series(1,$1::int) n`, [users]);
 await db.query(`INSERT INTO steam_inventory_sync(user_id,last_attempt_at,last_success_at,last_result,item_count) SELECT 'load-'||n,now(),now(),'OK',$2 FROM generate_series(1,$1::int) n`, [users, items]);
 await db.query(`INSERT INTO skinport_catalog(market_hash_name,variant,price_minor,observed_at,quantity) SELECT t||' ('||w||')','',GREATEST(3,(exp(random()*9))::int),now(),9 FROM unnest($1::text[]) t,unnest(ARRAY['Factory New','Minimal Wear','Field-Tested','Well-Worn','Battle-Scarred']) w ON CONFLICT DO NOTHING`, [names]);

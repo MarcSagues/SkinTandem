@@ -1,3 +1,4 @@
+import {WEAR_NAMES} from './market-search.ts';
 import {REP_BADGE_AT} from './rep-badge.ts';
 import {anonymousCertificate} from '../../../packages/steam-adapter/src/certificate.ts';
 import { BLOCKED_PAIR,assertNotBlocked } from './blocks.ts';
@@ -147,6 +148,18 @@ export class MarketplaceService {
  }
  /** S24-H: every CS2 item, whether or not a trader here has had it. Without a query, only what traders have. */
  async catalog(query=''){return searchCatalog(query.slice(0,100),await this.seenItems()).map(({rarity_color,...row})=>({...row,wears:wearsOf(row.title),phases:fullPhases(row.title)}))}
+ /** S26-BC (Marc): what a skin nobody has to own is worth, per condition ('' has none). Same sources, ages and phase rule as valued_inventory_items. */
+ async catalogPrices(title:string,phase:string|null):Promise<Record<string,number>>{
+  const known=catalogItem(title);if(!known||(!phase&&/[|] (gamma )?doppler$/i.test(known.title)))return {};
+  const wears=wearsOf(known.title)??[],keys=wears.length?wears:[''],names=keys.map(w=>w?`${known.title} (${WEAR_NAMES[w]})`:known.title);
+  const rows=await this.db.query<{wear:string;price:number}>(`SELECT n.wear,COALESCE(a.price_minor,s.price_minor)::int AS price
+   FROM unnest($1::text[],$2::text[]) n(wear,name) CROSS JOIN (SELECT main_price_feed() AS provider) feed
+   LEFT JOIN csfloat_quotes a ON feed.provider='csfloat' AND a.market_hash_name=n.name AND a.variant=$3 AND a.price_minor IS NOT NULL AND a.observed_at BETWEEN now()-interval '26 hours' AND now()+interval '60 seconds'
+   LEFT JOIN skinport_catalog s ON s.market_hash_name=n.name AND s.variant=$3 AND s.price_minor IS NOT NULL AND s.observed_at BETWEEN now()-interval '24 hours' AND now()+interval '60 seconds'
+    AND ($3<>'' OR NOT EXISTS(SELECT 1 FROM skinport_catalog v WHERE v.market_hash_name=s.market_hash_name AND v.variant<>''))
+   WHERE COALESCE(a.price_minor,s.price_minor) IS NOT NULL`,[keys,names,phase??'']);
+  return Object.fromEntries(rows.map(r=>[r.wear,r.price]));
+ }
  private seen:{at:number;rows:ReturnType<MarketplaceService['readSeenItems']>}|null=null;
  /** Grouping every inventory for each search did not scale: remembered for five minutes. */
  private seenItems(){

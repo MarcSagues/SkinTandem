@@ -62,6 +62,18 @@ function useWears(api:API|undefined,title:string|undefined,known:string[]|null|u
  const list=known===undefined?(asked?.title===title?asked?.wears:null):known,real=WEARS.filter(w=>list?.includes(w));
  return real.length?real:WEARS;
 }
+type Prices=Record<string,number>;
+const priced=new Map<string,Promise<Prices>>();
+/** S26-BC (Marc): what a wanted skin is worth. In any condition, the cheapest one it exists in. Nothing while it is not known. */
+function WantPrice({api,title,phase,wear}:{api?:API;title:string;phase:string|null;wear:Wear|null}){
+ const key=title+'|'+(phase??''),[got,setGot]=useState<{key:string;prices:Prices}|null>(null);
+ useEffect(()=>{if(!api)return;let live=true;
+  let ask=priced.get(key);if(!ask){ask=api<Prices>('/catalog/prices?title='+encodeURIComponent(title)+(phase?'&phase='+encodeURIComponent(phase):''));priced.set(key,ask);ask.catch(()=>priced.delete(key));setTimeout(()=>priced.delete(key),600_000)}
+  ask.then(prices=>{if(live)setGot({key,prices})},()=>{});return()=>{live=false}},[api,key,title,phase]);
+ const prices=got?.key===key?got.prices:null,all=prices?Object.values(prices):[],value=prices?wear?prices[wear]:all.length?Math.min(...all):undefined:undefined;
+ if(value===undefined)return null;
+ return <span className="lf-price"><b>{!wear&&all.length>1?tr('from {0}',money(value)):money(value)}</b> <small>{tr('est.')}</small></span>;
+}
 type Wanted={wears?:string[]|null;title:string;phase:string|null;wear:Wear|null;maxFloat:string;icon?:string|null;category?:string|null};
 function WantStep({api,catalog,first,start,onDone,onBroad,onCancel}:{api?:API;catalog:CatalogItem[];/** Broad requests ("any knife") only as the whole request. */first:boolean;start:Wanted|null;onDone:(x:Wanted)=>void;onBroad:(t:Target)=>void;onCancel?:()=>void}){
  const [query,setQuery]=useState(''),[skin,setSkin]=useState<Wanted|null>(start),[error,setError]=useState('');
@@ -74,7 +86,7 @@ function WantStep({api,catalog,first,start,onDone,onBroad,onCancel}:{api?:API;ca
   if(picked&&(f<minByWear[picked]||f>maxByWear[picked])){setError(tr('Condition and maximum float must agree.'));return}
   onDone({...skin,wear:picked,maxFloat:String(f)})}
  if(skin)return <div className="lf-step" role="group" aria-label={tr('Condition of {0}',skinLabel(skin.title,skin.phase))}>
-  <div className="lf-step-skin"><Pic size="lg" item={{title:skin.title,phase:skin.phase,icon_path:skin.icon}}/><strong>{skinLabel(skin.title,skin.phase)}</strong></div>
+  <div className="lf-step-skin"><Pic size="lg" item={{title:skin.title,phase:skin.phase,icon_path:skin.icon}}/><strong>{skinLabel(skin.title,skin.phase)}</strong><WantPrice api={api} title={skin.title} phase={skin.phase} wear={picked}/></div>
   <WearChips wears={wears} value={picked} label={tr('Condition')} onChange={wear=>{setError('');setSkin({...skin,wear,maxFloat:wear?String(maxByWear[wear]):'1'})}}/>
   {wears.length<WEARS.length&&<p className="lf-hint lf-only">{wears.length>1?tr('It only exists from {0} to {1}.',wearLabels[wears[0]!],wearLabels[wears.at(-1)!]):tr('It only exists in {0}.',wearLabels[wears[0]!])}</p>}
   {first&&<label className="lf-step-float">{tr('Maximum float')}<input className="input" inputMode="decimal" value={skin.maxFloat} onChange={e=>setSkin({...skin,maxFloat:e.target.value})}/></label>}
@@ -116,7 +128,7 @@ function RequestForm({initial,inventory,catalog,api,onClose,onSave,busy}:{initia
      {broad?<div className="lf-wanted"><Pic size="md" broad item={{title:broadName(broad),category:broad.kind==='category'?broad.category:null}}/><strong>{broadName(broad)}</strong><button type="button" className="iconbtn" aria-label={tr('Remove ')+broadName(broad)} onClick={()=>{setBroad(null);setStep('new')}}>×</button></div>
       :wanted.map((x,i)=>{const can=hasCondition(x.title,categoryOf(x))||!!x.wear,label=skinLabel(x.title,x.phase);
        return step===i?<WantStep key={'e'+i} api={api} catalog={catalog} first={i===0} start={x} onBroad={()=>{}} onCancel={()=>setStep(null)} onDone={v=>{setWanted(w=>w.map((o,j)=>j===i?v:o));setStep(null)}}/>
-       :<div className="lf-wanted" key={i+label}><Pic size="md" item={{title:x.title,phase:x.phase,icon_path:x.icon}}/><span><strong>{label}</strong>{can&&<button type="button" className="textbtn" disabled={step!==null} aria-label={tr('Change the condition of {0}',label)} onClick={()=>setStep(i)}>{x.wear?wearLabels[x.wear]:tr('Any condition')}{Number(x.maxFloat)<(x.wear?maxByWear[x.wear]:1)?' · '+tr('Float ≤ ')+x.maxFloat:''}</button>}</span><button type="button" className="iconbtn" aria-label={tr('Remove ')+label} onClick={()=>drop(i)}>×</button></div>})}
+       :<div className="lf-wanted" key={i+label}><Pic size="md" item={{title:x.title,phase:x.phase,icon_path:x.icon}}/><span><strong>{label}</strong>{can&&<button type="button" className="textbtn" disabled={step!==null} aria-label={tr('Change the condition of {0}',label)} onClick={()=>setStep(i)}>{x.wear?wearLabels[x.wear]:tr('Any condition')}{Number(x.maxFloat)<(x.wear?maxByWear[x.wear]:1)?' · '+tr('Float ≤ ')+x.maxFloat:''}</button>}<WantPrice api={api} title={x.title} phase={x.phase} wear={x.wear}/></span><button type="button" className="iconbtn" aria-label={tr('Remove ')+label} onClick={()=>drop(i)}>×</button></div>})}
      {step==='new'?<WantStep key="new" api={api} catalog={catalog} first={!wanted.length} start={null} onBroad={t=>{setBroad(t);setStep(null);setValidation('')}} onCancel={wanted.length?()=>setStep(null):undefined} onDone={x=>{setWanted(w=>[...w,x].slice(0,MAX_ALSO_WANT+1));setStep(null);setValidation('')}}/>
       :!broad&&step===null&&wanted.length<=MAX_ALSO_WANT&&<button type="button" className="btn outline lf-add-skin" onClick={()=>setStep('new')}>{tr('+ Add another skin')}</button>}
     </div>

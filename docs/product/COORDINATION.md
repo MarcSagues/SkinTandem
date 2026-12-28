@@ -159,6 +159,7 @@ Este tablero en la rama principal recoge las prioridades y el estado actual. Cad
 | S26-AY | P1 | VERIFY | Claude | - | trader-directory.ts, Traders.tsx, textos de Ajustes, privacidad y condiciones, ADR-019 | Marc (2026-12-27): se sale en Traders por defecto, pero solo con las skins publicadas y su valor, no con el inventario entero. |
 | S26-BA | P0 | VERIFY | Claude | - | trade-room.css, browser-smoke.py | Fallo de S26-AX en producción: la pantalla de oferta nueva salía descolocada en ordenador. |
 | S26-AZ | P1 | VERIFY | Claude | - | components/Info.tsx, info.css, componentes de la web, es.ts, browser-smoke.py | Marc (27-12): quitar la letra pequeña que no aporta; la útil que molesta, detrás de un botón de información. |
+| S26-BB | P1 | VERIFY | Claude | - | apps/web, apps/api/src/trader-directory.ts, scripts/load/seed.mjs | Marc (28-12): revisión de toda la web como usuario, un solo estilo, barra de arriba, publicar varias, aspa a la izquierda, tarjetas de Intercambios, seguir en Traders tras quitar las skins, y rendimiento. Relevo: [S26-BB](handoffs/S26-BB.md) |
 
 **Estados**. READY admite reserva. ACTIVE tiene un único autor. REVIEW espera revisión cruzada. VERIFY tiene código y necesita validación en el entorno indicado. WAIT espera las dependencias DONE. BLOCKED necesita una decisión o recurso externo. DONE requiere integración y evidencia de aceptación. Si no puedes ejecutar una comprobación, anota el motivo.
 

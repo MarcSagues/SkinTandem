@@ -1,6 +1,6 @@
 'use client';
 // S25-A (Marc: "the pop-up is very ugly"): list many skins at once. First what you ask for in total, one row of margins, and the
-// skins with their picture and price. Leaving things out and the minimum are under "More options".
+// skins with their picture and price.
 import {tr} from '../i18n';
 import {useMemo,useState} from 'react';
 import './bulk-list.css';
@@ -17,7 +17,9 @@ import type {ListingDefaults} from './Settings';
 const MARGINS=[5,8,12,20];
 const signed=(n:number)=>(n>0?'+':n<0?'−':'')+Math.abs(n)+' %';
 /** S26-F: `edit` changes skins already on the Market; whatever is not touched stays as each one had it. */
-export function BulkList({edit=false,items,api,onClose,onDone,defaults}:{edit?:boolean;items:Item[];api:Api;onClose:()=>void;onDone:(message:string)=>void;defaults?:ListingDefaults}){
+export function BulkList({edit=false,items:picked,api,onClose,onDone,defaults}:{edit?:boolean;items:Item[];api:Api;onClose:()=>void;onDone:(message:string)=>void;defaults?:ListingDefaults}){
+ // The dearest first: it is what you want to check.
+ const items=useMemo(()=>[...picked].sort((a,b)=>b.price_minor-a.price_minor||a.title.localeCompare(b.title)),[picked]);
  // S06-A: starts from the account defaults (Settings).
  const same=<T,>(of:(x:Item)=>T):T|undefined=>edit&&items.every(x=>of(x)===of(items[0]!))?of(items[0]!):undefined;
  const start=Number(same(x=>x.ask_margin_pct)??defaults?.defaultMarginPct??DEFAULT_MARGIN_PCT);
@@ -44,26 +46,32 @@ export function BulkList({edit=false,items,api,onClose,onDone,defaults}:{edit?:b
    onDone(edit&&!r.skipped.length?(r.listed.length===1?tr('Listing updated.'):tr('{0} listings updated.',r.listed.length)):bulkResultText(r))}
   catch(e){setError(e instanceof Error?e.message:tr('Could not list these skins'))}finally{setBusy(false)}
  }
- return <LocalModal title={edit?(n===1?tr('Edit 1 listing'):tr('Edit {0} listings',n)):n===1?tr('List 1 skin'):tr('List {0} skins',n)} onClose={()=>{if(!busy)onClose()}} footer={<><button className="btn" onClick={onClose} disabled={busy}>{tr('Cancel')}</button><button className="btn primary bulk-go" onClick={()=>void confirm()} disabled={busy||!valid||!minValid||!n}>{edit?(busy?tr('Saving…'):tr('Save {0}',n)):busy?tr('Listing…'):tr('List {0}',n)}</button></>}>
+ return <LocalModal className="bulk-modal" title={edit?(n===1?tr('Edit 1 listing'):tr('Edit {0} listings',n)):n===1?tr('List 1 skin'):tr('List {0} skins',n)} onClose={()=>{if(!busy)onClose()}} footer={<><button className="btn" onClick={onClose} disabled={busy}>{tr('Cancel')}</button><button className="btn primary bulk-go" onClick={()=>void confirm()} disabled={busy||!valid||!minValid||!n}>{edit?(busy?tr('Saving…'):tr('Save {0}',n)):busy?tr('Listing…'):tr('List {0}',n)}</button></>}>
   <div className="bulk">
-   <div className="bulk-hero" aria-live="polite"><small>{tr('You ask for')}</small><strong>{money(p.totalAsking)}</strong><span>{tr('Estimate {0}',money(estimate))}{valid&&m!==0?<b className={m>0?'up':'down'}>{signed(m)}</b>:null}</span></div>
-   <div className="bulk-margins" role="group" aria-label={tr('Asking margin (%)')}><label className={preset===null?'on':undefined}><span>{tr('Custom')}</span><span className="bulk-own"><input inputMode="text" aria-label={tr('Your own margin (%)')} value={own} onFocus={e=>{setPreset(null);e.target.select()}} onChange={e=>setOwn(e.target.value)}/>%</span></label>
-    {MARGINS.map(x=><button type="button" key={x} aria-pressed={preset===x} onClick={()=>setPreset(x)}>{signed(x)}</button>)}</div>
-   {!valid&&<div className="mi-feedback red" role="alert">{tr('Margin must be between −90 % and 500 %, and the discount between 0 % and 95 % (or empty).')}</div>}
-   {edit&&chosen.some(x=>x.ask_minor)&&<p className="muted">{tr('Skins with a fixed price keep it.')}</p>}
-   <label className="bulk-line"><span>{tr('You accept in exchange')}</span><select className="select" value={accept} onChange={e=>setAccept(e.target.value)}>{edit&&<option value="keep">{tr('What each one had')}</option>}<option value="open">{tr('Any offer')}</option>{ITEM_CATEGORIES.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-   <ul className="bulk-rows" aria-label={tr('Listing preview')}>{items.slice(0,more.shown).map(x=>{const r=rows.get(x.id)!,why=reasons.get(x.id),byHand=why==='unticked';
-    return <li key={x.id} className={why?'off':undefined}><Pic size="sm" item={x}/><span className="bulk-name"><b>{x.title}</b><small>{[x.wear,x.phase].filter(Boolean).join(' · ')||typeName(x.category)}</small></span>
-     <span className="bulk-price"><b>{r.asking===null?tr('No price yet'):money(r.asking)}</b><small>{r.estimate===null?'':money(r.estimate)}</small></span>
-     <button type="button" className="iconbtn" disabled={!!why&&!byHand} aria-label={(why?tr('List {0}',x.title):tr('Leave out {0}',x.title))} title={why?tr('Put back'):tr('Leave out')} onClick={()=>toggle(x.id)}>{why?'+':'×'}</button></li>})}{more.shown<items.length&&<li ref={more.ref} className="more-mark" aria-hidden="true"/>}</ul>
-   <details className="bulk-more"><summary>{tr('More options')}</summary><div>
+   {/* S26-BB (Marc: "there is a scroll for the skins and another for the rest"): what you decide on one side, always in view; the skins on the other. */}
+   <div className="bulk-set">
+    <div className="bulk-hero" aria-live="polite"><small>{tr('You ask for')}</small><strong>{money(p.totalAsking)}</strong><span>{tr('Estimate {0}',money(estimate))}{valid&&m!==0?<b className={m>0?'up':'down'}>{signed(m)}</b>:null}</span></div>
+    <div className="bulk-margins" role="group" aria-label={tr('Asking margin (%)')}><label className={preset===null?'on':undefined}><span>{tr('Custom')}</span><span className="bulk-own"><input inputMode="text" aria-label={tr('Your own margin (%)')} value={own} onFocus={e=>{setPreset(null);e.target.select()}} onChange={e=>setOwn(e.target.value)}/>%</span></label>
+     {MARGINS.map(x=><button type="button" key={x} aria-pressed={preset===x} onClick={()=>setPreset(x)}>{signed(x)}</button>)}</div>
+    {!valid&&<div className="mi-feedback red" role="alert">{tr('Margin must be between −90 % and 500 %, and the discount between 0 % and 95 % (or empty).')}</div>}
+    {edit&&chosen.some(x=>x.ask_minor)&&<p className="muted">{tr('Skins with a fixed price keep it.')}</p>}
+    <label className="bulk-line"><span>{tr('You accept in exchange')}</span><select className="select" value={accept} onChange={e=>setAccept(e.target.value)}>{edit&&<option value="keep">{tr('What each one had')}</option>}<option value="open">{tr('Any offer')}</option>{ITEM_CATEGORIES.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
     <label className="bulk-line"><span>{tr('Largest discount you accept')}</span><span className="bulk-pct"><input className="input" inputMode="decimal" placeholder={edit&&!discountTouched&&!startDiscount?tr('As it was'):tr('No minimum')} aria-label={tr('Maximum discount (%)')} value={discount} onChange={e=>{touchDiscount(true);setDiscount(e.target.value)}}/>%</span></label>
-    <label className="bulk-line"><span>{tr('Leave out skins worth less than')}</span><span className="bulk-pct"><input className="input" inputMode="decimal" placeholder="0" aria-label={tr('Leave out skins worth less than')} value={minText} onChange={e=>setMinText(e.target.value)}/>{currencySymbol}</span></label>
-    {!minValid&&<div className="mi-feedback red" role="alert">{tr('Enter an amount, for example 1.50.')}</div>}
-    <label className="bulk-line"><span>{tr('Leave out skins without a price')}</span><input type="checkbox" checked={skipUnpriced} onChange={e=>setSkipUnpriced(e.target.checked)}/></label>
-    {types.length>1&&<div className="bulk-types" role="group" aria-label={tr('Skip items')}>{types.map(t=>{const off=skipCategories.includes(t.id);return <button type="button" key={t.id} className={off?'off':''} aria-pressed={!off} onClick={()=>setSkipCategories(old=>off?old.filter(x=>x!==t.id):[...old,t.id])}>{typeName(t.id)} {t.count}</button>})}</div>}
-   </div></details>
-   {error&&<div className="mi-feedback red" role="alert">{error}</div>}
+    {items.length>1&&<fieldset className="bulk-out"><legend>{tr('Leave out')}</legend>
+     <label className="bulk-line"><span>{tr('Worth less than')}</span><span className="bulk-pct"><input className="input" inputMode="decimal" placeholder="0" aria-label={tr('Leave out skins worth less than')} value={minText} onChange={e=>setMinText(e.target.value)}/>{currencySymbol}</span></label>
+     {!minValid&&<div className="mi-feedback red" role="alert">{tr('Enter an amount, for example 1.50.')}</div>}
+     {items.some(x=>x.price_known===false||x.price_minor<=0)&&<label className="bulk-line"><span>{tr('Without a price')}</span><input type="checkbox" aria-label={tr('Leave out skins without a price')} checked={skipUnpriced} onChange={e=>setSkipUnpriced(e.target.checked)}/></label>}
+     {types.length>1&&<div className="bulk-types" role="group" aria-label={tr('Skip items')}>{types.map(t=>{const off=skipCategories.includes(t.id);return <button type="button" key={t.id} className={off?'off':''} aria-pressed={!off} title={off?tr('Put back'):tr('Leave out')} onClick={()=>setSkipCategories(old=>off?old.filter(x=>x!==t.id):[...old,t.id])}>{typeName(t.id)} <span>{t.count}</span></button>})}</div>}
+    </fieldset>}
+    {error&&<div className="mi-feedback red" role="alert">{error}</div>}
+   </div>
+   <section className="bulk-list" aria-label={tr('Listing preview')}>
+    <header><strong>{n===1?tr('1 skin'):tr('{0} skins',n)}</strong>{sel.skipped.length>0&&<span>{tr('{0} left out',sel.skipped.length)} <button type="button" className="textbtn" onClick={()=>{setSkipIds([]);setSkipCategories([]);setSkipUnpriced(false);setMinText('')}}>{tr('Put all back')}</button></span>}</header>
+    <ul className="bulk-rows">{items.slice(0,more.shown).map(x=>{const r=rows.get(x.id)!,why=reasons.get(x.id),byHand=why==='unticked';
+     return <li key={x.id} className={why?'off':undefined}><Pic size="sm" item={x}/><span className="bulk-name"><b>{x.title}</b><small>{[x.wear,x.phase].filter(Boolean).join(' · ')||typeName(x.category)}</small></span>
+      <span className="bulk-price"><b>{r.asking===null?tr('No price yet'):money(r.asking)}</b><small>{r.estimate===null?'':money(r.estimate)}</small></span>
+      <button type="button" className="iconbtn" disabled={!!why&&!byHand} aria-label={(why?tr('List {0}',x.title):tr('Leave out {0}',x.title))} title={why?tr('Put back'):tr('Leave out')} onClick={()=>toggle(x.id)}><svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={why?'M12 5v14M5 12h14':'M6 6l12 12M18 6 6 18'}/></svg></button></li>})}{more.shown<items.length&&<li ref={more.ref} className="more-mark" aria-hidden="true"/>}</ul>
+   </section>
   </div>
  </LocalModal>;
 }

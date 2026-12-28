@@ -96,3 +96,43 @@
  .trade-tabs.segment,.lf-tabs.segment{width:100%;overflow-x:auto;scrollbar-width:none}.trade-tabs.segment button{flex:1 0 auto}}
 /* The chosen order has to be readable on a phone. */
 @media(min-width:360px) and (max-width:700px){.market-page .market-toolbar.market-toolbar{grid-template-columns:minmax(0,1fr) 158px}.market-page .market-toolbar .select.sort{min-width:0;max-width:none}.inventory-page .inventory-toolbar .select.sort{flex:0 0 146px;max-width:none}}
+
+/* S26-BB (Marc: the top bar and its titles looked like any template): the menu is written in the letters of the logo and the section
+   you are in is a piece cut like it, as tall as the bar. */
+.topbar .navlinks{align-self:stretch;height:auto;gap:0;margin-left:-4px}
+.topbar .navlink{--lean:15px;height:100%;padding:0 22px;border-radius:0;font-family:var(--display);font-size:20px;font-weight:700;letter-spacing:.012em;color:var(--muted);isolation:isolate}
+.topbar .navlink::before{content:"";position:absolute;inset:0;z-index:-1;background:transparent;clip-path:polygon(var(--lean) 0,100% 0,calc(100% - var(--lean)) 100%,0 100%);transition:background .14s}
+.topbar .navlink:hover{color:var(--text);background:none}.topbar .navlink:hover::before{background:var(--surface)}
+.topbar .navlink.active{color:var(--text);font-weight:700}.topbar .navlink.active::before{background:var(--surface-2)}
+.topbar .navlink.active::after{left:0;right:auto;top:0;bottom:0;width:calc(var(--lean) + 5px);height:auto;transform:none;border-radius:0;background:var(--accent);clip-path:polygon(var(--lean) 0,100% 0,5px 100%,0 100%)}
+.topbar .navlink .navcount{font-family:var(--font);letter-spacing:0;margin-left:8px}
+.topbar .navlink:focus-visible{outline:none;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
+.topbar .userbutton{border-color:transparent}.topbar .userbutton:hover,.topbar .userbutton[aria-expanded=true]{background:var(--surface-2)}
+@media(max-width:1120px){.topbar .navlink{padding:0 15px;font-size:18px}}@media(max-width:860px){.topbar .navlink{padding:0 11px;--lean:10px;font-size:17px}}
+/* The first line of every page: its tabs on the left, what you can do on the right. The menu already says its name. */
+.pagebar{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;min-height:44px;margin:0 0 16px}.pagebar>.actions:last-child{margin-left:auto}
+.pagebar .btn{min-height:42px}.pagebar>h1:not(.sr-only){margin-right:auto}
+/* Not every line of text is a heading: one size for the page, one for its parts. */
+.set-page>.pagehead h1,.ext-page .pagehead h1{font-size:28px;letter-spacing:-.02em}
+.site-footer nav{flex-wrap:wrap;gap:6px 18px}.site-footer a{white-space:nowrap}
+@media(max-width:700px){.pagebar{margin-bottom:12px}.pagebar>.segment{flex:1 1 auto}.pagebar>.btn{flex:0 0 auto}}
+.inv-dock strong{white-space:nowrap}
+@media(max-width:700px){.market-pagebar{flex-wrap:nowrap}.market-pagebar>.market-actions{display:none}.market-pagebar .mobile-market-menu{flex:none}.inv-head>.actions,.inv-head>.actions .btn{flex:1 1 100%}
+ .market-page .market-toolbar.market-toolbar .search{grid-column:1/-1}}
+.pagebar>.segment.segment{margin:0}
+@media(max-width:700px){.lf-page .pagebar>.btn{flex:1 1 100%}}
+/* The same corners, crosses and headings everywhere. */
+.iconbtn{font-size:22px;line-height:1}
+.trade-party .avatar,.mi-listing-preview{border-radius:8px}
+.listing-terms.listing-terms{border:0;border-top:1px solid var(--border-light);border-radius:0;margin:4px 0 0;padding:16px 0 0}.listing-terms.listing-terms>legend{float:left;width:100%;padding:0;margin-bottom:12px;font-weight:700}.listing-terms.listing-terms>legend+*{clear:both}
+.empty h1{color:var(--text)}
+@media(max-width:480px){.ld-actions{flex-wrap:wrap}.ld-actions>.btn.primary{flex:1 1 100%}}
+/* S26-BB: room for what is still loading, so the page does not jump under the finger. */
+@media(max-width:860px){.stage{min-height:calc(min(62vw,300px) + 97px)}}
+@media(max-width:700px){.main:not(.landing-now){min-height:calc(100dvh - 60px)}}
+/* On the light theme the grey pieces were the colour of the page. */
+[data-theme="light"] :is(.segment.segment button:not(.active),.inv-dock){background:var(--surface)}
+[data-theme="light"] .segment.segment button:not(.active):hover{background:var(--side-give)}
+[data-theme="light"] .modal .segment.segment button:not(.active){background:var(--surface-3)}
+[data-theme="light"] .inv-dock{box-shadow:0 12px 32px #0003}
+[data-theme="light"] .topbar .navlink.active::before{background:var(--side-give)}

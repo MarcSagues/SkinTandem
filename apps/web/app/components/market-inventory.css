@@ -13,7 +13,7 @@
 .mt-field{margin-top:13px}
 .market-inventories{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:13px}
 .mi-trader-total{display:flex;justify-content:space-between;align-items:center;gap:7px}
-.mi-trader-total strong{font-family:var(--display);font-size:23px}
+.mi-trader-total strong{font-size:20px}
 .mi-inv-card-actions{flex-wrap:wrap}
 .mi-listing-actions{display:flex;gap:4px}
 .mi-listing-actions .btn.sm{min-height:33px;padding:5px 8px;font-size:12px}
@@ -28,7 +28,7 @@
 .mi-preview-visual .visual-meta{top:3px;left:5px}
 .mi-listing-form{display:grid;gap:15px}
 .mi-wants-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.mi-wants-choice{display:flex;align-items:center;gap:10px;border:1px solid var(--border-light);padding:10px;cursor:pointer;background:var(--surface-2)}
+.mi-wants-choice{display:flex;align-items:center;gap:10px;border:1px solid var(--border-light);padding:10px 12px;border-radius:8px;cursor:pointer;background:var(--surface-2)}
 .mi-wants-choice.selected{border-color:var(--accent);background:var(--accent-tint)}
 .mi-wants-choice input{flex:none}
 .mi-wants-choice span{min-width:0}

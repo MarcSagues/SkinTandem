@@ -48,6 +48,17 @@ Móvil lento simulado (4G lento, procesador cuatro veces más lento): portada 2,
 
 Google recomienda 2,5 s: la portada ya cumple y el mercado todavía no.
 
+**S26-BB (28-12), víspera del lanzamiento, misma máquina, mediana / percentil 95 en ms y sin ningún error:**
+
+| Escenario | Mercado | Traders | Enviar oferta |
+| --- | --- | --- | --- |
+| 1.000 registrados, 5.000 anuncios, 200 activas | 9 / 31 | 11 / 35 | 14 / 56 |
+| Igual, 500 activas | 12 / 60 | 15 / 74 | sin medir |
+| 10.000 registrados, 100.000 anuncios, 200 activas, recién arrancada | 21 / 4.710 | 21 / 5.185 | 13 / 685 |
+| Igual, 1.000 activas (saturado, ~210 peticiones/s) | 3.545 / 5.289 | 2.733 / 4.108 | 9.952 / 12.176 |
+
+Traders lee ahora en vivo a quien sale en pantalla. Saltos al cargar en el móvil lento: la portada había vuelto a 0,21, Traders 0,20 e Intercambios 0,11; ahora ninguno pasa de 0,01. El tiempo hasta ver lo principal no se compara con el del 25-12: en la demo lo marcan imágenes PNG grandes que la web real no usa. El título de la portada se ve a los 2,5 s.
+
 ## Límites reales y cuándo crecer
 
 | Límite | Dónde está | Señal | Qué hacer |

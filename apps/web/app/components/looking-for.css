@@ -1,7 +1,7 @@
 /* S06-I: a request is drawn as a swap, "you give ⇄ you want", with the skins' own pictures. */
 .lf-page h2,.lf-page h3,.lf-page p{margin:0}
 .lf-page .pagehead{margin-bottom:14px}
-.lf-tabs{margin-bottom:16px}.lf-tabs button span{color:var(--muted);font-weight:500;margin-left:3px}
+.lf-tabs button span{color:var(--muted);font-weight:500;margin-left:3px}
 /* S26-X: at 320 px both names and their counts have to fit. */
 @media(max-width:420px){.lf-tabs button{white-space:normal;padding:9px 8px;min-width:0}}
 .lf-error{padding:11px 14px;margin-bottom:14px;border-radius:8px;color:var(--red);background:color-mix(in srgb,var(--red) 11%,var(--surface));border:1px solid color-mix(in srgb,var(--red) 38%,transparent)}

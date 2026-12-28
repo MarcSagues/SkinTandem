@@ -12,4 +12,4 @@ export const legalDate=(lang:'en'|'es',date=LEGAL_VERSION)=>new Date(date+'T12:0
 export const CLARITY_ID=/^[a-z0-9]{6,20}$/i.test(process.env.NEXT_PUBLIC_CLARITY_ID??'')?process.env.NEXT_PUBLIC_CLARITY_ID!:'';
 // S26-BC: the public invitation to the SkinTandem Discord. It must never expire. Empty: no link is shown anywhere.
 export const discordInvite=(url:string)=>/^https:\/\/discord\.gg\/[A-Za-z0-9-]{2,32}$/.test(url)?url:'';
-export const DISCORD_URL=discordInvite('https://discord.gg/H3UAQWZq3');
+export const DISCORD_URL=discordInvite('https://discord.gg/SAb6sGRf3T');

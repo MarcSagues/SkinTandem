@@ -136,3 +136,9 @@
 [data-theme="light"] .modal .segment.segment button:not(.active){background:var(--surface-3)}
 [data-theme="light"] .inv-dock{box-shadow:0 12px 32px #0003}
 [data-theme="light"] .topbar .navlink.active::before{background:var(--side-give)}
+.modalfoot .foot-link{margin-right:auto;color:var(--text);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+/* S26-BC (Marc): the logo over the page while Steam answers, instead of a green line at the top. A quick answer shows nothing. */
+.busy-veil{position:fixed;inset:0;z-index:1100;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 62%,transparent);animation:veil .2s .15s both}
+.busy-veil .brandmark{width:64px;height:64px;animation:splash 1.2s ease-in-out infinite alternate}@keyframes veil{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.busy-veil .brandmark{animation:none}}
+.lf-price{display:block;margin-top:3px;font-size:15px;font-variant-numeric:tabular-nums}.lf-price small{color:var(--muted);font-size:12.5px}.lf-step-skin .lf-price{margin:0;font-size:17px}

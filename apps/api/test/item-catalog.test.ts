@@ -75,3 +75,19 @@ test('S26-AW: a request nobody could ever answer is refused, new or edited', asy
     assert.deepEqual(old!.target_wears, ['FT', 'WW', 'BS'], 'the page can tell that an old one never will');
   } finally { await db.close(); }
 });
+
+test('S26-BC: what a skin is worth, per condition, without anybody owning it', async () => {
+  const config = await testConfig(), db = await connectDb(config);
+  try {
+    await migrate(db, config);
+    const market = new MarketplaceService(db);
+    const put = (name: string, variant: string, price: number, age = '1 hour') => db.query("INSERT INTO skinport_catalog(market_hash_name,variant,price_minor,observed_at,quantity) VALUES($1,$2,$3,now()-$4::interval,5)", [name, variant, price, age]);
+    await put('★ Karambit | Doppler (Factory New)', 'Phase 2', 150000); await put('★ Karambit | Doppler (Factory New)', 'Ruby', 900000);
+    await put('★ Karambit | Doppler (Minimal Wear)', 'Phase 2', 140000, '30 hours');
+    await put('AK-47 | Redline (Field-Tested)', '', 3000); await put('AK-47 | Redline (Minimal Wear)', '', 12000);
+    assert.deepEqual(await market.catalogPrices('★ Karambit | Doppler', 'Phase 2'), { FN: 150000 }, 'its own phase, and nothing older than a day');
+    assert.deepEqual(await market.catalogPrices('★ Karambit | Doppler', null), {}, 'a Doppler without a phase borrows no price');
+    assert.deepEqual(await market.catalogPrices('AK-47 | Redline', null), { FT: 3000, MW: 12000 });
+    assert.deepEqual(await market.catalogPrices('Nothing | Like this', null), {});
+  } finally { await db.close(); }
+});

@@ -881,6 +881,7 @@ export const ES:Record<string,string>={
  "Without a price":"Sin precio",
  "{0} left out":"{0} fuera",
  "Put all back":"Recuperar todas",
+ "Ask on Discord":"Pregunta en Discord",
  "Unsaved changes":"Cambios sin guardar",
  "1 unsaved change":"1 cambio sin guardar",
  "{0} unsaved changes":"{0} cambios sin guardar",

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync,statSync} from 'node:fs';
 import {isKnownPath,pageTitle} from '../app/routes';
-import {siteOrigin} from '../app/site';
+import {DISCORD_URL,discordInvite,siteOrigin} from '../app/site';
 import manifest from '../app/manifest';
 import robots from '../app/robots';
 const web=new URL('../',import.meta.url);
@@ -50,4 +50,10 @@ test('S26-K: the texts, the version people accept and what the API does say the 
   for(const t of [en,es])assert.doesNotMatch(t,/\[[A-ZÁÉÍÓÚÑ ]{4,}\]|\*\*|mailto:/,p+': no gaps to fill, no Markdown left, the address comes from the installation');
  }
  assert.match(read('app/terms/page.tsx'),/18/);assert.match(read('app/terms/page.tsx'),/No penalty|no penalty|applied automatically|by itself/);
+});
+
+test('S26-BC: the Discord link is an invitation or nothing',()=>{
+ assert.equal(discordInvite('https://discord.gg/Ab-12xyz'),'https://discord.gg/Ab-12xyz');
+ for(const bad of ['','http://discord.gg/abc','https://discord.gg/','https://discord.gg.evil.com/abc','https://discord.com/api/webhooks/1/x','https://discord.gg/abc?x=1'])assert.equal(discordInvite(bad),'',bad);
+ assert.ok(DISCORD_URL===''||discordInvite(DISCORD_URL)===DISCORD_URL);
 });

@@ -2,6 +2,7 @@ import type {Metadata} from 'next';
 import LegalPage,{legalLocale,type LegalProps} from '../components/LegalPage';
 import {languages} from '../sitemap';
 import Spanish from './es';
+import {DISCORD_URL} from '../site';
 // S26-C: what SkinTandem is, for someone who has never seen it, rendered by the server so search engines and link previews read
 // it too. Only what the product really does.
 export async function generateMetadata(props:LegalProps):Promise<Metadata>{const es=await legalLocale(props)==='es';
@@ -31,5 +32,6 @@ export default async function Page(props:LegalProps){
  <h3>Can you undo a trade?</h3><p>No. It happens on Steam, so only Steam can. For seven days after a trade, Steam lets each side reverse it.</p>
  <h3>Do I need the Chrome extension?</h3><p>No, it is optional. When you open the offer from the trade, it adds the agreed skins; when you press “Check on Steam”, it looks once at how it is going. You do not need it to know that a trade is done: SkinTandem sees it in both public inventories and marks it by itself. The extension never opens Steam by itself, and never sends or accepts anything for you. Valve has not authorised or reviewed it, and Steam can restrict accounts that use third-party tools: you can do the same by hand without it.</p>
  <h3>Is this from Valve?</h3><p>No. SkinTandem is independent, with no relation to Valve or Steam.</p>
+ {DISCORD_URL&&<><h3>Where do I ask something that is not here?</h3><p>On our <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord</a>. Nobody from SkinTandem will ask you there for passwords, your API key or your skins.</p></>}
 </LegalPage>;
 }

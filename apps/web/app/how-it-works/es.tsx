@@ -1,3 +1,4 @@
+import {DISCORD_URL} from '../site';
 export default function Spanish(){return <>
  <p className="lead">SkinTandem es donde los jugadores de CS2 acuerdan cambiarse skins entre ellos. Aquí negociáis y el intercambio lo hacéis en Steam. Nunca guardamos tus skins ni tu dinero, y es gratis.</p>
  <p><a className="btn primary" href="/market">Ver el mercado</a></p>
@@ -21,4 +22,5 @@ export default function Spanish(){return <>
  <h3>¿Podéis deshacer un intercambio?</h3><p>No. Pasa en Steam, así que solo Steam puede. Durante los siete días siguientes, Steam deja a cada parte revertirlo.</p>
  <h3>¿Necesito la extensión de Chrome?</h3><p>No, es opcional. Cuando abres la oferta desde el intercambio, añade las skins acordadas; cuando pulsas «Comprobar en Steam», mira una vez cómo va. Para saber si el intercambio está hecho no hace falta: SkinTandem lo ve en los dos inventarios públicos y lo marca solo. La extensión nunca abre Steam por su cuenta ni envía o acepta nada por ti. Valve no la ha autorizado ni revisado, y Steam puede limitar las cuentas que usan herramientas de terceros: sin ella puedes hacer lo mismo a mano.</p>
  <h3>¿Es de Valve?</h3><p>No. SkinTandem es independiente y no tiene relación con Valve ni con Steam.</p>
+ {DISCORD_URL&&<><h3>¿Dónde pregunto lo que no sale aquí?</h3><p>En nuestro <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord</a>. Nadie de SkinTandem te pedirá allí contraseñas, tu clave de API ni tus skins.</p></>}
 </>}

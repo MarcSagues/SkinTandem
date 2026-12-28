@@ -46,6 +46,7 @@ export class ApiController {
  /** S26-S: the pages of each skin, read by the web's own server. */
  @Anonymous() @RateLimit('public') @Get('public/skins') publicSkins(@Res({passthrough:true})res:Response){res.setHeader('Cache-Control','public, max-age=60');return this.svc.publicSkins()}
  @Anonymous() @RateLimit('public') @Get('public/skins/:slug') publicSkin(@Param('slug')slug:string,@Res({passthrough:true})res:Response){res.setHeader('Cache-Control','public, max-age=60');return this.svc.publicSkin(parse(z.string().regex(/^[a-z0-9-]{1,120}$/),slug))}
+ @Get('catalog/prices') async catalogPrices(@Actor()actor:string,@Query('title')title?:string,@Query('phase')phase?:string){await this.svc.actor(actor);return this.svc.catalogPrices(parse(z.string().min(1).max(200),title),phase?parse(z.string().max(40),phase):null)}
  @Get('catalog') async catalog(@Actor()actor:string,@Query('q')q?:string){await this.svc.actor(actor);return this.svc.catalog(q?parse(z.string().max(100),q):'')}
  @Get('listings/:id') async listing(@Actor()actor:string,@Param('id')id:string){return this.svc.listing(await this.svc.actor(actor),parse(Id,id))}
  @Get('market') async marketPage(@Actor() actor:string,@Query()query:Record<string,unknown>){return this.svc.marketPage(await this.svc.actor(actor),parse(MarketQuery,query))}

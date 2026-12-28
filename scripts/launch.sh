@@ -43,7 +43,7 @@ check() {
   if [ -n "$(value APNS_KEY_BASE64)" ]; then ok 'avisos del iPhone activados'; else note 'avisos del iPhone apagados (opcional, docs/ios.md)'; fi
 
   echo "Intercambios"
-  n=$(sql "SELECT count(*) FROM trades WHERE status IN ('TRADE_PROTECTION','FINAL')" || echo 0)
+  n=$(sql "SELECT count(DISTINCT trade_id) FROM trade_events WHERE kind IN ('EXCHANGE_COMPLETED','STEAM_ACCEPTED_BY_BOTH')" || echo 0)
   if [ "${n:-0}" -gt 0 ]; then ok "$n completados en esta web"; else todo 'ninguno completado: docs/launch/REAL_TRADE_TEST.md'; fi
 
   echo "Servidor"

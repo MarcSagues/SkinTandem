@@ -136,3 +136,4 @@
 [data-theme="light"] .modal .segment.segment button:not(.active){background:var(--surface-3)}
 [data-theme="light"] .inv-dock{box-shadow:0 12px 32px #0003}
 [data-theme="light"] .topbar .navlink.active::before{background:var(--side-give)}
+.modalfoot .foot-link{margin-right:auto;color:var(--text);font-size:14px;text-decoration:underline;text-underline-offset:3px}

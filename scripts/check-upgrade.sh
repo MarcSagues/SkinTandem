@@ -97,4 +97,21 @@ is 'a wrong webhook changes nothing' "$(cmp "$env" /tmp/env.launch && echo same)
 sh scripts/launch.sh eve >/dev/null; is 'the eve pauses publishing' "$(sh scripts/auto-deploy.sh status | head -n 1)" 'Automatic publishing: PAUSED'
 sh scripts/launch.sh open
 is 'open again' "$(front /)" '200 '
+# S26-BE: the online test site, next to the real one. Twice, to see that a second time changes nothing in the gateway.
+if [[ $HOW == git ]]; then
+  branch=${BRANCH:-main}; gate=$(docker inspect -f '{{.Id}}' skintandem-caddy-1)
+  sh scripts/dev.sh up "$branch"; pass=$(sed -n 's/^DEV_PASS=//p' ../skintandem-dev/env)
+  dev() { curl -ksS -o /dev/null -w "$2" -H "Cookie: st_dev=${3-$pass}" "https://dev.skintandem.lvh.me$1"; }
+  is 'dev is private' "$(dev / '%{http_code}' '') $(dev /api/v1/me '%{http_code}' wrong)" '403 403'
+  is 'dev: the link lets you in' "$(dev "/entrar/$pass" '%{http_code}' '')" 302
+  is 'dev answers' "$(dev / '%{http_code}') $(dev /api/v1/health/ready '%{http_code}') $(dev /metrics '%{http_code}')" '200 200 404'
+  is 'dev signs in with Steam and comes back to dev' "$(dev /api/v1/auth/steam/start '%{redirect_url}' | grep -c '^https://steamcommunity.com/openid/login?.*return_to=https%3A%2F%2Fdev.skintandem.lvh.me%2F')" 1
+  is 'dev has its own database' "$(docker exec skintandem-dev-dev-postgres-1 psql -U skintandem -d skintandem -Atc 'SELECT count(*) FROM users') $(sql 'SELECT count(*) FROM users')" '0 2'
+  is 'the real site is the same' "$(front /) $(front /api/v1/health/ready)" '200  200 '
+  now=$(docker inspect -f '{{.Id}}' skintandem-caddy-1); [[ $gate != "$now" ]]
+  sh scripts/dev.sh up "$branch"; is 'the real gateway restarts once' "$(docker inspect -f '{{.Id}}' skintandem-caddy-1)" "$now"
+  if sh scripts/dev.sh up 'x/../../y' 2>/dev/null; then echo 'FAIL not a branch' >&2; exit 1; fi
+  sh scripts/dev.sh stop; is 'without dev, the real site answers' "$(front /)" '200 '
+  echo delete | sh scripts/dev.sh reset; is 'reset only deletes dev' "$(sql 'SELECT count(*) FROM users')" 2
+fi
 echo "PASS upgrade from $LIVE ($HOW)"

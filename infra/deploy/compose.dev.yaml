@@ -1,0 +1,91 @@
+# S26-BE · Online test site with real Steam sign-in, next to production on the same server. Use scripts/dev.sh.
+# Its own database, secrets and containers. Nothing is published: production's gateway sends DEV_DOMAIN to dev-gate.
+# Names start with dev- on purpose: dev-gate is also on production's network, where "api" and "web" are the real ones.
+name: skintandem-dev
+x-hardened: &hardened
+  restart: unless-stopped
+  security_opt: ['no-new-privileges:true']
+  logging: {driver: json-file, options: {max-size: 5m, max-file: '2'}}
+services:
+  dev-postgres:
+    image: postgres:16-alpine
+    <<: *hardened
+    environment:
+      POSTGRES_DB: skintandem
+      POSTGRES_USER: skintandem
+      POSTGRES_PASSWORD: ${DEV_DB_PASSWORD:?use scripts/dev.sh}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [data]
+    mem_limit: 384m
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U skintandem -d skintandem']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  dev-api:
+    image: skintandem-dev-api
+    build: {context: '${DEV_CODE:?use scripts/dev.sh}', dockerfile: infra/deploy/api.Dockerfile}
+    <<: *hardened
+    cap_drop: [ALL]
+    read_only: true
+    init: true
+    pids_limit: 200
+    tmpfs: ['/tmp:mode=1777,size=64m']
+    mem_limit: 512m
+    networks: [default, data]
+    depends_on: {dev-postgres: {condition: service_healthy}}
+    environment:
+      AUTH_MODE: steam
+      HOST: 0.0.0.0
+      PORT: '4000'
+      DATABASE_URL: postgresql://skintandem:${DEV_DB_PASSWORD}@dev-postgres:5432/skintandem
+      TRADE_LINK_KEY: ${DEV_TRADE_LINK_KEY:?use scripts/dev.sh}
+      WEB_ORIGIN: https://${DEV_DOMAIN:?use scripts/dev.sh}
+      STEAM_REALM: https://${DEV_DOMAIN}
+      STEAM_CALLBACK_URL: https://${DEV_DOMAIN}/api/v1/auth/steam/callback
+      # Two hops: production's gateway and dev-gate.
+      TRUST_PROXY: '2'
+      LOG_FORMAT: json
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4000/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  dev-web:
+    image: skintandem-dev-web
+    build:
+      context: ${DEV_CODE}
+      dockerfile: infra/deploy/web.Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: https://${DEV_DOMAIN}/api/v1
+    <<: *hardened
+    cap_drop: [ALL]
+    read_only: true
+    init: true
+    pids_limit: 200
+    tmpfs: ['/tmp:mode=1777,size=64m', '/app/apps/web/.next/cache:mode=1777,size=64m']
+    mem_limit: 384m
+    environment: {API_INTERNAL_URL: 'http://dev-api:4000/api/v1'}
+    depends_on: {dev-api: {condition: service_healthy}}
+  # Only people with the private link get in. The only container that touches production's network.
+  dev-gate:
+    image: caddy:2-alpine
+    <<: *hardened
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    read_only: true
+    mem_limit: 128m
+    tmpfs: ['/data:size=8m', '/config:size=8m']
+    networks: [default, front]
+    depends_on: [dev-web, dev-api]
+    environment: {DEV_PASS: '${DEV_PASS:?use scripts/dev.sh}'}
+    volumes: ['./Caddyfile.dev:/etc/caddy/Caddyfile:ro']
+volumes:
+  pgdata:
+networks:
+  default:
+  data:
+    internal: true
+  front:
+    name: skintandem_default
+    external: true

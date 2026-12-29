@@ -145,6 +145,9 @@ services:
       # open, or closed: a countdown for everybody without the pass. Change them with scripts/site.sh.
       SITE_MODE: ${SITE_MODE:-open}
       SITE_PASS: ${SITE_PASS:-}
+      # on: also answers for the online test site. Change them with scripts/dev.sh.
+      DEV_SITE: ${DEV_SITE:-off}
+      DEV_DOMAIN: ${DEV_DOMAIN:-dev.invalid}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./closed:/srv/closed:ro

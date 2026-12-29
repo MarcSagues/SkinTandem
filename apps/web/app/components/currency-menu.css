@@ -1,0 +1,19 @@
+/* S26-BF: the currency in the top bar. */
+.currency-menu{position:relative}
+.currency-button{display:flex;align-items:center;gap:6px;height:36px;padding:0 8px;border-radius:2px;font-size:14px;font-weight:650;color:var(--text)}
+.currency-button:hover,.currency-button[aria-expanded="true"]{background:var(--surface-2)}
+.currency-button[aria-expanded="true"] .user-menu-caret{transform:rotate(180deg)}
+.currency-button .user-menu-caret{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;margin:0;opacity:.7}
+.currency-sign{color:var(--accent);font-weight:700;white-space:nowrap}
+.currency-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:60;width:268px;max-width:calc(100vw - 28px);border-radius:4px;background:var(--surface);border:1px solid var(--border);box-shadow:0 12px 32px rgba(0,0,0,.4)}
+.currency-pop>p{margin:0;padding:10px 12px;font-size:13px;color:var(--red);border-bottom:1px solid var(--border)}
+.currency-pop [role="menu"]{max-height:min(380px,calc(100dvh - 90px));overflow-y:auto;overscroll-behavior:contain;padding:5px}
+.currency-pop [role="menu"] button{display:grid;grid-template-columns:38px 42px minmax(0,1fr);align-items:center;width:100%;min-height:38px;padding:0 10px;text-align:left;font-size:14px;color:var(--text);border-radius:2px}
+.currency-pop small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:13px}
+.currency-pop [role="menu"] button:hover,.currency-pop [role="menu"] button:focus-visible{background:var(--surface-2);outline:none}
+.currency-pop [aria-checked="true"]{background:var(--surface-2);box-shadow:inset 3px 0 0 var(--accent)}
+/* Phones: only the sign, and the list hangs from the bar so it never leaves the screen. */
+@media(max-width:700px){.currency-code{display:none}.currency-button{padding:0 6px;gap:3px}.currency-menu{position:static}.currency-pop{right:14px;top:calc(100% + 4px)}.currency-pop [role="menu"] button{min-height:44px}}
+/* Narrow phones: the bar never pushes anything off the screen. The logo alone stays the way home. */
+@media(max-width:400px){.topbar .user-menu .user-menu-caret{display:none}.topbar:has(.language-picker):has(.btn) .wordmark{display:none}}
+@media(max-width:340px){.topbar .wordmark{display:none}}

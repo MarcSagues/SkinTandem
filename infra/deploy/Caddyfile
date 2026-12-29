@@ -78,3 +78,21 @@
 www.{$DOMAIN} {
 	redir https://{$DOMAIN}{uri} permanent
 }
+
+# S26-BE: the online test site (scripts/dev.sh). Off unless DEV_SITE=on; if it is down, only its own address fails.
+(dev_off) {
+}
+(dev_on) {
+	{$DEV_DOMAIN:dev.invalid} {
+		encode zstd gzip
+		header {
+			Strict-Transport-Security "max-age=31536000"
+			X-Content-Type-Options nosniff
+			X-Frame-Options DENY
+			Referrer-Policy strict-origin-when-cross-origin
+			-Server
+		}
+		reverse_proxy {$DEV_UPSTREAM:dev-gate:8080}
+	}
+}
+import dev_{$DEV_SITE:off}

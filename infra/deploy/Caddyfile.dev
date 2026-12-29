@@ -1,0 +1,37 @@
+# S26-BE · Door of the online test site. Plain HTTP: production's gateway, the only one that reaches it, has the certificate.
+{
+	auto_https off
+	admin off
+	servers {
+		# Keeps the visitor's address and https that production's gateway writes down.
+		trusted_proxies static private_ranges
+	}
+}
+:8080 {
+	header X-Robots-Tag "noindex, nofollow"
+	# The private link leaves the pass in this browser for 60 days. Lax: it has to come back from the Steam sign-in.
+	@link path /entrar/{$DEV_PASS}
+	handle @link {
+		header Set-Cookie "st_dev={$DEV_PASS}; Path=/; Max-Age=5184000; Secure; HttpOnly; SameSite=Lax"
+		header Cache-Control no-store
+		redir * / 302
+	}
+	@out not expression `{http.request.cookie.st_dev} == "{$DEV_PASS}"`
+	handle @out {
+		header Cache-Control no-store
+		respond "Private test site" 403
+	}
+	@private path /metrics /metrics/* /docs /docs/* /docs-json /docs-yaml
+	handle @private {
+		respond 404
+	}
+	handle /api/* {
+		request_body {
+			max_size 96KB
+		}
+		reverse_proxy {$DEV_API:dev-api:4000}
+	}
+	handle {
+		reverse_proxy {$DEV_WEB:dev-web:3000}
+	}
+}

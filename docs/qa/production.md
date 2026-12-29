@@ -86,6 +86,28 @@ La CI (`scripts/check-upgrade.sh`) lo ejecuta en cada PR partiendo de la versió
 
 Moderadores: `sh scripts/staff.sh list | reserve "Nombre" | moderator "Nombre"`.
 
+## Servidor de pruebas con Steam (S26-BE)
+
+`https://dev.skintandem.com`, en el mismo servidor, con base de datos, claves y contenedores propios. Sirve para probar una rama antes de fusionarla.
+
+Una vez, en Cloudflare: registro **A**, nombre `dev`, la IP del servidor, nube gris (solo DNS). Después, desde `/opt/skintandem`:
+
+```sh
+sh scripts/dev.sh up                    # publica main ahí y enseña el enlace privado
+sh scripts/dev.sh up work/S26-XX        # publica esa rama
+sh scripts/dev.sh status | link | stop
+sh scripts/dev.sh moderator <SteamID64> # después de entrar una vez
+sh scripts/dev.sh reset                 # borra solo los datos de dev
+```
+
+- **Quién entra:** quien abra el enlace privado (cookie de 60 días). Luego se inicia sesión con Steam como siempre. Los buscadores no lo indexan.
+- **El primer `up` reinicia la pasarela real**, un segundo. Los siguientes no la tocan.
+- **Las cuentas y los inventarios son reales; los anuncios y tratos, solo de dev.** No envíes una oferta de Steam de prueba con skins que no quieras cambiar.
+- **Comparte la IP con la web real.** Steam limita por IP: no sincronices inventarios sin parar en dev. Por lo mismo no hay precios automáticos.
+- **No funciona ahí:** la extensión, que solo admite skintandem.com y los sitios locales, ni la app de iPhone.
+- Si una rama antigua no arranca con la base de una más nueva: `reset` y `up`.
+- Necesita 5 GB de disco y 1,5 GB de memoria libres. Si no los hay, no empieza.
+
 ## Cerrar la web antes del lanzamiento (S26-L)
 
 En el servidor, desde `/opt/skintandem`:
